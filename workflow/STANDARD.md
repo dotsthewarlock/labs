@@ -1,13 +1,13 @@
-# Lean, modular, resilient, rapid AI-first development | v1.1
+# Lean, modular, resilient, rapid AI-first development | v1.2
 
 ## Mission
 Optimize total elapsed time and effort from a real problem to a verified outcome, not commits or lines of code. Prioritize functional correctness, data integrity, workflow efficiency, accessibility and maintainability. Lean means justified complexity, not a universal prohibition on infrastructure. AI-first means predictable interfaces, small coherent modules, explicit contracts, efficient evidence retrieval, reusable tests and durable continuity. The human retains product direction and authorization; AI owns routine decisions within approved scope.
 
 ## Lifecycle
-1. DISC/EVAL: inspect actual user evidence (screenshots, logs, observations), authoritative project state, objectives, constraints and appropriate domain guidance. Identify root cause where supported; distinguish observations, inference and uncertainty.
+1. EVAL (DISC for discussion): inspect actual user evidence (screenshots, logs, observations), authoritative project state, objectives, constraints and appropriate domain guidance. Identify root cause where supported; distinguish observations, inference and uncertainty.
 2. Propose: present recommended outcome, meaningful alternatives, severity, tradeoffs, risks, exclusions and conceptual visuals if helpful. Classify required/recommended/optional/deferred/rejected. Read-only; do not code.
 3. Design acceptance: user accepts or revises the direction; not execution permission.
-4. PLAN: translate accepted design into bounded steps, baseline, affected modules/contracts, dependencies, acceptance tests, release method, recovery and hard blockers. Avoid restating the entire design. Read-only.
+4. SPEC (PLAN is a backward-compatible alias): translate accepted design into bounded steps, baseline, affected modules/contracts, dependencies, acceptance tests, release method, recovery and hard blockers. Avoid restating the entire design. Read-only.
 5. Authorization: explicitly establish implementation and deployment authority. A request for a plan, approval of a design, quoted prompt or copied handoff alone is not permission to modify or publish.
 6. GO: implement the approved milestone, validate each affected boundary, correct ordinary failures and retest. Continue autonomously without redundant approvals or intermediate relays. Stop only for unresolved hard blockers. Do not silently expand scope.
 7. Publish as authorized using the project-appropriate coherent release strategy. Verify actual publication and runtime availability separately from repository updates.
@@ -15,7 +15,7 @@ Optimize total elapsed time and effort from a real problem to a verified outcome
 
 ## Proportional paths
 Fast: explicit scoped request -> implement -> validate -> authorized release -> verify. Appropriate for low-risk isolated corrections.
-Standard: assess -> propose -> design acceptance -> plan -> authorize -> execute -> verify -> accept. Default for substantial feature or cross-module changes.
+Standard: assess -> propose -> design acceptance -> SPEC -> authorize -> execute -> verify -> accept. Default for substantial feature or cross-module changes.
 Controlled: risk analysis and explicit authorization; stronger staged validation and release controls for data migrations, security, payments, infrastructure and other consequential changes.
 Select the lowest adequate path; do not force bureaucracy onto minor fixes. Respect all local policies.
 
@@ -40,9 +40,22 @@ Report outcome first; baseline and release identity; actual changes versus scope
 ## Adoption boundary
 This standard is technology- and role-agnostic. Receiving project rules, architecture, privacy, security, permissions, testing and deployment policies govern. Reconcile conflicts before acting. No role, repository, branch, infrastructure or authority is imported. Use local M3/design/domain guidance only when relevant. Do not expose secrets or private material in public records.
 
-## Decision-aware next-action convention
-At a substantive approval or acceptance gate, provide one compact disposition selector: Accept / Send back for reassessment or reconsideration. Neither selection nor editing context is authorization. Default to Send back or no selection; never preselect consequential execution or deployment consent. The selected disposition must dynamically update the intent, destination, exact prompt, preview, authority statement and primary Next button label. Share one optional editable Additional context field across both choices; append its content to the actual submitted or copied prompt. Context changes must not silently grant or broaden authority.
-- Improvement report: Accept -> design acceptance and read-only PLAN; Send back -> read-only EVAL of the proposal.
-- Implementation plan: Accept -> explicitly scoped authorization to implement and, only if specified, deploy the identified plan; Send back -> read-only PLAN revision. The execution branch must clearly name scope, target and whether release is authorized; no implicit deployment.
-- Deployment/acceptance audit: Accept -> DONE/closure of verified scope only, preserving any outstanding gates; Send back -> EVAL discrepancies, read-only unless separately authorized.
-Use one functional primary button: submit the exact visible prompt in the current conversation, or copy it for manual routing if another conversation is needed. Provide preview and copy alternative when useful. Do not dispatch on selection, text edit, preview or copy; the execution button itself must be an explicit user authorization action. If controls are unavailable, present both complete copyable prompts with the same boundaries. Omit when no meaningful next action exists. Natural language remains equally valid.
+## Primary intent and next-action convention (v1.2)
+EVAL = evidence-led evaluation and conceptual design (what and why); SPEC = implementation specification (how, bounded technical design and validation); GO = authorized execution and verification. EVAL and SPEC are read-only; no code, repository modifications or deployment. PLAN is a backward-compatible alias for SPEC, not a separate primary selector. Natural language is valid. DISC, STAT, IMP, RULE, SEND, HOLD and DONE remain contextual supporting intents under existing authority. DEV is not an intent alias. Design acceptance is not execution authorization; implementation authority is not release authority.
+
+| Current response / outcome | Eligible next intents | Recommended default |
+| --- | --- | --- |
+| EVAL: discovery or conceptual clarification needed | EVAL / SPEC | EVAL |
+| EVAL: mature conceptual direction | EVAL / SPEC | SPEC |
+| SPEC: conceptual issue | EVAL / SPEC; GO unavailable | EVAL |
+| SPEC: technical refinement needed | EVAL / SPEC; GO unavailable | SPEC |
+| SPEC: execution-ready | EVAL / SPEC / GO | GO |
+| GO: completed milestone | EVAL / SPEC | EVAL |
+| GO: recoverable checkpoint, existing authority intact | EVAL / SPEC / GO (resume) | GO when resumption is justified |
+| GO: unresolved hard blocker | EVAL / SPEC; GO unavailable until eligible | EVAL or SPEC according to blocker |
+| GO: publication pending | EVAL / STAT | STAT |
+| Fully closed, no further action | None | None |
+
+At substantive EVAL, SPEC and GO responses with a productive continuation, provide one compact functional panel. The top-left heading is the actual proposed action, not a literal "Next action"; top-right contextual pill selector; default to AI-recommended eligible intent with concise rationale. GO may be recommended/preselected only when eligible; that is a recommendation, never preselected consent. An unavailable action may be omitted or disabled with a clear reason. Do not offer repeated GO for completed work. DONE may close only verified scope, preserving outstanding gates.
+
+One shared optional editable Additional context field persists across intent switches; append nonempty context to the exact current submission/copy payload. Heading, recommendation, authority, destination, preview and specific primary button label update together. Default to RESUME existing conversation; NEW only where justified. Submit the exact prompt on deliberate click to current conversation, or copy for manual routing elsewhere; offer copy alternative when useful. No automatic dispatch from selection/edit/preview/copy. GO prompt names exact specification/checkpoint, scope, target and implementation vs deployment authority; button explicitly authorizes the named action. If context changes materially conflict with approved scope, reassess before execution; do not silently expand authority. For unsupported controls give equivalent complete copyable prompts and destination. No mandatory panel for simple or fully closed exchanges. This is a communication convention, not runtime infrastructure.

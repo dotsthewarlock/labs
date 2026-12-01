@@ -16,4 +16,4 @@ Fill using actual evidence; unknown is acceptable, not invented. Keep the comple
 
 Adoption: reconcile this profile with receiving project's instructions; select fast, standard or controlled path; state unresolved constraints. No profile creates execution authority. Retain existing infrastructure and roles unless justified and authorized.
 
-- Approval-gate interaction: use Accept / Send back selector with shared optional context and exact dynamic preview/Next button when supported; choose stage-specific intent and explicit authority. State any local deviations. No execution consent by default.
+- Intent panel: contextual EVAL / SPEC / GO (PLAN alias), recommended eligible default, action-specific heading, top-right pills, shared context, synchronized exact preview and explicit action/authority; state any local deviations. GO recommendation is not consent; no authority from selection/edit/copy.

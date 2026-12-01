@@ -1,5 +1,5 @@
 # Verification and release reference
-Choose mandatory gates during planning based on risk. Record actual environment and evidence; do not mark unperformed tests as passes.
+Choose mandatory gates during SPEC based on risk. Record actual environment and evidence; do not mark unperformed tests as passes.
 
 ## Before changes
 - [ ] Confirm baseline, applicable instructions, approved scope and authority.
@@ -33,5 +33,10 @@ Blockers / next action / owner:
 
 Status vocabulary: ASSESSED, PROPOSED, DESIGN ACCEPTED, AUTHORIZED, IMPLEMENTED, VALIDATED (specified tests only), COMMITTED, DEPLOYING, DEPLOYED (publication verified), ACCEPTED (applicable acceptance gates), CHECKPOINT, PAUSED, BLOCKED, CLOSED. No state implies a later state without evidence. A successful build or Git commit is not deployed/accepted. Code rollback does not undo data migration.
 
-## Approval and acceptance interaction (v1.1)
-At design, plan and release-audit gates offer Accept / Send back for reassessment. Accept design is read-only planning; accept plan is explicit scoped execution authorization (release only if named); accept audit closes verified scope only. Send back is read-only EVAL or PLAN revision. Confirm prompt preview, intent, destination, authority and primary button match disposition; shared Additional context reaches the actual prompt. Do not preselect execution consent, dispatch on edit or imply acceptance of unverified gates.
+## Intent and acceptance interaction (v1.2)
+For substantive development responses use contextual EVAL / SPEC / GO intent pills at the panel's top right, with the actual proposed action as heading. Default to the recommended eligible intent; a recommended GO is not consent. EVAL and SPEC are read-only (PLAN is a backward-compatible alias for SPEC); GO requires deliberate, explicit scoped authorization, including deployment only if named. Use shared optional context, synchronized exact prompt preview, destination, authority and specific action button, with copy alternative. Selection, editing, preview and copy alone never authorize or dispatch. Follow STANDARD.md and GPT-INSTRUCTIONS.md for outcome-dependent transitions; omit panels for trivial or closed exchanges.
+- [ ] EVAL/SPEC prompts read-only; GO offered only when eligible; recommended default does not grant consent.
+- [ ] Current heading, intent, destination, authority, exact preview, primary button and copied/submitted payload agree; optional context survives changes and is appended verbatim when nonempty.
+- [ ] GO explicitly names bounded specification/checkpoint, target and release authority; conflicting context is reassessed.
+- [ ] Distinguish completed, blocked, checkpoint and publication pending; no redundant execution or closure of unverified gates.
+- [ ] For workflow package revisions: canonical Markdown equals new archive contents, old archives remain byte-identical, active guidance consistent, actual Pages identity and download links verified.
