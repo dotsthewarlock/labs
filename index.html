@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Labs</title>
+<style>
+:root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light dark;--bg:#f9f9ff;--surface:#fff;--text:#191b22;--muted:#555e70;--line:#dce0e8;--primary:#365eab;--soft:#e5edff}
+@media(prefers-color-scheme:dark){:root{--bg:#14171f;--surface:#1e222c;--text:#e3e6f0;--muted:#aeb7ca;--line:#343b4b;--primary:#b0c6ff;--soft:#263957}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{width:min(100% - 32px,760px);margin:48px auto}header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}h1{font-size:2rem;letter-spacing:-.04em;margin:0;font-weight:600}p{margin:6px 0 22px;color:var(--muted)}a{color:var(--primary);text-decoration:none}a:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:4px}a:hover{text-decoration:underline}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 10px}.toolbar label{font-size:.875rem;color:var(--muted)}input{min-width:0;max-width:240px;width:48%;border:1px solid var(--line);border-radius:24px;padding:9px 15px;background:var(--surface);color:var(--text);font:inherit}ul{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--surface)}li+li{border-top:1px solid var(--line)}.project{display:flex;gap:14px;align-items:center;padding:17px 18px;text-decoration:none;color:var(--text)}.project:hover{background:var(--soft);text-decoration:none}.details{min-width:0;flex:1}.name{display:block;font-size:1rem;font-weight:600}.description{display:block;color:var(--muted);font-size:.875rem;margin-top:3px;overflow-wrap:anywhere}.meta{display:flex;align-items:center;gap:12px;flex-shrink:0}.status{border-radius:8px;padding:3px 8px;font-size:.75rem;color:var(--muted);background:var(--bg)}.status.ready{background:var(--soft);color:var(--primary)}.arrow{font-size:1.3rem;color:var(--primary)}#message{font-size:.9rem;color:var(--muted);margin:16px 0}footer{margin:20px 0;color:var(--muted);font-size:.8rem}[hidden]{display:none!important}@media(max-width:480px){main{margin:28px auto}.project{padding:14px 12px;gap:8px}.meta{gap:6px}.status{padding:2px 5px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Labs</h1><a href="https://github.com/dotsthewarlock/labs">GitHub</a></header>
+<p>Quick prototypes and experiments.</p>
+<div class="toolbar"><label id="count" for="search" aria-live="polite">Loading projects…</label><input id="search" type="search" placeholder="Find a project" aria-label="Filter projects" hidden></div>
+<ul id="projects" aria-label="Projects" hidden></ul>
+<p id="message" role="status"></p>
+<noscript><p>JavaScript is required to load the project manifest. <a href="projects.tsv">View the manifest</a>.</p></noscript>
+<footer><a href="projects.tsv">Project manifest</a></footer>
+</main>
+<script>
+'use strict';
+const list=document.getElementById('projects'), count=document.getElementById('count'), search=document.getElementById('search'), message=document.getElementById('message');
+const repo='https://github.com/dotsthewarlock/labs/tree/main/';
+const statuses={ready:'Ready',planned:'Planned',draft:'Draft',archived:'Archived'};
+let projects=[];
+function parseTSV(text){
+ const lines=text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(line=>line.trim());
+ const headers=(lines.shift()||'').split('\t');
+ const required=['title','path','description','status'];
+ if(!required.every(k=>headers.includes(k))) throw new Error('Invalid manifest headers');
+ const seen=new Set();
+ return lines.map((line,i)=>{
+  const fields=line.split('\t');
+  if(fields.length!==headers.length)throw new Error('Invalid manifest row '+(i+2));
+  const p=Object.fromEntries(headers.map((k,j)=>[k,fields[j].trim()]));
+  if(!p.title||! /^(?:[a-zA-Z0-9][a-zA-Z0-9_-]*\/)+$/.test(p.path)||!Object.hasOwn(statuses,p.status)||seen.has(p.path))throw new Error('Invalid project on row '+(i+2));
+  seen.add(p.path);return p;
+ });
+}
+function el(tag,cls,text){const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node}
+function render(){
+ const q=search.value.trim().toLowerCase();
+ const visible=projects.filter(p=>(p.title+' '+p.description+' '+p.path+' '+p.status).toLowerCase().includes(q));
+ count.textContent=(q?visible.length+' of '+projects.length:projects.length)+' project'+(projects.length===1?'':'s');
+ list.replaceChildren();
+ for(const p of visible){
+  const li=el('li'),a=el('a','project');
+  a.href=p.status==='ready'?'./'+p.path:repo+p.path;
+  a.setAttribute('aria-label',p.title+(p.status==='ready'?' — open project':' — view source'));
+  const details=el('div','details');details.append(el('span','name',p.title),el('span','description',p.description));
+  const meta=el('div','meta');meta.append(el('span','status '+p.status,statuses[p.status]),el('span','arrow',p.status==='ready'?'›':'↗'));meta.lastChild.setAttribute('aria-hidden','true');
+  a.append(details,meta);li.append(a);list.append(li);
+ }
+ list.hidden=!visible.length;message.textContent=visible.length?'':q?'No matching projects.':'No projects listed yet.';
+}
+search.addEventListener('input',render);
+(async()=>{
+ try{const response=await fetch('./projects.tsv',{cache:'no-cache'});if(!response.ok)throw new Error('HTTP '+response.status);projects=parseTSV(await response.text());search.hidden=projects.length<4;render()}
+ catch(error){count.textContent='Projects unavailable';message.textContent='Could not load the project manifest. '+error.message;list.hidden=true}
+})();
+</script>
+</body>
+</html>
