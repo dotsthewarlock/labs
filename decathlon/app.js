@@ -1,10 +1,10 @@
 
-import {$,el,money,dialog,wireDialogs,copy} from '../shared/ui.js?v=20261201-r7';
-import {readLocal,writeLocal,download,backup} from '../shared/storage.js?v=20261201-r7';
-import * as M from './model.js?v=20261201-r7';
-import {renderOverview,renderOrder,renderReturns,renderRequest,renderRefunds,renderWork,visibleOrders} from './views.js?v=20261201-r7';
-import {createQuickView} from './quick-view.js?v=20261201-r7';
-import {dashboard,deadlineCompare} from './dashboard.js?v=20261201-r7';
+import {$,el,money,dialog,wireDialogs,copy} from '../shared/ui.js?v=20261201-r8';
+import {readLocal,writeLocal,download,backup} from '../shared/storage.js?v=20261201-r8';
+import * as M from './model.js?v=20261201-r8';
+import {renderOverview,renderOrder,renderReturns,renderRequest,renderRefunds,renderWork,visibleOrders} from './views.js?v=20261201-r8';
+import {createQuickView} from './quick-view.js?v=20261201-r8';
+import {dashboard,deadlineCompare} from './dashboard.js?v=20261201-r8';
 let state=M.empty(),orders=[],tab='orders',orderId='',requestId='',persist=true,eventTarget=null,workExpanded=false,loadFailed=false;
 const report=e=>{$('error').textContent=e?.message||String(e)}, clearError=()=>$('error').textContent='';
 function commit(){if(loadFailed)throw Error('Stored workspace could not be read. Restore a valid backup before changing data.');try{writeLocal(M.KEY,state);persist=true}catch(e){persist=false;report('Workspace not saved: '+e.message+'. Export JSON before closing.')}render()}
@@ -12,7 +12,8 @@ function render(){const loaded=state.rows.length>0;$('empty').hidden=loaded;$('a
 function run(fn){try{clearError();fn();commit()}catch(e){report(e);if($('drawer').open||$('requestDrawer').open)alert(e.message)}}
 function setTab(t){tab=t;render()}
 let orderNav=[];
-function openOrder(id,retain=false){if(!retain){orderNav=visibleOrders(state,orders).visible.map(o=>o.id);if(!orderNav.includes(id))orderNav=orders.map(o=>M.stats(state,o)).sort(deadlineCompare).map(o=>o.id)}orderId=id;if($('requestDrawer').open)$('requestDrawer').close();dialog('drawer');renderOrder(state,orders,id,actions);$('detail').scrollTop=0;updateOrderNav()}
+function openOrder(id,retain=false){if(!retain){orderNav=visibleOrders(state,orders).visible.map(o=>o.id);if(!orderNav.includes(id))orderNav=orders.map(o=>M.stats(state,o)).sort(deadlineCompare).map(o=>o.id)}orderId=id;$('orderOverflow').open=false;if($('requestDrawer').open)$('requestDrawer').close();dialog('drawer');renderOrder(state,orders,id,actions);$('detail').scrollTop=0;updateOrderNav()}
+document.addEventListener('click',e=>{const m=$('orderOverflow');if(m.open&&!m.contains(e.target))m.open=false});$('orderOverflow').addEventListener('keydown',e=>{if(e.key==='Escape'&&$('orderOverflow').open){e.preventDefault();e.stopPropagation();$('orderOverflow').open=false;$('orderOverflow').querySelector('summary').focus()}});
 function updateOrderNav(){const i=orderNav.indexOf(orderId);$('orderPrev').disabled=i<=0;$('orderNext').disabled=i<0||i>=orderNav.length-1}
 $('orderPrev').onclick=()=>{const i=orderNav.indexOf(orderId);if(i>0)openOrder(orderNav[i-1],true)};$('orderNext').onclick=()=>{const i=orderNav.indexOf(orderId);if(i>=0&&i<orderNav.length-1)openOrder(orderNav[i+1],true)};
 function openRequest(id){requestId=id;if($('drawer').open)$('drawer').close();dialog('requestDrawer');renderRequest(state,orders,id,actions);$('requestDetail').scrollTop=0}

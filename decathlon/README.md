@@ -15,3 +15,5 @@ Policy: https://www.decathlon.ca/en/lp/i/returns-exchanges
 Quick View: optional original-image inspection with previous/next, shared return controls and context-specific packing. The current action queue derives from purchase/request/event data. Catalogue discovery is not displayed or fetched in Quick View; the optional standalone discovery utility and its tests are retained for potential reuse. No TSV/schema change.
 
 Dashboard defaults to pending order review, nearest upcoming deadlines first and expired orders afterward. Kept and previously returned lines are grouped in expandable history. Return processing and refund history are separate. Workspace contains data, settings and diagnostics. No purchase schema change.
+
+Inspection links original product image to best-effort discovery; actions sit beside details. Shared derived status counts distinguish selected, prepared, received and previously returned quantities. Order overflow contains administrative actions; persistent preparation shortcut does not declare a return.
