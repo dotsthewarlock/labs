@@ -19,3 +19,6 @@ Dashboard defaults to pending order review, nearest upcoming deadlines first and
 Inspection links original product image to best-effort discovery; actions sit beside details. Shared derived status counts distinguish selected, prepared, received and previously returned quantities. Order overflow contains administrative actions; persistent preparation shortcut does not declare a return.
 
 r9: compact icon-based item decisions with one contextual legend, labelled Quick View actions, review-progress metrics and conditional operational indicators, unified filter toolbar and navigation tabs, Workspace list rows and collapsed diagnostics. Shared semantic typography and SVG icons. No persisted schema or storage-key change.
+
+## Development workflow
+See [DEVELOPMENT.md](DEVELOPMENT.md) for durable project-specific guidance and [the portable workflow package](../workflow/README.md) for ChatGPT-assisted rapid development and release conventions.
