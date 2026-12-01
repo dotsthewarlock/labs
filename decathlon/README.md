@@ -1,14 +1,13 @@
-# Decathlon Return Dashboard
+# Decathlon Return Manager
+Responsive static application (RSA/RWA), not a PWA. No backend, build step or dependencies. Public code only. Private TSV/CSV or pasted data is processed locally. Original CDN imagery can be disabled. 
 
-A lightweight, Material Design 3-inspired prototype for reviewing retail orders and organizing returns.
+## Modules
+index.html shell; model.js pure domain logic; views.js UI composition; app.js controller; styles.css project layout; ../shared/ UI and storage. tests.html uses synthetic fixtures. Local schema v2 migrates v1. Metadata-only enrichment preserves decisions. JSON backups retain requests, events, and preferences.
 
-## Data source
+## Workflow
+Review and verify physical condition; prepare local return record; declare in retailer portal; request label when required; record separately confirmed ship-by; pack, hand off, record receipt, validated refund and actual credits. No retailer actions are automated. Shipping fees and allocated taxes are estimates until verified. Do not combine shipments without authorization.
 
-Load a UTF-8 TSV from a local file using the dashboard's file picker. Keep real order identifiers, receipt links and personal purchase history out of public repository contents and deployment assets.
+Event import: TSV/CSV id, requestId, type, date, amount, channel, reference, notes. Unique stable IDs deduplicate. Financial events require CAD amounts. See model.js EVENTS. Never infer physical receipt from email subject alone.
 
-## Prototype scope
-
-- Summary indicators for order value, review progress, upcoming return deadlines and estimated refunds.
-- Selectable order list and item-level keep/return decisions.
-- Return processing queue and exportable packing list.
-- Client-side data processing; no backend or account credentials required.
+Official instructions: https://decathloncanada.zendesk.com/hc/en-ca/articles/45651747657741--How-to-return-a-standard-product
+Policy: https://www.decathlon.ca/en/lp/i/returns-exchanges
