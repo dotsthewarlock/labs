@@ -1,4 +1,4 @@
-# Lean, modular, resilient, rapid AI-first development | v1.0
+# Lean, modular, resilient, rapid AI-first development | v1.1
 
 ## Mission
 Optimize total elapsed time and effort from a real problem to a verified outcome, not commits or lines of code. Prioritize functional correctness, data integrity, workflow efficiency, accessibility and maintainability. Lean means justified complexity, not a universal prohibition on infrastructure. AI-first means predictable interfaces, small coherent modules, explicit contracts, efficient evidence retrieval, reusable tests and durable continuity. The human retains product direction and authorization; AI owns routine decisions within approved scope.
@@ -39,3 +39,10 @@ Report outcome first; baseline and release identity; actual changes versus scope
 
 ## Adoption boundary
 This standard is technology- and role-agnostic. Receiving project rules, architecture, privacy, security, permissions, testing and deployment policies govern. Reconcile conflicts before acting. No role, repository, branch, infrastructure or authority is imported. Use local M3/design/domain guidance only when relevant. Do not expose secrets or private material in public records.
+
+## Decision-aware next-action convention
+At a substantive approval or acceptance gate, provide one compact disposition selector: Accept / Send back for reassessment or reconsideration. Neither selection nor editing context is authorization. Default to Send back or no selection; never preselect consequential execution or deployment consent. The selected disposition must dynamically update the intent, destination, exact prompt, preview, authority statement and primary Next button label. Share one optional editable Additional context field across both choices; append its content to the actual submitted or copied prompt. Context changes must not silently grant or broaden authority.
+- Improvement report: Accept -> design acceptance and read-only PLAN; Send back -> read-only EVAL of the proposal.
+- Implementation plan: Accept -> explicitly scoped authorization to implement and, only if specified, deploy the identified plan; Send back -> read-only PLAN revision. The execution branch must clearly name scope, target and whether release is authorized; no implicit deployment.
+- Deployment/acceptance audit: Accept -> DONE/closure of verified scope only, preserving any outstanding gates; Send back -> EVAL discrepancies, read-only unless separately authorized.
+Use one functional primary button: submit the exact visible prompt in the current conversation, or copy it for manual routing if another conversation is needed. Provide preview and copy alternative when useful. Do not dispatch on selection, text edit, preview or copy; the execution button itself must be an explicit user authorization action. If controls are unavailable, present both complete copyable prompts with the same boundaries. Omit when no meaningful next action exists. Natural language remains equally valid.

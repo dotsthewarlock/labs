@@ -5,3 +5,6 @@ Prefer semantic shared typography and monochrome inline SVG icons; use compact c
 
 ## Development workflow
 Use [workflow/STANDARD.md](workflow/STANDARD.md), [GPT instructions](workflow/GPT-INSTRUCTIONS.md), and [release checklist](workflow/RELEASE-CHECKLIST.md) for proportionate evidence-led assessment, explicit authority, bounded autonomous implementation and verified releases. [Labs site profile](workflow/LABS-PROFILE.md) governs root index/manifest changes. Project-specific Decathlon guidance: [decathlon/DEVELOPMENT.md](decathlon/DEVELOPMENT.md). These supplement existing constraints; do not import unrelated architecture or grant write/deploy authority. The portable archive is available at workflow/index.html.
+
+## Decision-aware approval gates (workflow v1.1)
+For substantive design, plan and deployment-audit responses, use Accept / Send back for reassessment, shared optional context, dynamic exact prompt preview and one functional Next action where supported. Default to Send back or unselected; design acceptance is read-only planning, plan acceptance explicitly authorizes identified implementation/release scope, audit acceptance closes verified scope only. Never preselect execution consent or infer authority from selection/edit/copy. Follow workflow/GPT-INSTRUCTIONS.md and workflow/STANDARD.md; no new runtime infrastructure.

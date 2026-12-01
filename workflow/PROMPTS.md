@@ -38,3 +38,16 @@ Example: RESUME EXISTING CONVERSATION | PLAN | read-only
 Additional context: [editable optional]
 Full prompt: PLAN - Convert the accepted proposal into bounded implementation and release criteria. Do not code or deploy. [additional context]
 Next - Plan implementation (submit exact prompt on click).
+
+## Approval-gate disposition examples (v1.1)
+Use one selector, shared Additional context, one dynamic exact prompt preview and one primary button. Default to Send back or no selection. Append nonempty context to the chosen prompt.
+Design gate:
+- Accept: "Accept [specific design]. PLAN - Prepare a bounded implementation strategy with tests, rollback and hard blockers. Read-only; do not code or deploy." Button: Next - Accept and plan.
+- Send back: "EVAL - Reassess [proposal] in light of additional context; revise recommendations, alternatives and scope. Read-only." Button: Next - Reassess proposal.
+Implementation gate:
+- Accept: "GO - I explicitly authorize implementation [and deployment only if intended] of [identified accepted plan, target and bounded scope]. Validate mandatory gates and stop only for unresolved hard blockers." Button: Next - Authorize implementation [and deployment if specified].
+- Send back: "PLAN - Reconsider [plan] and revise its scope, steps, risks and validation. Do not code or deploy." Button: Next - Revise plan.
+Audit gate:
+- Accept: "DONE - Accept and close [verified scope]; record remaining unverified gates and next owner/action. No new implementation or deployment." Button: Next - Accept verified scope.
+- Send back: "EVAL - Investigate [discrepancies] and reassess evidence. Read-only; do not modify or redeploy." Button: Next - Reassess release.
+Selections, edits, previews and copies do not authorize execution. Explicit submission by user controls authority; never preselect execution consent. If current scope or authority is ambiguous, use a read-only branch or request the smallest necessary clarification. See STANDARD.md for governing convention.

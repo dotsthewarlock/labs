@@ -1,5 +1,5 @@
-# AI-first development workflow | v1.0
-Published 2026-12-01. Portable reference for ChatGPT-assisted development, not an executable application or grant of authority.
+# AI-first development workflow | v1.1
+Published 2026-12-01. v1.1 adds decision-aware acceptance/send-back panels; v1.0 remains an immutable historical archive. Portable reference for ChatGPT-assisted development, not an executable application or grant of authority.
 
 ## Start here
 1. Read STANDARD.md (the governing workflow).

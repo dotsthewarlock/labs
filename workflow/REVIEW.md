@@ -15,3 +15,6 @@ Measure total milestone time including rework, unnecessary approval interruption
 
 ## Portability
 Use STANDARD.md for universal rules; PROJECT-PROFILE.md for actual receiving constraints; GPT-INSTRUCTIONS.md for compact behavior; PROMPTS.md and RELEASE-CHECKLIST.md for practical execution. LABS-PROFILE.md and DECATHLON-CASE.md are labeled project-specific examples. A receiving project may be static, API, data-processing, automation, AI, internal dashboard or production service: choose relevant domain guidance and release/validation path rather than copying Labs topology.
+
+## v1.1 refinement
+Decision-aware next-action panels avoid nudging the user into acceptance. One disposition selector (Accept / Send back), shared optional context, exact preview and functional dynamic button reduce prompting while retaining explicit authority. Stage-specific accept/send-back intents protect design, execution and closure boundaries. Default to reassessment or no selection; never preselect consequential consent. Evaluate whether this reduces clarification/rework without creating mandatory UI ceremony.

@@ -16,3 +16,6 @@ Inspect current head and affected files, follow proportional path. Test manifest
 
 ## Workflow resources
 Canonical portable docs: workflow/; downloadable versioned ZIP via workflow/index.html. Keep archive and source Markdown aligned when revising; create a new version rather than silently replacing the archival ZIP. Project-specific Decathlon guidance: decathlon/DEVELOPMENT.md.
+
+## Approval interaction
+Use v1.1 decision-aware next-action panels for substantive Labs design, implementation and release-audit gates: Accept / Send back, shared optional context, dynamic preview and one functional action. Default to Send back or unselected; implementation and Pages publication must be explicitly authorized. Follow STANDARD.md and GPT-INSTRUCTIONS.md; no new application runtime controls or infrastructure are required.

@@ -32,3 +32,6 @@ Operational acceptance:
 Blockers / next action / owner:
 
 Status vocabulary: ASSESSED, PROPOSED, DESIGN ACCEPTED, AUTHORIZED, IMPLEMENTED, VALIDATED (specified tests only), COMMITTED, DEPLOYING, DEPLOYED (publication verified), ACCEPTED (applicable acceptance gates), CHECKPOINT, PAUSED, BLOCKED, CLOSED. No state implies a later state without evidence. A successful build or Git commit is not deployed/accepted. Code rollback does not undo data migration.
+
+## Approval and acceptance interaction (v1.1)
+At design, plan and release-audit gates offer Accept / Send back for reassessment. Accept design is read-only planning; accept plan is explicit scoped execution authorization (release only if named); accept audit closes verified scope only. Send back is read-only EVAL or PLAN revision. Confirm prompt preview, intent, destination, authority and primary button match disposition; shared Additional context reaches the actual prompt. Do not preselect execution consent, dispatch on edit or imply acceptance of unverified gates.

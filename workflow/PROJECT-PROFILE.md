@@ -15,3 +15,5 @@ Fill using actual evidence; unknown is acceptable, not invented. Keep the comple
 - Current milestone: concern, evidence, desired outcome, accepted scope, exclusions, authority, checkpoint:
 
 Adoption: reconcile this profile with receiving project's instructions; select fast, standard or controlled path; state unresolved constraints. No profile creates execution authority. Retain existing infrastructure and roles unless justified and authorized.
+
+- Approval-gate interaction: use Accept / Send back selector with shared optional context and exact dynamic preview/Next button when supported; choose stage-specific intent and explicit authority. State any local deviations. No execution consent by default.

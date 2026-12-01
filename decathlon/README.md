@@ -22,3 +22,5 @@ r9: compact icon-based item decisions with one contextual legend, labelled Quick
 
 ## Development workflow
 See [DEVELOPMENT.md](DEVELOPMENT.md) for durable project-specific guidance and [the portable workflow package](../workflow/README.md) for ChatGPT-assisted rapid development and release conventions.
+
+Development workflow v1.1 adds decision-aware Accept / Send back approval gates with optional context and explicit execution authority. See [DEVELOPMENT.md](DEVELOPMENT.md) and [GPT instructions](../workflow/GPT-INSTRUCTIONS.md).
