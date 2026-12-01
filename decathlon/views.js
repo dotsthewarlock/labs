@@ -1,8 +1,8 @@
 
-import {$,el,button,link,metric,progress,field,checkbox,money} from '../shared/ui.js';
-import * as M from './model.js';
-import {decisionControls} from './decisions.js';
-import {dashboard,visibleOrders,reviewGroups,requestPhase,deadlineCompare} from './dashboard.js';
+import {$,el,button,link,metric,progress,field,checkbox,money} from '../shared/ui.js?v=20261201-r7';
+import * as M from './model.js?v=20261201-r7';
+import {decisionControls} from './decisions.js?v=20261201-r7';
+import {dashboard,visibleOrders,reviewGroups,requestPhase,deadlineCompare} from './dashboard.js?v=20261201-r7';
 export {visibleOrders};
 const SUPPORT='https://decathloncanada.zendesk.com/hc/en-ca/requests/new',ACCOUNT='https://www.decathlon.ca/en/my-account/purchase-history',POLICY='https://decathloncanada.zendesk.com/hc/en-ca/articles/45651747657741--How-to-return-a-standard-product';
 const labels={prepared:'Prepared locally',declared:'Declared',label:'Label obtained',handoff:'Handed off',received:'Received',validated:'Refund validated',credit:'Credit recorded',cancelled:'Cancelled',support:'Support response'};

@@ -1,7 +1,7 @@
 
-import * as M from './model.js';
-import * as D from './discovery.js';
-import * as W from './dashboard.js';
+import * as M from './model.js?v=20261201-r7';
+import * as D from './discovery.js?v=20261201-r7';
+import * as W from './dashboard.js?v=20261201-r7';
 const results=[];function test(name,fn){try{fn();results.push({name,ok:true})}catch(e){results.push({name,ok:false,error:e.message})}}const assert=v=>{if(!v)throw Error('Assertion failed')};const reject=fn=>{let x=false;try{fn()}catch{x=true}assert(x)};
 const sample={order_id:'TEST-ORDER',order_date:'2025-12-03',line_id:'TEST-L1',product_name_original:'Test jacket, blue',size_original:'S',colour_original:'Blue',quantity_ordered:'2',unit_price_before_tax_cad:'25',line_subtotal_cad:'50',order_subtotal_cad_repeated:'50',order_total_cad_repeated:'56.50',order_tax_cad_repeated:'6.50',order_shipping_cad_repeated:'0',return_deadline_estimated:'2026-12-03'};
 const keys=Object.keys(sample),tsv=(r=sample)=>M.tsv([keys,keys.map(k=>r[k])]),fresh=()=>M.mergePurchases(M.empty(),M.parsePurchases(tsv()),'test');

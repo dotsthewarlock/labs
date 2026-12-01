@@ -1,6 +1,6 @@
-import {$,el,checkbox,money} from '../shared/ui.js';
-import * as M from './model.js';
-import {decisionControls} from './decisions.js';
+import {$,el,checkbox,money} from '../shared/ui.js?v=20261201-r7';
+import * as M from './model.js?v=20261201-r7';
+import {decisionControls} from './decisions.js?v=20261201-r7';
 export function createQuickView({getState,getOrders,choose,pack,onClose,isSaved}){
  const d=$('quickDialog'),body=$('quickBody'),actions=$('quickActions'),title=$('quickTitle'),prev=$('quickPrev'),next=$('quickNext'),status=$('quickStatus');let ctx=null,idx=0;
  const rows=()=>{const s=getState(),o=getOrders().find(x=>x.id===ctx?.orderId);if(!o)return [];if(!ctx.requestId)return ctx.lineIds?ctx.lineIds.map(id=>o.items.find(r=>r.line_id===id)).filter(Boolean):o.items;const req=s.requests.find(r=>r.id===ctx.requestId);return req?req.items.map(i=>o.items.find(r=>r.line_id===i.lineId)).filter(Boolean):[]};

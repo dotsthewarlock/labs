@@ -1,5 +1,5 @@
 // Retailer-specific, session-only discovery. No catalogue requests until a known page is available.
-import {productURL} from './model.js';
+import {productURL} from './model.js?v=20261201-r7';
 const pages=new Map(),cache=new Map();
 export function searchUrl(item,broad=false){const terms=[broad?'Decathlon':'site:decathlon.ca/en/p/',item.brand,item.product_name_original,item.colour_original].filter(Boolean).join(' ');return 'https://www.google.com/search?q='+encodeURIComponent(terms)}
 export function firstResultUrl(item){const terms=['!ducky','site:decathlon.ca/en/p/',item.brand,item.product_name_original,item.colour_original].filter(Boolean).join(' ');return 'https://duckduckgo.com/?q='+encodeURIComponent(terms)}

@@ -1,5 +1,5 @@
 // Pure workflow projections; no new persistent state.
-import * as M from './model.js';
+import * as M from './model.js?v=20261201-r7';
 export function deadlineCompare(a,b){return (a.days===null)-(b.days===null)||(a.days<0)-(b.days<0)||(a.days??Infinity)-(b.days??Infinity)||String(a.orderId||a.id).localeCompare(String(b.orderId||b.id))}
 export function reviewGroups(s,o){const active=[],history=[];for(const r of o.items){const v=s.decisions[r.line_id];(v===0||v==='returned'?history:active).push(r)}return{active,history}}
 export function visibleOrders(s,orders,now=M.today()){const {filter:f,band:b,sort}=s.prefs,all=orders.map(o=>M.stats(s,o,now));const filtered=all.filter(o=>f==='all'||f==='pending'&&o.reviewed<o.units||f==='reviewed'&&o.reviewed===o.units||f==='returns'&&(o.pending||o.requested)||f==='selected'&&o.pending);const visible=filtered.filter(o=>b==='all'||M.bucket(o.days)===b);visible.sort((a,b)=>(sort==='latest'?b.deadline.localeCompare(a.deadline):sort==='value'?b.total-a.total:sort==='newest'?b.date.localeCompare(a.date):deadlineCompare(a,b))||a.id.localeCompare(b.id));return{all,filtered,visible}}
