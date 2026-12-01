@@ -26,3 +26,5 @@ See [DEVELOPMENT.md](DEVELOPMENT.md) for durable project-specific guidance and [
 Development workflow v1.1 adds decision-aware Accept / Send back approval gates with optional context and explicit execution authority. See [DEVELOPMENT.md](DEVELOPMENT.md) and [GPT instructions](../workflow/GPT-INSTRUCTIONS.md).
 
 r10: primary navigation above native expandable workspace summary; redundant Next actions removed while task projections and preparation shortcuts remain. Order detail uses transient all-enabled status filters and stable item sorting by original order, displayed line subtotal or name; no collapsed product history. Quick View retains the visible sequence and order-view state. No schema or storage-key change.
+
+r11: expanded-default dashboard with a single progress track, compact deadline/review/net metrics, transient manual preference and scroll-aware temporary minimization with hysteresis and reduced-motion support. Lightweight interactive status legend and anchored View popup share r10 sort/filter state. No persisted schema, storage key, or domain change.

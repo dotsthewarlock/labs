@@ -1,6 +1,6 @@
 // Pure workflow projections; no new persistent state.
-import * as M from './model.js?v=20261201-r10';
-import {orderStatus,lineStatus} from './status.js?v=20261201-r10';
+import * as M from './model.js?v=20261201-r11';
+import {orderStatus,lineStatus} from './status.js?v=20261201-r11';
 export function deadlineCompare(a,b){return (a.days===null)-(b.days===null)||(a.days<0)-(b.days<0)||(a.days??Infinity)-(b.days??Infinity)||String(a.orderId||a.id).localeCompare(String(b.orderId||b.id))}
 export function reviewGroups(s,o){const active=[],history=[];for(const r of o.items){const v=s.decisions[r.line_id];(v===0||v==='returned'?history:active).push(r)}return{active,history}}
 export function visibleOrders(s,orders,now=M.today()){const {filter:f,band:b,sort}=s.prefs,all=orders.map(o=>M.stats(s,o,now));const filtered=all.filter(o=>f==='all'||f==='pending'&&o.reviewed<o.units||f==='reviewed'&&o.reviewed===o.units||f==='returns'&&(o.pending||o.requested)||f==='selected'&&o.pending);const visible=filtered.filter(o=>b==='all'||M.bucket(o.days)===b);visible.sort((a,b)=>(sort==='latest'?b.deadline.localeCompare(a.deadline):sort==='value'?b.total-a.total:sort==='newest'?b.date.localeCompare(a.date):deadlineCompare(a,b))||a.id.localeCompare(b.id));return{all,filtered,visible}}
@@ -12,3 +12,8 @@ export function overviewMetrics(s,orders,now=M.today()){const d=dashboard(s,orde
 export const ITEM_STATUS_KEYS=Object.freeze(['review','keep','return','returned','prepared','received']);
 export function defaultItemView(){return {sort:'original',statuses:[...ITEM_STATUS_KEYS]}}
 export function visibleItems(s,o,view=defaultItemView()){const keys=new Set(view.statuses),rows=o.items.map((r,i)=>({r,i})).filter(({r})=>Object.entries(lineStatus(s,r)).some(([k,n])=>n>0&&keys.has(k)));const price=r=>Number(r.line_subtotal_cad),name=r=>String(r.product_name_original||'');rows.sort((a,b)=>(view.sort==='high'?price(b.r)-price(a.r):view.sort==='low'?price(a.r)-price(b.r):view.sort==='name'?name(a.r).localeCompare(name(b.r),'en-CA',{sensitivity:'base'}):0)||a.i-b.i);return rows.map(x=>x.r)}
+
+// Presentation state only. Hysteresis avoids oscillation near the top; don't
+// collapse when removing the panel would leave too little scrollable content.
+export function dashboardScrollSuppressed(suppressed,y,previousY,remainingRange){if(y<=8)return false;if(suppressed)return true;return y>=48&&y>previousY&&remainingRange>=48}
+export function dashboardExpanded(preferred,suppressed){return preferred&&!suppressed}
