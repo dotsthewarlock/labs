@@ -1,8 +1,8 @@
 
-import * as M from './model.js?v=20261201-r11';
-import * as D from './discovery.js?v=20261201-r11';
-import * as W from './dashboard.js?v=20261201-r11';
-import * as S from './status.js?v=20261201-r11';
+import * as M from './model.js?v=20261201-r12';
+import * as D from './discovery.js?v=20261201-r12';
+import * as W from './dashboard.js?v=20261201-r12';
+import * as S from './status.js?v=20261201-r12';
 const results=[];function test(name,fn){try{fn();results.push({name,ok:true})}catch(e){results.push({name,ok:false,error:e.message})}}const assert=v=>{if(!v)throw Error('Assertion failed')};const reject=fn=>{let x=false;try{fn()}catch{x=true}assert(x)};
 const sample={order_id:'TEST-ORDER',order_date:'2025-12-03',line_id:'TEST-L1',product_name_original:'Test jacket, blue',size_original:'S',colour_original:'Blue',quantity_ordered:'2',unit_price_before_tax_cad:'25',line_subtotal_cad:'50',order_subtotal_cad_repeated:'50',order_total_cad_repeated:'56.50',order_tax_cad_repeated:'6.50',order_shipping_cad_repeated:'0',return_deadline_estimated:'2026-12-03'};
 const keys=Object.keys(sample),tsv=(r=sample)=>M.tsv([keys,keys.map(k=>r[k])]),fresh=()=>M.mergePurchases(M.empty(),M.parsePurchases(tsv()),'test');
@@ -38,4 +38,7 @@ test('Prepared, received and prior-return filters remain distinct',()=>{const s=
 test('Item sort stable by displayed line price or name without modifying order',()=>{const r=fresh().rows[0],items=[{...r,line_id:'A',product_name_original:'Zulu',line_subtotal_cad:'10'},{...r,line_id:'B',product_name_original:'Alpha',line_subtotal_cad:'20'},{...r,line_id:'C',product_name_original:'Alpha',line_subtotal_cad:'20'}],s={...M.empty(),rows:items},o={items},sort=key=>W.visibleItems(s,o,{...W.defaultItemView(),sort:key}).map(r=>r.line_id).join('');assert(sort('original')==='ABC'&&sort('high')==='BCA'&&sort('low')==='ABC'&&sort('name')==='BCA'&&o.items.map(r=>r.line_id).join('')==='ABC')});
 test('Dashboard scroll suppression uses hysteresis and short-content guard',()=>{assert(!W.dashboardScrollSuppressed(false,47,0,300));assert(W.dashboardScrollSuppressed(false,48,47,300));assert(W.dashboardScrollSuppressed(true,30,48,300));assert(!W.dashboardScrollSuppressed(true,8,30,300));assert(!W.dashboardScrollSuppressed(false,60,0,20));assert(!W.dashboardScrollSuppressed(false,60,80,300))});
 test('Manual dashboard preference independent of transient suppression',()=>{assert(W.dashboardExpanded(true,false));assert(!W.dashboardExpanded(true,true));assert(!W.dashboardExpanded(false,false));assert(!W.dashboardExpanded(false,true))});
+test('Optional operational statuses appear when present or explicitly excluded',()=>{const counts={review:1,keep:0,return:0,returned:0,prepared:0,received:0},view=W.defaultItemView();assert(W.visibleStatusKeys(counts,view).length===4);counts.prepared=1;assert(W.visibleStatusKeys(counts,view).includes('prepared'));view.statuses=view.statuses.filter(k=>k!=='received');assert(W.visibleStatusKeys(counts,view).includes('received'))});
+test('View popup chooses available drawer space and respects viewport cap',()=>{let p=W.viewPopupPlacement(100,148,50,600,800);assert(!p.up&&p.height===420);p=W.viewPopupPlacement(490,538,50,600,800);assert(p.up&&p.height===420);p=W.viewPopupPlacement(100,148,50,300,640);assert(!p.up&&p.height===144)});
+test('Single remaining item uses singular deadline wording',()=>{const s=M.mergePurchases(M.empty(),M.validateRows([{...sample,quantity_ordered:'1',line_subtotal_cad:'25',order_subtotal_cad_repeated:'25',order_total_cad_repeated:'28.25',order_tax_cad_repeated:'3.25'}]),'test');assert(M.outstanding(s,M.group(s.rows),'2026-12-01')[0].label==='Review 1 unassessed item')});
 export {results};
