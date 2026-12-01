@@ -12,7 +12,7 @@ function run(fn){try{clearError();fn();commit()}catch(e){report(e);if($('drawer'
 function setTab(t){tab=t;render()}
 let orderNav=[];
 function openOrder(id,retain=false){if(!retain){orderNav=visibleOrders(state,orders).visible.map(o=>o.id);if(!orderNav.includes(id))orderNav=orders.map(o=>o.id)}orderId=id;if($('requestDrawer').open)$('requestDrawer').close();dialog('drawer');renderOrder(state,orders,id,actions);$('detail').scrollTop=0;updateOrderNav()}
-function updateOrderNav(){const i=orderNav.indexOf(orderId);$('orderPrev').disabled=i<=0;$('orderNext').disabled=i<0||i>=orderNav.length-1;$('orderPosition').textContent=i<0?'':(i+1)+' / '+orderNav.length}
+function updateOrderNav(){const i=orderNav.indexOf(orderId);$('orderPrev').disabled=i<=0;$('orderNext').disabled=i<0||i>=orderNav.length-1}
 $('orderPrev').onclick=()=>{const i=orderNav.indexOf(orderId);if(i>0)openOrder(orderNav[i-1],true)};$('orderNext').onclick=()=>{const i=orderNav.indexOf(orderId);if(i>=0&&i<orderNav.length-1)openOrder(orderNav[i+1],true)};
 function openRequest(id){requestId=id;if($('drawer').open)$('drawer').close();dialog('requestDrawer');renderRequest(state,orders,id,actions);$('requestDetail').scrollTop=0}
 const actions={
