@@ -1,8 +1,8 @@
 
-import * as M from './model.js?v=20261201-r9';
-import * as D from './discovery.js?v=20261201-r9';
-import * as W from './dashboard.js?v=20261201-r9';
-import * as S from './status.js?v=20261201-r9';
+import * as M from './model.js?v=20261201-r10';
+import * as D from './discovery.js?v=20261201-r10';
+import * as W from './dashboard.js?v=20261201-r10';
+import * as S from './status.js?v=20261201-r10';
 const results=[];function test(name,fn){try{fn();results.push({name,ok:true})}catch(e){results.push({name,ok:false,error:e.message})}}const assert=v=>{if(!v)throw Error('Assertion failed')};const reject=fn=>{let x=false;try{fn()}catch{x=true}assert(x)};
 const sample={order_id:'TEST-ORDER',order_date:'2025-12-03',line_id:'TEST-L1',product_name_original:'Test jacket, blue',size_original:'S',colour_original:'Blue',quantity_ordered:'2',unit_price_before_tax_cad:'25',line_subtotal_cad:'50',order_subtotal_cad_repeated:'50',order_total_cad_repeated:'56.50',order_tax_cad_repeated:'6.50',order_shipping_cad_repeated:'0',return_deadline_estimated:'2026-12-03'};
 const keys=Object.keys(sample),tsv=(r=sample)=>M.tsv([keys,keys.map(k=>r[k])]),fresh=()=>M.mergePurchases(M.empty(),M.parsePurchases(tsv()),'test');
@@ -32,4 +32,8 @@ test('Partial selections retain distinct kept and prepared quantities',()=>{cons
 test('Previously returned distinct from prepared',()=>{const s=fresh();M.choose(s,s.rows[0],'returned');assert(S.lineStatus(s,s.rows[0]).returned===2&&S.lineStatus(s,s.rows[0]).prepared===0)});
 test('Dashboard progress partitions every purchased unit without double counting',()=>{const s=fresh(),o=M.group(s.rows);let x=W.overviewMetrics(s,o,'2026-12-01');assert(x.counts.review===2&&x.percent===0&&x.next.days===2);M.choose(s,s.rows[0],1);x=W.overviewMetrics(s,o,'2026-12-01');assert(x.percent===100&&x.counts.keep===1&&x.counts.return===1&&Object.values(x.counts).reduce((n,v)=>n+v,0)===2);const req=M.makeRequest(s,o[0],'mail',9.04,true,'2026-12-01');x=W.overviewMetrics(s,o,'2026-12-01');assert(x.counts.prepared===1&&x.counts.return===0&&x.returnWork===1)});
 test('Expired work is separate from upcoming action deadline',()=>{const s=fresh(),o=M.group(s.rows),x=W.overviewMetrics(s,o,'2026-12-04');assert(x.next===null&&x.overdue.length===1&&x.urgent.length===0)});
+test('Item view defaults include all statuses and do not persist',()=>{const s=fresh(),o=M.group(s.rows)[0],before=JSON.stringify(s),view=W.defaultItemView();assert(view.statuses.length===6&&view.sort==='original'&&W.visibleItems(s,o,view).length===1);view.statuses.length=0;assert(W.visibleItems(s,o,view).length===0&&W.defaultItemView().statuses.length===6&&JSON.stringify(s)===before)});
+test('Mixed quantity filters match once and preserve decisions',()=>{const s=fresh(),r=s.rows[0],o=M.group(s.rows)[0];M.choose(s,r,1);const before=JSON.stringify(s);for(const statuses of [['keep'],['return'],['keep','return']])assert(W.visibleItems(s,o,{sort:'original',statuses}).length===1);assert(!W.visibleItems(s,o,{sort:'original',statuses:['review']}).length&&JSON.stringify(s)===before)});
+test('Prepared, received and prior-return filters remain distinct',()=>{const s=fresh(),r=s.rows[0],o=M.group(s.rows)[0];M.choose(s,r,1);const req=M.makeRequest(s,o,'store',0,true,'2026-12-01'),show=k=>W.visibleItems(s,o,{sort:'original',statuses:[k]}).length;assert(show('prepared')===1&&show('return')===0&&show('returned')===0);M.addEvent(s,{id:'E-filter-received',requestId:req.id,type:'received',date:'2026-12-01'});assert(show('received')===1&&show('prepared')===0);const prior=fresh();M.choose(prior,prior.rows[0],'returned');assert(W.visibleItems(prior,M.group(prior.rows)[0],{sort:'original',statuses:['returned']}).length===1)});
+test('Item sort stable by displayed line price or name without modifying order',()=>{const r=fresh().rows[0],items=[{...r,line_id:'A',product_name_original:'Zulu',line_subtotal_cad:'10'},{...r,line_id:'B',product_name_original:'Alpha',line_subtotal_cad:'20'},{...r,line_id:'C',product_name_original:'Alpha',line_subtotal_cad:'20'}],s={...M.empty(),rows:items},o={items},sort=key=>W.visibleItems(s,o,{...W.defaultItemView(),sort:key}).map(r=>r.line_id).join('');assert(sort('original')==='ABC'&&sort('high')==='BCA'&&sort('low')==='ABC'&&sort('name')==='BCA'&&o.items.map(r=>r.line_id).join('')==='ABC')});
 export {results};

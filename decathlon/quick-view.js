@@ -1,7 +1,7 @@
-import {$,el,checkbox,money,icon} from '../shared/ui.js?v=20261201-r9';
-import * as M from './model.js?v=20261201-r9';
-import {decisionControls,itemStatus} from './decisions.js?v=20261201-r9';
-import {firstResultUrl,resolvePage} from './discovery.js?v=20261201-r9';
+import {$,el,checkbox,money,icon} from '../shared/ui.js?v=20261201-r10';
+import * as M from './model.js?v=20261201-r10';
+import {decisionControls,itemStatus} from './decisions.js?v=20261201-r10';
+import {firstResultUrl,resolvePage} from './discovery.js?v=20261201-r10';
 export function createQuickView({getState,getOrders,choose,pack,onClose,isSaved}){
  const d=$('quickDialog'),body=$('quickBody'),title=$('quickTitle'),prev=$('quickPrev'),next=$('quickNext');let ctx=null,idx=0;
  const rows=()=>{const s=getState(),o=getOrders().find(x=>x.id===ctx?.orderId);if(!o)return [];if(!ctx.requestId)return ctx.lineIds?ctx.lineIds.map(id=>o.items.find(r=>r.line_id===id)).filter(Boolean):o.items;const req=s.requests.find(r=>r.id===ctx.requestId);return req?req.items.map(i=>o.items.find(r=>r.line_id===i.lineId)).filter(Boolean):[]};

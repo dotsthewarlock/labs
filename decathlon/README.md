@@ -24,3 +24,5 @@ r9: compact icon-based item decisions with one contextual legend, labelled Quick
 See [DEVELOPMENT.md](DEVELOPMENT.md) for durable project-specific guidance and [the portable workflow package](../workflow/README.md) for ChatGPT-assisted rapid development and release conventions.
 
 Development workflow v1.1 adds decision-aware Accept / Send back approval gates with optional context and explicit execution authority. See [DEVELOPMENT.md](DEVELOPMENT.md) and [GPT instructions](../workflow/GPT-INSTRUCTIONS.md).
+
+r10: primary navigation above native expandable workspace summary; redundant Next actions removed while task projections and preparation shortcuts remain. Order detail uses transient all-enabled status filters and stable item sorting by original order, displayed line subtotal or name; no collapsed product history. Quick View retains the visible sequence and order-view state. No schema or storage-key change.

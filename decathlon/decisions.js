@@ -1,11 +1,12 @@
 // Shared decision labels, icons and controls; mutation remains in the controller/model.
-import {el,button,icon} from '../shared/ui.js?v=20261201-r9';
-import {allocated} from './model.js?v=20261201-r9';
-import {lineStatus} from './status.js?v=20261201-r9';
+import {el,button,icon} from '../shared/ui.js?v=20261201-r10';
+import {allocated} from './model.js?v=20261201-r10';
+import {lineStatus} from './status.js?v=20261201-r10';
+import {ITEM_STATUS_KEYS} from './dashboard.js?v=20261201-r10';
 const names={review:'Review',keep:'Keep',return:'Return',prepared:'Prepared',received:'Received',returned:'Previously returned'};
 function flag(k,label){const n=el('span','decision-flag flag-'+k);n.append(icon(k,16),el('span','',label));return n}
 export function statusSummary(counts){const n=el('div','decision-status');for(const [k,count] of Object.entries(counts)){if(count)n.append(flag(k,count+' '+names[k]))}return n}
-export function decisionLegend(){const n=el('div','decision-legend');n.setAttribute('aria-label','Decision icon legend');for(const k of ['review','keep','return','returned'])n.append(flag(k,names[k]));return n}
+export function statusFilters(counts,view,toggle){const n=el('div','status-filters');n.setAttribute('role','group');n.setAttribute('aria-label','Show items by status');for(const k of ITEM_STATUS_KEYS){const on=view.statuses.includes(k);if(['prepared','received'].includes(k)&&!counts[k]&&on)continue;const b=button('',()=>toggle(k),'filter-chip',on);b.dataset.viewControl='filter-'+k;b.title=(on?'Hide ':'Show ')+names[k]+' items';b.setAttribute('aria-label','Show '+names[k]+' items ('+counts[k]+' units)');b.append(icon(k,18),el('span','',names[k]),el('span','filter-count numeric',String(counts[k])));if(on)b.append(icon('keep',14));n.append(b)}return n}
 export function itemStatus(s,r){const counts=lineStatus(s,r);return Number(r.quantity_ordered)>1||counts.prepared||counts.received?statusSummary(counts):null}
 export function decisionControls(s,r,choose,compact=false){const wrap=el('div','decision-control'+(compact?' compact':' labelled')),seg=el('div','segments'),v=s.decisions[r.line_id],locked=allocated(s,r.line_id),q=Number(r.quantity_ordered);seg.setAttribute('role','group');seg.setAttribute('aria-label','Return decision');
 const options=[['review',undefined],['keep',0],['returned','returned']];if(q===1)options.splice(2,0,['return',1]);for(const [key,value] of options){const label=names[key],b=button('',()=>choose(r.line_id,value),'decision-button',v===value);b.dataset.decision=String(value);b.title=label;b.setAttribute('aria-label',label);b.append(icon(key,compact?22:20));if(!compact){b.append(el('span','',label));if(v===value){const tick=icon('keep',18);tick.setAttribute('class','ui-icon decision-tick');b.append(tick)}}b.disabled=locked>0&&(typeof value!=='number'||value<locked);seg.append(b)}wrap.append(seg);
