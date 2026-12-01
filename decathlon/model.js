@@ -66,3 +66,11 @@ export function imageURL(v){try{const u=new URL(v);return u.protocol==='https:'&
 export function productURL(v){try{const u=new URL(v);return u.protocol==='https:'&&['www.decathlon.ca','decathlon.ca'].includes(u.hostname)&&!u.username&&!u.password&&!u.port?u.href:''}catch{return ''}}
 export function receiptURL(v){try{const u=new URL(v);return u.protocol==='https:'&&u.hostname==='mail.google.com'&&!u.username&&!u.password?u.href:''}catch{return ''}}
 export function tsv(rows){return rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join('\t')).join('\n')+'\n'}
+
+export function outstanding(s,orders,now=today()){const tasks=[];const add=(kind,o,label,request=null,deadline=o.deadline)=>tasks.push({kind,orderId:o.id,requestId:request?.id||'',label,deadline,days:deadline?days(deadline,now):null});
+for(const o of orders){const x=stats(s,o,now);if(x.reviewed<x.units)add('review',o,'Review '+(x.units-x.reviewed)+' unassessed items');if(x.pending)add('prepare',o,'Prepare '+x.pending+' selected items')}
+for(const r of s.requests){if(isCancelled(s,r.id))continue;const o=orders.find(x=>x.id===r.orderId);if(!o)continue;const rec=reconcile(s,r),has=k=>rec.events.some(e=>e.type===k),handed=['handoff','received','validated','credit'].some(has),due=r.shipBy||o.deadline;
+if(!handed){if(r.method==='mail'&&!has('declared')&&!has('label'))add('declare',o,'Declare return',r,o.deadline);else if(r.method==='mail'&&!has('label'))add('label',o,'Obtain shipping label',r,due);else add('handoff',o,r.items.every(i=>i.packed)?'Ship / drop off packed items':'Pack and hand off',r,due)}
+else if(!has('received')&&!has('validated')&&!has('credit'))add('receipt',o,'Confirm retailer receipt',r,'');
+else if(!has('validated')||rec.credited!==rec.validated||rec.validated!==rec.expected)add('refund',o,has('validated')?'Reconcile refund difference':'Confirm validated refund',r,'')}
+return tasks.sort((a,b)=>(a.days??Infinity)-(b.days??Infinity)||a.orderId.localeCompare(b.orderId)||a.kind.localeCompare(b.kind))}

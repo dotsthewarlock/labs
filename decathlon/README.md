@@ -11,3 +11,5 @@ Event import: TSV/CSV id, requestId, type, date, amount, channel, reference, not
 
 Official instructions: https://decathloncanada.zendesk.com/hc/en-ca/articles/45651747657741--How-to-return-a-standard-product
 Policy: https://www.decathlon.ca/en/lp/i/returns-exchanges
+
+Quick View: optional original-image inspection with previous/next, shared return controls and context-specific packing. The current action queue derives from purchase/request/event data. discovery.js uses encoded search, existing or session-only candidate links, and bounded CORS-dependent JSON-LD retrieval; no proxy, no automatic search-result scraping. Candidate variant is not verified. No TSV/schema change.

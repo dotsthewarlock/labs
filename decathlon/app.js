@@ -2,16 +2,18 @@
 import {$,dialog,wireDialogs,copy} from '../shared/ui.js';
 import {readLocal,writeLocal,download,backup} from '../shared/storage.js';
 import * as M from './model.js';
-import {renderOverview,renderOrder,renderReturns,renderRequest,renderRefunds} from './views.js';
-let state=M.empty(),orders=[],tab='orders',orderId='',requestId='',persist=true,eventTarget=null;
+import {renderOverview,renderOrder,renderReturns,renderRequest,renderRefunds,renderWork} from './views.js';
+import {createQuickView} from './quick-view.js';
+let state=M.empty(),orders=[],tab='orders',orderId='',requestId='',persist=true,eventTarget=null,workExpanded=false;
 const report=e=>{$('error').textContent=e?.message||String(e)}, clearError=()=>$('error').textContent='';
 function commit(){try{writeLocal(M.KEY,state);persist=true}catch(e){persist=false;report('Workspace not saved: '+e.message+'. Export JSON before closing.')}render()}
-function render(){const loaded=state.rows.length>0;$('empty').hidden=loaded;$('app').hidden=!loaded;if(!loaded)return;orders=M.group(state.rows);$('source').textContent=(state.filename||'Workspace')+' · '+(persist?'Saved locally':'Not saved');$('filter').value=state.prefs.filter;$('sort').value=state.prefs.sort;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===tab));for(const k of ['orders','returns','refunds'])$(k+'Panel').hidden=k!==tab;renderOverview(state,orders,actions);if(tab==='returns')renderReturns(state,orders,actions);if(tab==='refunds')renderRefunds(state,orders,actions);if($('drawer').open&&orderId){const top=$('detail').scrollTop;renderOrder(state,orders,orderId,actions);$('detail').scrollTop=top}if($('requestDrawer').open&&requestId){const top=$('requestDetail').scrollTop;renderRequest(state,orders,requestId,actions);$('requestDetail').scrollTop=top}}
+function render(){const loaded=state.rows.length>0;$('empty').hidden=loaded;$('app').hidden=!loaded;if(!loaded)return;orders=M.group(state.rows);$('source').textContent=(state.filename||'Workspace')+' · '+(persist?'Saved locally':'Not saved');$('filter').value=state.prefs.filter;$('sort').value=state.prefs.sort;for(const b of $('tabs').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.tab===tab));for(const k of ['orders','returns','refunds'])$(k+'Panel').hidden=k!==tab;renderOverview(state,orders,actions);renderWork(state,orders,actions,workExpanded);if(tab==='returns')renderReturns(state,orders,actions);if(tab==='refunds')renderRefunds(state,orders,actions);if($('drawer').open&&orderId){const top=$('detail').scrollTop;renderOrder(state,orders,orderId,actions);$('detail').scrollTop=top}if($('requestDrawer').open&&requestId){const top=$('requestDetail').scrollTop;renderRequest(state,orders,requestId,actions);$('requestDetail').scrollTop=top}quick.refresh()}
 function run(fn){try{clearError();fn();commit()}catch(e){report(e);if($('drawer').open||$('requestDrawer').open)alert(e.message)}}
 function setTab(t){tab=t;render()}
 function openOrder(id){orderId=id;if($('requestDrawer').open)$('requestDrawer').close();dialog('drawer');renderOrder(state,orders,id,actions);$('detail').scrollTop=0}
 function openRequest(id){requestId=id;if($('drawer').open)$('drawer').close();dialog('requestDrawer');renderRequest(state,orders,id,actions);$('requestDetail').scrollTop=0}
 const actions={
+ quick(orderId,lineId,requestId){const drawer=requestId?'requestDrawer':'drawer',body=requestId?'requestDetail':'detail',scroll=$(body).scrollTop;$(drawer).close();quick.open({orderId,requestId,scroll},lineId)},
  pref(key,value){run(()=>{if(key==='fee'){if(!Number.isFinite(+value)||+value<0||value==='')throw Error('Enter a non-negative fee');value=+value}state.prefs[key]=value})},openOrder,openRequest,
  choose(id,v){run(()=>M.choose(state,state.rows.find(r=>r.line_id===id),v))},
  bulk(id,v){run(()=>{const o=orders.find(o=>o.id===id);for(const r of o.items){const a=M.allocated(state,r.line_id);if(v==='all'){if(state.decisions[r.line_id]!=='returned')M.choose(state,r,+r.quantity_ordered)}else if(!a)M.choose(state,r,v)}})},
@@ -23,6 +25,8 @@ const actions={
  event(id,type){eventTarget={id,type};$('eventType').textContent='Record '+({'validated':'validated refund','credit':'actual payment credit','support':'support response','declared':'declaration','label':'label received','handoff':'shipment / store handoff','received':'physical receipt'})[type];$('eventDate').value=M.today();$('eventAmount').value='';$('eventFinancial').hidden=!['validated','credit'].includes(type);$('eventAmount').required=['validated','credit'].includes(type);$('eventChannel').value='';$('eventReference').value='';$('eventNotes').value='';$('eventFormError').textContent='';dialog('eventDialog')},
  cancel(id){if(!confirm('Cancel local record? This does not cancel anything at Decathlon. Selected items return to the draft queue.'))return;run(()=>M.addEvent(state,{id:'E-'+crypto.randomUUID(),requestId:id,type:'cancelled',date:M.today(),notes:'Cancelled locally'}))}
 };
+const quick=createQuickView({getState:()=>state,getOrders:()=>orders,choose:actions.choose,pack:actions.pack,isSaved:()=>persist,onClose:(ctx,lineId)=>{if(ctx.requestId)openRequest(ctx.requestId);else openOrder(ctx.orderId);const b=$(ctx.requestId?'requestDetail':'detail');b.scrollTop=ctx.scroll;const trigger=[...b.querySelectorAll('[data-line-id]')].find(x=>x.dataset.lineId===lineId);trigger?.focus({preventScroll:true})}});
+$('workToggle').onclick=()=>{workExpanded=!workExpanded;renderWork(state,orders,actions,workExpanded)};
 function importPurchases(src,name){const rows=M.parsePurchases(src),next=M.mergePurchases(state,rows,name);if(state.rows.length&&!confirm('Replace purchase dataset? Matching purchase lines retain decisions and return records.'))return false;state=next;state.prefs.band='all';state.prefs.filter='all';tab='orders';commit();$('importDialog').close();return true}
 function showImport(){$('importError').textContent='';dialog('importDialog')}
 $('importOpen').onclick=showImport;$('firstImport').onclick=showImport;
