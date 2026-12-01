@@ -1,0 +1,11 @@
+{
+  "paths": [
+    "decathlon",
+    "shared"
+  ],
+  "entry": "decathlon/index.html",
+  "regression": "decathlon/tests.html",
+  "versioned": true,
+  "smoke": "decathlon",
+  "minimumTests": 34
+}

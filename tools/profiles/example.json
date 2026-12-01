@@ -1,0 +1,10 @@
+{
+  "paths": [
+    "example"
+  ],
+  "entry": "example/index.html",
+  "regression": "example/tests.html",
+  "versioned": true,
+  "smoke": "example",
+  "minimumTests": 1
+}

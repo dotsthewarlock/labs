@@ -1,0 +1,1 @@
+const button=document.getElementById('toggle');const content=document.getElementById('content');button.onclick=()=>{content.hidden=!content.hidden;button.setAttribute('aria-expanded',String(!content.hidden))};

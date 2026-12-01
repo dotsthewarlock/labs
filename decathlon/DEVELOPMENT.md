@@ -14,3 +14,6 @@ Inspect immutable current head. Validate module graph, required DOM IDs, syntax,
 
 ## Contextual intent panels (workflow v1.2)
 For substantive development responses use contextual EVAL / SPEC / GO intent pills at the panel's top right, with the actual proposed action as heading. Default to the recommended eligible intent; a recommended GO is not consent. EVAL and SPEC are read-only (PLAN is a backward-compatible alias for SPEC); GO requires deliberate, explicit scoped authorization, including deployment only if named. Use shared optional context, synchronized exact prompt preview, destination, authority and specific action button, with copy alternative. Selection, editing, preview and copy alone never authorize or dispatch. Follow ../workflow/STANDARD.md and ../workflow/GPT-INSTRUCTIONS.md for outcome-dependent transitions; omit panels for trivial or closed exchanges. This is a GPT workflow convention, not a runtime feature.
+
+## Durable tooling
+See ../tools/README.md. Run `python tools/toolkit.py validate decathlon --root .` from Labs with pinned development dependencies and Chromium; use synthetic isolated workspaces. Candidate workflow validates actual browser interactions, responsive layouts and archive adoption. Preserve r12 runtime and existing tests as canonical. Never claim unavailable browser checks passed. No auto-deployment or data changes.
