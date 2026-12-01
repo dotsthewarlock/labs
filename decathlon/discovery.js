@@ -2,7 +2,7 @@
 import {productURL} from './model.js';
 const pages=new Map(),cache=new Map();
 export function searchUrl(item,broad=false){const terms=[broad?'Decathlon':'site:decathlon.ca/en/p/',item.brand,item.product_name_original,item.colour_original].filter(Boolean).join(' ');return 'https://www.google.com/search?q='+encodeURIComponent(terms)}
-export function firstResultUrl(item){return searchUrl(item)+'&btnI=1'}
+export function firstResultUrl(item){const terms=['!ducky','site:decathlon.ca/en/p/',item.brand,item.product_name_original,item.colour_original].filter(Boolean).join(' ');return 'https://duckduckgo.com/?q='+encodeURIComponent(terms)}
 export function pageUrl(value){const url=productURL(value);if(!url)return '';const u=new URL(url);if(!/^\/(?:en|fr)\/p\/[^/]+\/\d+(?:\/[^/]+)?\/?$/.test(u.pathname))return '';return u.origin+u.pathname}
 export function variantKey(item){return [item.image_url||'',item.brand||'',item.product_name_original,item.colour_original].join('|')}
 export function resolvePage(item){return pages.get(variantKey(item))||pageUrl(item.product_url)}
