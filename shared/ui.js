@@ -11,3 +11,25 @@ export function checkbox(label,checked,change){const n=el('label','check');const
 export function dialog(id){const d=$(id);if(!d.open)d.showModal();return d}
 export function wireDialogs(){for(const d of document.querySelectorAll('dialog')){d.querySelector('[data-close]')?.addEventListener('click',()=>d.close());d.addEventListener('click',e=>{if(e.target!==d)return;const b=d.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close()})}}
 export async function copy(value){await navigator.clipboard.writeText(value)}
+
+const glyphs={
+ review:'M12 12m-8 0a8 8 0 1 0 16 0a8 8 0 1 0 -16 0',
+ keep:'M5 12l4 4L19 6', return:'M9 10L4 15l5 5M4 15h10a5 5 0 0 0 0-10h-3',
+ prepared:'M3 7l9-4 9 4v11l-9 4-9-4zM3 7l9 4 9-4M12 11v11',
+ received:'M3 7l9-4 9 4v11l-9 4-9-4zM3 7l9 4 9-4M9 15l2 2 4-4',
+ returned:'M4 8h16v12H4zM3 4h18v4H3zM9 12l-2 2 2 2M7 14h7',
+ left:'M15 18l-6-6 6-6',right:'M9 18l6-6-6-6',close:'M6 6l12 12M18 6L6 18',more:'M12 5h.01M12 12h.01M12 19h.01',
+ settings:'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM10 2h4l.7 3 2 .9 2.7-1 2 3.4-2.2 2v3.4l2.2 2-2 3.4-2.7-1-2 .9-.7 3h-4l-.7-3-2-.9-2.7 1-2-3.4 2.2-2v-3.4l-2.2-2 2-3.4 2.7 1 2-.9z',
+ copy:'M8 8h12v12H8zM16 8V4H4v12h4',external:'M13 5h6v6M19 5l-9 9M19 13v6H5V5h6',
+ image:'M3 4h18v16H3zM3 16l5-5 4 4 3-3 6 6M15 8h.01',
+ orders:'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',
+ wallet:'M3 6h18v14H3zM3 6l15-3v3M15 11h6v5h-6z',
+ calendar:'M4 6h16v15H4zM4 10h16M8 3v6M16 3v6M8 14h3M13 14h3',
+ upload:'M12 16V3M7 8l5-5 5 5M4 15v6h16v-6',
+ download:'M12 3v13M7 11l5 5 5-5M4 17v4h16v-4',
+ database:'M4 6c0-4 16-4 16 0s-16 4-16 0zM4 6v6c0 4 16 4 16 0V6M4 12v6c0 4 16 4 16 0v-6',
+ info:'M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0M12 11v5M12 8h.01',
+ swap:'M3 8h17l-4-4M20 8l-4 4M21 16H4l4-4M4 16l4 4'
+};
+export function icon(name,size=24){const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');for(const [k,v] of Object.entries({viewBox:'0 0 24 24',width:size,height:size,fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true',focusable:'false',class:'ui-icon'}))svg.setAttribute(k,String(v));const p=document.createElementNS(ns,'path');p.setAttribute('d',glyphs[name]||glyphs.info);svg.append(p);return svg}
+export function iconButton(name,label,run){const b=button('',run,'icon-button');b.title=label;b.setAttribute('aria-label',label);b.append(icon(name));return b}

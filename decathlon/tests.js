@@ -1,8 +1,8 @@
 
-import * as M from './model.js?v=20261201-r8';
-import * as D from './discovery.js?v=20261201-r8';
-import * as W from './dashboard.js?v=20261201-r8';
-import * as S from './status.js?v=20261201-r8';
+import * as M from './model.js?v=20261201-r9';
+import * as D from './discovery.js?v=20261201-r9';
+import * as W from './dashboard.js?v=20261201-r9';
+import * as S from './status.js?v=20261201-r9';
 const results=[];function test(name,fn){try{fn();results.push({name,ok:true})}catch(e){results.push({name,ok:false,error:e.message})}}const assert=v=>{if(!v)throw Error('Assertion failed')};const reject=fn=>{let x=false;try{fn()}catch{x=true}assert(x)};
 const sample={order_id:'TEST-ORDER',order_date:'2025-12-03',line_id:'TEST-L1',product_name_original:'Test jacket, blue',size_original:'S',colour_original:'Blue',quantity_ordered:'2',unit_price_before_tax_cad:'25',line_subtotal_cad:'50',order_subtotal_cad_repeated:'50',order_total_cad_repeated:'56.50',order_tax_cad_repeated:'6.50',order_shipping_cad_repeated:'0',return_deadline_estimated:'2026-12-03'};
 const keys=Object.keys(sample),tsv=(r=sample)=>M.tsv([keys,keys.map(k=>r[k])]),fresh=()=>M.mergePurchases(M.empty(),M.parsePurchases(tsv()),'test');
@@ -30,4 +30,6 @@ test('Upcoming deadlines first, then expired, then undated',()=>{const order=[{i
 test('Return phases separate processing, receipt and refund history',()=>{const s=fresh(),r=request(s);assert(W.requestPhase(s,r)==='handoff');M.addEvent(s,{id:'E-handoff',requestId:r.id,type:'handoff',date:'2026-12-01'});assert(W.requestPhase(s,r)==='receipt');M.addEvent(s,{id:'E-received',requestId:r.id,type:'received',date:'2026-12-01'});assert(W.requestPhase(s,r)==='refund');M.addEvent(s,{id:'E-validated',requestId:r.id,type:'validated',date:'2026-12-01',amount:19.21});M.addEvent(s,{id:'E-credit',requestId:r.id,type:'credit',date:'2026-12-01',amount:19.21});assert(W.requestPhase(s,r)==='closed')});
 test('Partial selections retain distinct kept and prepared quantities',()=>{const s=fresh(),r=s.rows[0],o=M.group(s.rows)[0];assert(S.lineStatus(s,r).review===2);M.choose(s,r,1);assert(S.lineStatus(s,r).keep===1&&S.lineStatus(s,r).return===1);const req=M.makeRequest(s,o,'store',0,true,'2026-12-01');assert(S.orderStatus(s,o).prepared===1&&S.orderStatus(s,o).return===0);M.addEvent(s,{id:'E-received-status',requestId:req.id,type:'received',date:'2026-12-01'});assert(S.lineStatus(s,r).received===1&&S.lineStatus(s,r).prepared===0)});
 test('Previously returned distinct from prepared',()=>{const s=fresh();M.choose(s,s.rows[0],'returned');assert(S.lineStatus(s,s.rows[0]).returned===2&&S.lineStatus(s,s.rows[0]).prepared===0)});
+test('Dashboard progress partitions every purchased unit without double counting',()=>{const s=fresh(),o=M.group(s.rows);let x=W.overviewMetrics(s,o,'2026-12-01');assert(x.counts.review===2&&x.percent===0&&x.next.days===2);M.choose(s,s.rows[0],1);x=W.overviewMetrics(s,o,'2026-12-01');assert(x.percent===100&&x.counts.keep===1&&x.counts.return===1&&Object.values(x.counts).reduce((n,v)=>n+v,0)===2);const req=M.makeRequest(s,o[0],'mail',9.04,true,'2026-12-01');x=W.overviewMetrics(s,o,'2026-12-01');assert(x.counts.prepared===1&&x.counts.return===0&&x.returnWork===1)});
+test('Expired work is separate from upcoming action deadline',()=>{const s=fresh(),o=M.group(s.rows),x=W.overviewMetrics(s,o,'2026-12-04');assert(x.next===null&&x.overdue.length===1&&x.urgent.length===0)});
 export {results};

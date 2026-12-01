@@ -1,4 +1,4 @@
 // Derived quantities; no separate persisted flags.
-import * as M from './model.js?v=20261201-r8';
+import * as M from './model.js?v=20261201-r9';
 export function lineStatus(s,r){const q=Number(r.quantity_ordered),v=s.decisions[r.line_id],out={review:0,keep:0,return:0,prepared:0,received:0,returned:0};if(v===undefined){out.review=q;return out}if(v==='returned'){out.returned=q;return out}const allocated=M.allocated(s,r.line_id);out.keep=q-Number(v);out.return=Math.max(0,Number(v)-allocated);for(const req of s.requests){if(!M.isCancelled(s,req.id)&&M.requestEvents(s,req.id).some(e=>e.type==='received'))out.received+=req.items.find(i=>i.lineId===r.line_id)?.qty||0}out.prepared=Math.max(0,allocated-out.received);return out}
 export function orderStatus(s,o){const out={review:0,keep:0,return:0,prepared:0,received:0,returned:0};for(const r of o.items){const x=lineStatus(s,r);for(const k of Object.keys(out))out[k]+=x[k]}return out}
