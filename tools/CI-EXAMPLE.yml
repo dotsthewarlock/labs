@@ -23,10 +23,28 @@ jobs:
       - name: Install maintained dependencies in clean environment
         run: |
           python -m venv /tmp/labs-validate
+          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: pip==26.3
           /tmp/labs-validate/bin/python -m pip install --only-binary=:all: -r tools/requirements.txt
           /tmp/labs-validate/bin/python -m pip check
           /tmp/labs-validate/bin/python -m pip list --format=json
           echo /tmp/labs-validate/bin >> "$GITHUB_PATH"
+      - name: Check Python advisories
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.request
+          packages=json.loads(subprocess.check_output(["python","-m","pip","list","--format=json"]))
+          queries=[{"package":{"ecosystem":"PyPI","name":p["name"]},"version":p["version"]} for p in packages]
+          req=urllib.request.Request("https://api.osv.dev/v1/querybatch",data=json.dumps({"queries":queries}).encode(),headers={"Content-Type":"application/json"})
+          with urllib.request.urlopen(req,timeout=60) as response:
+              results=json.load(response)["results"]
+          assert len(results)==len(packages),"Incomplete advisory response"
+          findings=[]
+          for p,r in zip(packages,results):
+              ids=[v["id"] for v in r.get("vulns",[])]
+              print(p["name"],p["version"],ids)
+              if ids: findings.append((p,ids))
+          assert not findings,("Advisories require applicability assessment",findings)
+          PY
       - run: python -m playwright install --with-deps chromium
       - run: python tools/toolkit.py validate decathlon --root . --screenshots /tmp/labs-smoke
       - name: Verify version synchronization in disposable copy
