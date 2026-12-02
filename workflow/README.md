@@ -1,9 +1,2 @@
-# AI-first development workflow | v1.3
-Optional portable development support, not framework or authority grant. Adds TRAJ, adaptive roadmap-aware handshake, flexible intervention, attachment/manual routing. See CHANGELOG.md. v1.0/v1.1/v1.2 archives immutable.
-## Start here
-1. STANDARD.md is canonical adopted behavior map; fill PROJECT-PROFILE.md for actual local constraints.
-2. GPT-INSTRUCTIONS.md concise portable guidance; PROMPTS.md milestone/handoff examples.
-3. RELEASE-CHECKLIST.md proportional verification and response scenarios.
-4. LIBRARY-CHARTER.md and ROADMAP.md Labs-specific direction, not requirements for unrelated projects.
-5. LABS-PROFILE.md and DECATHLON-CASE.md project-specific/historical examples; REVIEW.md rationale and superseded proposals; CHANGELOG.md changes.
-12 Markdown documents plus SHA256SUMS; canonical source workflow/ during P0, dedicated library planned. No private data or credentials. Local authority and needs prevail.
+# Labs workflow compatibility resources
+The canonical living library is [labs-library](https://github.com/dotsthewarlock/labs-library); [resource page](https://dotsthewarlock.github.io/labs-library/) and [unified v1.0.0 ZIP](https://dotsthewarlock.github.io/labs-library/archives/labs-library-v1.0.0.zip). For current guidance read [STANDARD.md](https://github.com/dotsthewarlock/labs-library/blob/main/workflow/STANDARD.md), [GPT instructions](https://github.com/dotsthewarlock/labs-library/blob/main/workflow/GPT-INSTRUCTIONS.md), [prompts](https://github.com/dotsthewarlock/labs-library/blob/main/workflow/PROMPTS.md) and [roadmap](https://github.com/dotsthewarlock/labs-library/blob/main/workflow/ROADMAP.md). The standalone Workflow v1.0–v1.3 and Toolkit v1.0 archives and existing URLs are preserved. Local documents other than explicit compatibility pointers are historical or project-local snapshots; use canonical living guidance for new library work. The immutable v1.0.0 unified snapshot predates P2c living guidance refinements. No receiving project must adopt the library or its architecture; actual local/user authority prevails.
