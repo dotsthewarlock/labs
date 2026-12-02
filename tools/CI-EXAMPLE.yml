@@ -1,4 +1,6 @@
 name: Labs toolkit validation
+# Prepare on prep-* (outside these push filters); advance a matching validation branch once per coherent batch.
+# Preserve the full validate job and existing trigger contracts; do not use skipped checks as acceptance.
 on:
   push:
     branches: ['toolkit-*']
@@ -21,6 +23,10 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
+      - name: Cheap preflight before dependency and browser installation
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python tools/toolkit.py check decathlon --root .
       - name: Install maintained dependencies in clean environment
         run: |
           python -m venv /tmp/labs-validate
@@ -47,7 +53,7 @@ jobs:
           assert not findings,("Advisories require applicability assessment",findings)
           PY
       - run: python -m playwright install --with-deps chromium
-      - run: python tools/toolkit.py validate decathlon --root . --screenshots /tmp/labs-smoke
+      - run: python tools/toolkit.py browser decathlon --root . --screenshots /tmp/labs-smoke
       - name: Verify version synchronization in disposable copy
         run: |
           mkdir -p /tmp/labs-version
