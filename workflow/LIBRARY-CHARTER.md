@@ -1,0 +1,18 @@
+# Labs Personal Development Library — charter
+Accepted direction; P0 durable consolidation only. Independent library, unified archive and refactors are planned.
+
+## Purpose
+Support rapid independent AI-assisted ad hoc prototyping and reliable deployment through accumulated engineering knowledge, executable assets, validated patterns and utilities. Supportive, non-directive, optional and adaptable. Receiving projects own architecture, design, data, implementation and release decisions; actual user/project authority prevails. No mandatory framework/UI/dependency, automatic upgrades or approval bureaucracy. Reuse only when more efficient than independent implementation.
+
+## Repository boundaries
+Proposed canonical dotsthewarlock/labs-library; existing labs remains incubator/launcher; Decathlon retains existing location and URL. Separate repos when lifecycle, architecture, security or deployment independence warrants; temporary scoped branches, not unrelated permanent branches. No nested repos/submodules or speculative package infrastructure. Copy, validate, transition canonical ownership only after verification. Keep existing imports, commands and historic downloads compatible. No competing editable canonicals. Later launcher external HTTPS support separately scoped.
+
+## Taxonomy and catalogue
+Workflow (AI practices), tools (development-only utilities), components (runtime functions), design (optional styles/UI/UX), recipes (patterns), starters (optional minimal apps). Catalogue-first retrieval or full ZIP. Stable ID, category/capability, version/maturity (candidate/reference/validated/ratified/deprecated), source/docs, public interface/dependencies/environment, adoption modes, examples, evidence, limitations and provenance. M3 optional. Do not turn recipes into universal framework; keep domain rules local. Working in one app alone does not ratify.
+
+## Adoption and contribution
+Import immutable release, vendor copy, adapt/fork, reference, replace or omit. Record meaningful baseline/asset version/source/adoption/deviations, not every snippet. Opportunistic compatible upgrades at milestones/related defects; no mass sync, Git-history rebase or silent overwrite. Query-string cache-busting does not pin source; use immutable paths or vendor snapshots where isolation matters. Adapt validator only if independent version adoption requires it.
+Project streams innovate locally without upstream approval. Export minimal public source/patch, rationale, interface, dependencies, provenance/licensing, evidence and limitations. Dedicated Labs AI Architect discovers, audits, reconciles, refines, validates, ratifies, catalogues, archives and recommends; may retain variants, document recipe, defer or decline. Ratification means validated for documented purpose, not obligatory. EVAL/TRAJ/SPEC read-only; explicit GO scope/publication required. No automated downstream updates or cross-chat dispatch.
+
+## Distribution and versions
+Canonical editable GitHub source; planned unified v1.0.0 package with START-HERE.md, CATALOGUE.json, MANIFEST.json, CHANGELOG.md, workflow/, tools/, components/, design/, recipes/, starters/, tests/examples and SHA256SUMS. Explicit allowlist and identifiable source; exclude credentials/private data, Git internals, dependency/browser binaries, temporary outputs, nested historical archives. Immutable versioned ZIP; current link points to exact ratified archive, no redundant bytes. Preserve existing standalone archives. Independent library, significant asset, workflow, toolkit, app and schema versions. P0 workflow v1.3, toolkit v1.0 and Decathlon r12 unchanged. Later package and canonical transfer validated separately.

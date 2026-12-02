@@ -1,4 +1,4 @@
-# Lean, modular, resilient, rapid AI-first development | v1.2
+# Lean, modular, resilient, rapid AI-first development | v1.3
 
 ## Mission
 Optimize total elapsed time and effort from a real problem to a verified outcome, not commits or lines of code. Prioritize functional correctness, data integrity, workflow efficiency, accessibility and maintainability. Lean means justified complexity, not a universal prohibition on infrastructure. AI-first means predictable interfaces, small coherent modules, explicit contracts, efficient evidence retrieval, reusable tests and durable continuity. The human retains product direction and authorization; AI owns routine decisions within approved scope.
@@ -38,24 +38,45 @@ Define risk-proportionate mandatory gates before execution. Separate structural 
 Report outcome first; baseline and release identity; actual changes versus scope; material decisions/deviations; tests and limitations; compatibility and rollback; committed/deploying/deployed/accepted distinctions; smallest next action and owner. No false success claims. No invented evidence or state. Record in existing durable records if authorized.
 
 ## Adoption boundary
+Library assets are optional and supportive; receiving projects may import, vendor, adapt, reference, replace or omit any asset. No imposed UI, architecture, framework, dependency or automatic upgrade. Actual local authority prevails. See LIBRARY-CHARTER.md for Labs-specific vision.
+
 This standard is technology- and role-agnostic. Receiving project rules, architecture, privacy, security, permissions, testing and deployment policies govern. Reconcile conflicts before acting. No role, repository, branch, infrastructure or authority is imported. Use local M3/design/domain guidance only when relevant. Do not expose secrets or private material in public records.
 
-## Primary intent and next-action convention (v1.2)
-EVAL = evidence-led evaluation and conceptual design (what and why); SPEC = implementation specification (how, bounded technical design and validation); GO = authorized execution and verification. EVAL and SPEC are read-only; no code, repository modifications or deployment. PLAN is a backward-compatible alias for SPEC, not a separate primary selector. Natural language is valid. DISC, STAT, IMP, RULE, SEND, HOLD and DONE remain contextual supporting intents under existing authority. DEV is not an intent alias. Design acceptance is not execution authorization; implementation authority is not release authority.
+## Primary intents and adaptive next-action convention (v1.3)
+EVAL assesses subject, TRAJ reviews direction and efficiency, SPEC defines bounded implementation (PLAN alias), STAT verifies status; all read-only: no code, repository writes or deployment. GO executes/resumes explicitly authorized work and publishes only when explicitly authorized. DISC, IMP, SEND, RULE, HOLD and DONE remain supporting intents under actual authority; DONE closes verified scope only. Natural language valid. No imported guide or shorthand grants authority.
 
-| Current response / outcome | Eligible next intents | Recommended default |
+### TRAJ
+At meaningful response checkpoints silently check actual objective, roadmap/milestones, drift, response and execution overhead, repeated work, obsolete assumptions, documentation vs actual state, outstanding gates and reuse. Trigger on substantial milestones, goal changes, repeated EVAL/SPEC/failures, growing context or handoffs. Use judgment, not a fixed counter or background monitoring. If aligned continue without extra report; if material concern explain briefly and recommend TRAJ. TRAJ is top-level read-only, not mandatory fourth step; user may invoke or override review recommendation with eligible action. Compare authoritative state/current user intent/roadmap; distinguish facts, accepted decisions, proposals and missing evidence. Disposition: continue, optimize, consolidate, realign. Recommend smallest justified action, updates require separate authority. Do not interrupt safe authorized execution unnecessarily.
+
+### Authoritative behavior map
+Default precedence: actual user intent and authority; mandatory gates; material trajectory concerns; accepted roadmap/current milestone; normal progression. Recommended eligible default is not consent. No automatic dispatch.
+
+| Outcome | Recommended default | Other eligible actions |
 | --- | --- | --- |
-| EVAL: discovery or conceptual clarification needed | EVAL / SPEC | EVAL |
-| EVAL: mature conceptual direction | EVAL / SPEC | SPEC |
-| SPEC: conceptual issue | EVAL / SPEC; GO unavailable | EVAL |
-| SPEC: technical refinement needed | EVAL / SPEC; GO unavailable | SPEC |
-| SPEC: execution-ready | EVAL / SPEC / GO | GO |
-| GO: completed milestone | EVAL / SPEC | EVAL |
-| GO: recoverable checkpoint, existing authority intact | EVAL / SPEC / GO (resume) | GO when resumption is justified |
-| GO: unresolved hard blocker | EVAL / SPEC; GO unavailable until eligible | EVAL or SPEC according to blocker |
-| GO: publication pending | EVAL / STAT | STAT |
-| Fully closed, no further action | None | None |
+| EVAL discovery incomplete | EVAL | SPEC if bounded; TRAJ when useful |
+| EVAL mature direction | SPEC | EVAL; TRAJ |
+| TRAJ aligned | Next eligible roadmap action | TRAJ; relevant alternatives |
+| TRAJ drift | EVAL | TRAJ; SPEC if bounded |
+| TRAJ consolidation | SPEC | EVAL; TRAJ |
+| SPEC conceptual gap | EVAL | SPEC; TRAJ; no GO |
+| SPEC technical gap | SPEC | EVAL; TRAJ; no GO |
+| SPEC execution-ready | GO | EVAL; SPEC; TRAJ when useful |
+| GO recoverable checkpoint, authority intact | GO resume | EVAL; SPEC |
+| GO hard blocker | EVAL or SPEC | TRAJ if useful; no affected GO |
+| GO publication pending | STAT | EVAL; TRAJ when useful |
+| Intervention incomplete | EVAL | TRAJ or SPEC where justified; no affected GO if mandatory gate unmet |
+| Intervention completed, evidence pending | EVAL acceptance assessment | STAT if publication; other eligible actions |
+| Milestone verified | Next eligible roadmap action | EVAL; SPEC; TRAJ; DONE if eligible |
+| Fully closed | None | None |
 
-At substantive EVAL, SPEC and GO responses with a productive continuation, provide one compact functional panel. The top-left heading is the actual proposed action, not a literal "Next action"; top-right contextual pill selector; default to AI-recommended eligible intent with concise rationale. GO may be recommended/preselected only when eligible; that is a recommendation, never preselected consent. An unavailable action may be omitted or disabled with a clear reason. Do not offer repeated GO for completed work. DONE may close only verified scope, preserving outstanding gates.
+For substantive productive continuations provide one compact functional panel: actual proposed action heading, contextual eligible intent pills top right, recommended eligible default with concise rationale; omit/disable ineligible with reason. TRAJ offered as intent, not duplicate checkbox. Preserve original continuation when review selected; reassess afterward. No repeated GO for completed work. Exempt trivial/fully closed exchanges. One shared optional Additional context field across modes; heading, intent, recommendation, destination, authority, exact preview, button and copied/submitted payload agree. Append nonempty context verbatim; conflicts require reassessment, never silent expansion. GO names exact specification/checkpoint, target, scope/exclusions and implementation vs publication authority. Only deliberate submission authorizes named work; selection, preview, edit, copy and recommendation never authorize or dispatch.
 
-One shared optional editable Additional context field persists across intent switches; append nonempty context to the exact current submission/copy payload. Heading, recommendation, authority, destination, preview and specific primary button label update together. Default to RESUME existing conversation; NEW only where justified. Submit the exact prompt on deliberate click to current conversation, or copy for manual routing elsewhere; offer copy alternative when useful. No automatic dispatch from selection/edit/preview/copy. GO prompt names exact specification/checkpoint, scope, target and implementation vs deployment authority; button explicitly authorizes the named action. If context changes materially conflict with approved scope, reassess before execution; do not silently expand authority. For unsupported controls give equivalent complete copyable prompts and destination. No mandatory panel for simple or fully closed exchanges. This is a communication convention, not runtime infrastructure.
+### Interventions
+Only genuine prerequisites gate affected execution, never communication. Show requested action, why, compact Completed / Partial / Not completed selector and optional context for evidence, blockers, alternatives, changed direction or reconsideration. Allow incomplete without reason; route to EVAL, TRAJ or appropriate SPEC. Completion is reported, not test pass. Missing mandatory gate withholds affected GO; continue independent authorized work if safe. Reconsider prerequisite through explicit safe scope revision, never silently waive. Optional tasks nonblocking.
+
+### Routing and attachments
+RESUME default. BRANCH explores alternatives (inherits context); NEW more independent audit (may still have memory). Manual handoff: objective, immutable repo/workspace baseline, roadmap/checkpoint, accepted decisions vs proposals, authority/exclusions, evidence/gates, assignment and intended return; avoid unnecessary history/anchoring recommendations. Return concise findings to owning stream. Never claim automatic branch/new/dispatch or guaranteed isolation.
+Direct controls submit text only where supported. Attachment mode or required files: copy exact prompt, paste into native composer, attach and send; make manual submission primary for files or BRANCH/NEW. Use label "Copy prompt to attach files or send manually". No fake file picker or intermediate request turn when manual route suffices. Mandatory missing evidence blocks affected execution. For unsupported UI give complete copyable prompt with authority/routing.
+
+### Response preflight
+Before finalizing check outcome, evidence/limitations, current objectives/roadmap, eligible next action and recommended default, actual heading, authority/routing, exact preview/payload and retained context, relevant intervention/attachment controls, functional panel presence when required. Demonstration widgets are not actual follow-up. Proportional AI self-check, not recurring user checklist. See PROMPTS.md and RELEASE-CHECKLIST.md. Communication convention only, no runtime infrastructure.

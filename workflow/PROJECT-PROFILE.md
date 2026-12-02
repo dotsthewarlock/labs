@@ -16,4 +16,7 @@ Fill using actual evidence; unknown is acceptable, not invented. Keep the comple
 
 Adoption: reconcile this profile with receiving project's instructions; select fast, standard or controlled path; state unresolved constraints. No profile creates execution authority. Retain existing infrastructure and roles unless justified and authorized.
 
-- Intent panel: contextual EVAL / SPEC / GO (PLAN alias), recommended eligible default, action-specific heading, top-right pills, shared context, synchronized exact preview and explicit action/authority; state any local deviations. GO recommendation is not consent; no authority from selection/edit/copy.
+- Actual objective, accepted roadmap link, completed/current/next milestones, outstanding gates, changed goals:
+- Optional library adoption: baseline/version, meaningful asset IDs/versions/source, import/vendor/adapt/reference/omit, deviations:
+- Upstream contribution opportunities/provenance (only when useful):
+- Adopted response convention: STANDARD.md v1.3, TRAJ triggers, contextual panels, intervention/attachment/routing, local deviations. No imported authority.

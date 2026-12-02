@@ -1,12 +1,9 @@
-# AI-first development workflow | v1.2
-v1.2 adopts contextual EVAL / SPEC / GO intent selection, recommendation-driven defaults and specific action headings while preserving explicit authorization. PLAN is a backward-compatible alias for SPEC. v1.0 and v1.1 remain immutable historical archives. Portable reference for ChatGPT-assisted development, not an executable application or grant of authority.
-
+# AI-first development workflow | v1.3
+Optional portable development support, not framework or authority grant. Adds TRAJ, adaptive roadmap-aware handshake, flexible intervention, attachment/manual routing. See CHANGELOG.md. v1.0/v1.1/v1.2 archives immutable.
 ## Start here
-1. Read STANDARD.md (the governing workflow).
-2. Fill PROJECT-PROFILE.md for the receiving project; inspect its actual authoritative records.
-3. Adopt GPT-INSTRUCTIONS.md as concise project instructions, subject to local authority and platform capabilities.
-4. Use PROMPTS.md for each milestone and RELEASE-CHECKLIST.md as a risk-proportionate verification reference.
-5. Use LABS-PROFILE.md and DECATHLON-CASE.md only for Labs or as examples. Do not import their technical constraints into unrelated projects.
-6. REVIEW.md records the rationale, observed limitations and future evaluation goals.
-
-All documents are Markdown, portable without external tooling. The ZIP is a versioned snapshot; repository sources under workflow/ are canonical for Labs. Verify the receiving project's own rules before acting. No personal datasets, purchase records, credentials or private conversations are included.
+1. STANDARD.md is canonical adopted behavior map; fill PROJECT-PROFILE.md for actual local constraints.
+2. GPT-INSTRUCTIONS.md concise portable guidance; PROMPTS.md milestone/handoff examples.
+3. RELEASE-CHECKLIST.md proportional verification and response scenarios.
+4. LIBRARY-CHARTER.md and ROADMAP.md Labs-specific direction, not requirements for unrelated projects.
+5. LABS-PROFILE.md and DECATHLON-CASE.md project-specific/historical examples; REVIEW.md rationale and superseded proposals; CHANGELOG.md changes.
+12 Markdown documents plus SHA256SUMS; canonical source workflow/ during P0, dedicated library planned. No private data or credentials. Local authority and needs prevail.

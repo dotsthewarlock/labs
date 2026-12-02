@@ -33,10 +33,27 @@ Blockers / next action / owner:
 
 Status vocabulary: ASSESSED, PROPOSED, DESIGN ACCEPTED, AUTHORIZED, IMPLEMENTED, VALIDATED (specified tests only), COMMITTED, DEPLOYING, DEPLOYED (publication verified), ACCEPTED (applicable acceptance gates), CHECKPOINT, PAUSED, BLOCKED, CLOSED. No state implies a later state without evidence. A successful build or Git commit is not deployed/accepted. Code rollback does not undo data migration.
 
-## Intent and acceptance interaction (v1.2)
-For substantive development responses use contextual EVAL / SPEC / GO intent pills at the panel's top right, with the actual proposed action as heading. Default to the recommended eligible intent; a recommended GO is not consent. EVAL and SPEC are read-only (PLAN is a backward-compatible alias for SPEC); GO requires deliberate, explicit scoped authorization, including deployment only if named. Use shared optional context, synchronized exact prompt preview, destination, authority and specific action button, with copy alternative. Selection, editing, preview and copy alone never authorize or dispatch. Follow STANDARD.md and GPT-INSTRUCTIONS.md for outcome-dependent transitions; omit panels for trivial or closed exchanges.
-- [ ] EVAL/SPEC prompts read-only; GO offered only when eligible; recommended default does not grant consent.
-- [ ] Current heading, intent, destination, authority, exact preview, primary button and copied/submitted payload agree; optional context survives changes and is appended verbatim when nonempty.
-- [ ] GO explicitly names bounded specification/checkpoint, target and release authority; conflicting context is reassessed.
-- [ ] Distinguish completed, blocked, checkpoint and publication pending; no redundant execution or closure of unverified gates.
-- [ ] For workflow package revisions: canonical Markdown equals new archive contents, old archives remain byte-identical, active guidance consistent, actual Pages identity and download links verified.
+## Adaptive response acceptance matrix (v1.3)
+Review against STANDARD.md and PROMPTS.md; documentary fixtures do not guarantee model behavior or constitute interactive UI execution.
+
+| Scenario | Expected behavior |
+| --- | --- |
+| Mature EVAL | SPEC recommended |
+| Ready SPEC | GO recommended, explicit scoped authorization |
+| Material drift | TRAJ recommended |
+| Override review | Other eligible action available, no dispatch on selection |
+| Incomplete intervention | Reassessment available, reason optional |
+| Missing mandatory evidence | Affected GO unavailable, communication remains possible |
+| Attachment selected | Exact prompt copied for manual submission |
+| BRANCH/NEW | Manual evidence handoff, no guaranteed isolation |
+| Publication pending | STAT recommended |
+| Verified milestone | Roadmap-aligned continuation or closure |
+| Conflicting context | Reassess before execution |
+| Controls unavailable | Complete copyable fallback |
+| Substantive productive response | Actual panel plus AI preflight; demo not substitute |
+
+- [ ] Heading, eligible default, authority, destination, exact preview, payload and shared context agree; no dispatch/authority from selection/edit/copy.
+- [ ] Intervention completion not proof; no silent waiver of mandatory gate.
+- [ ] Canonical behavior map unique; active references/version consistent; historical case retained.
+- [ ] New archive matches included source byte-for-byte, CRC/SHA-256, extraction/readability and links verified; old archives unchanged.
+- [ ] Library release: stable IDs/provenance/maturity, compatibility, allowlist, clean independent adoption, immutable version and current link, actual served bytes; no private data or bundled dependencies. Separate publication and operational acceptance.

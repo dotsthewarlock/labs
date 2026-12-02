@@ -22,7 +22,7 @@ IMP - I authorize [specific small fix] within existing architecture and data con
 ## Handoff (only when useful)
 PROJECT / authoritative workspace:
 SENDER / RECIPIENT:
-STREAM: NEW or RESUME
+STREAM: NEW, BRANCH or RESUME
 INTENT:
 BASELINE / CHECKPOINT:
 AUTHORITY / SCOPE / EXCLUSIONS:
@@ -31,25 +31,17 @@ EVIDENCE / ACCEPTANCE GATES:
 BLOCKERS / NEXT:
 Receiver verifies identity, state, scope and authority before acting. Return actual outcome, evidence, unverified gates, closure (CLOSED/CHECKPOINT/BLOCKED), ownership and minimum user action. Use actual time only when relevant and known. No implied automatic dispatch.
 
-## Contextual panel contract (v1.2)
-For substantive development responses use contextual EVAL / SPEC / GO intent pills at the panel's top right, with the actual proposed action as heading. Default to the recommended eligible intent; a recommended GO is not consent. EVAL and SPEC are read-only (PLAN is a backward-compatible alias for SPEC); GO requires deliberate, explicit scoped authorization, including deployment only if named. Use shared optional context, synchronized exact prompt preview, destination, authority and specific action button, with copy alternative. Selection, editing, preview and copy alone never authorize or dispatch. Follow STANDARD.md and GPT-INSTRUCTIONS.md for outcome-dependent transitions; omit panels for trivial or closed exchanges.
-PLAN remains an alias for SPEC. Use STANDARD.md transition rules; recommend only an eligible intent. A selected GO is not consent. Do not prepend generic "Next -" to specific action button labels. Provide exact base prompt plus optional context; context cannot silently grant or expand authority.
-
-## Representative transition fixtures
-The following are examples of prompt payloads, not independent authorization. Replace bracketed fields with actual references and scope. All read-only prompts explicitly prohibit writes/deployment.
-
-| Current outcome | Selected intent / default | Specific heading / button | Example exact base prompt |
-| --- | --- | --- | --- |
-| Discovery incomplete | EVAL (recommended) | Clarify [design] / Reassess design | EVAL - Investigate [evidence/gaps], refine alternatives and scope. Read-only; do not modify or deploy. |
-| Mature concept | SPEC (recommended) | Specify [milestone] / Specify implementation | SPEC - Accept [concept] for technical design only; define bounded modules, tests, release and recovery. Read-only; do not modify or deploy. |
-| SPEC needs conceptual review | EVAL (recommended) | Reconsider [concept] / Reassess design | EVAL - Reconsider [conceptual constraint] using [evidence]. Read-only; do not modify or deploy. |
-| SPEC needs technical revision | SPEC (recommended) | Refine [specification] / Refine specification | SPEC - Revise [identified specification] and validation. Read-only; do not modify or deploy. |
-| SPEC execution-ready | GO (recommended, not consent) | Implement [milestone] / Authorize implementation | GO - I explicitly authorize implementation of [specification] in [target], within [scope]; no deployment. Validate mandatory gates and report evidence. |
-| SPEC execution-ready, release requested | GO (recommended, not consent) | Implement and publish [release] / Authorize implementation and deployment | GO - I explicitly authorize implementation and deployment of [specification] to [target] within [scope]. Validate mandatory gates; verify publication; stop for unresolved hard blockers. |
-| GO checkpoint, valid authority | GO (recommended when justified) | Resume [milestone] / Resume authorized work | GO - Resume [existing authorized checkpoint] within [unchanged scope and release authority]. Verify current state first; resolve recoverable errors; stop for hard blockers. |
-| GO blocked | EVAL or SPEC | Investigate blocker / Reassess blocker | EVAL - Investigate [blocker] and report evidence and options. Read-only; do not modify or deploy. GO unavailable until eligible. |
-| GO publication pending | STAT (recommended) | Verify publication / Check release status | STAT - Verify [release and run], distinguish queued/deployed/accepted. Read-only; do not modify or redeploy. |
-| GO completed | EVAL (recommended) | Audit [release] / Verify delivered outcome | EVAL - Compare [actual release] with [specification], verify remaining gates and deviations. Read-only; do not modify or redeploy. |
-| Verified scope eligible for closure | DONE (contextual) | Close [scope] / Close verified scope | DONE - Close [verified scope], record outstanding gates and next owner; no new implementation or deployment. |
-
-For every fixture, switching intent changes heading, authority, destination, exact preview and action while preserving Additional context. A click submits the current prompt; copy, selection, editing and preview do not. The receiving conversation rechecks authority and scope. See STANDARD.md for eligible choices and default rules.
+## Adaptive prompt examples (v1.3)
+STANDARD.md owns transition map. Templates are not consent; fill actual references.
+- TRAJ - Audit [objective, roadmap, baseline] for progress, drift, overhead, outdated docs and reuse. Distinguish decisions/proposals/evidence; recommend continue/optimize/consolidate/realign. Read-only; no code or deploy.
+- STAT - Verify [commit/run/URL], distinguish committed/deploying/deployed/accepted, report missing evidence. Read-only; no redeploy.
+- EVAL - Requested intervention [action]; outcome [completed/partial/not completed]; optional reason/results/alternative. Assess recovery or acceptance; no silent waiver or assumed pass. Read-only.
+- Attachment: append "Review attached files as supporting evidence; identify missing required evidence." Copy exact prompt, paste, attach and send manually. Missing mandatory evidence withholds affected direct GO.
+- BRANCH/NEW: manually copy concise objective, verified baseline, accepted decisions vs proposals, roadmap, constraints, gates, assignment and return destination. Branch inherits history; new may retain memory. Avoid unnecessary anchoring.
+- Adoption: EVAL [capability] against catalogue/version and project need; recommend import/vendor/adapt/reference/omit, assess compatibility. Read-only.
+- Contribution: SEND minimal public source/patch, commit/path, purpose, API, dependencies, assumptions, evidence/tests, limitations, provenance/licensing; exclude private data. No dispatch implied.
+- Architect: EVAL contribution against existing assets; refine/consolidate/retain variant/recipe/defer/decline. SPEC bounded reconciliation, tests, catalogue/changelog, rollback. GO explicitly authorized named library scope/publication only if named.
+- Ready SPEC: GO - I explicitly authorize implementation [and publication if named] of [exact SPEC] in [target] within [scope/exclusions]. Validate mandatory gates; stop for hard blockers.
+- Checkpoint: GO - Resume [checkpoint] within unchanged explicit authority. Verify baseline first.
+- Verified milestone: choose actual next roadmap action, no repeated GO. DONE only verified scope.
+See RELEASE-CHECKLIST.md for scenario matrix. Switch intent updates exact heading/authority/destination/preview/action while shared context persists. Selection/edit/preview/copy never authorize or dispatch.
