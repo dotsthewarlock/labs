@@ -97,7 +97,34 @@ def run(browser,url,p,screenshots):
             with page.expect_download() as d:page.locator("#downloadBackup").click()
             backup=json.loads(open(d.value.path(),encoding="utf-8").read())
             check(backup["decisions"]["TEST-L00-1"]==1,"Backup decision missing")
+            # Prove restoration replaces a deliberately changed workspace, not just an already-visible app.
+            page.locator("#workspaceDialog [data-close]").click()
+            page.locator("#orders").get_by_text("TEST-00",exact=False).first.click()
+            page.locator('[data-line-id="TEST-L00-1"]').click()
+            page.locator('#quickActions [data-decision="0"]').click()
+            page.locator("#quickClose").click()
+            page.locator("#drawer [data-close]").click()
+            page.locator("#workspace").click()
+            page.locator("#showImages").set_checked(not backup["prefs"]["images"])
+            changed=page.evaluate("JSON.parse(localStorage.getItem('labs.decathlon.v2'))")
+            check(changed["decisions"]["TEST-L00-1"]==0 and changed["prefs"]["images"]!=backup["prefs"]["images"],"Fixture did not change before restore")
+            confirmations=[]
+            def accept_restore(d):
+                confirmations.append((d.type,d.message))
+                if d.type=="confirm" and d.message=="Replace local workspace with the selected backup?":
+                    d.accept()
+                else:
+                    d.dismiss()
+            page.once("dialog",accept_restore)
             page.locator("#restore").set_input_files({"name":"synthetic.json","mimeType":"application/json","buffer":json.dumps(backup).encode()})
-            expect(page.locator("#app")).to_be_visible()
+            expect(page.locator("#workspaceDialog")).to_be_hidden()
+            check(confirmations==[("confirm","Replace local workspace with the selected backup?")],"Restore confirmation absent or unexpected")
+            expected={k:backup[k] for k in ("schema","version","rows","decisions","requests","events")}
+            for phase in ("immediate","reload"):
+                if phase=="reload":
+                    page.reload()
+                expect(page.locator("#app")).to_be_visible()
+                restored=page.evaluate("JSON.parse(localStorage.getItem('labs.decathlon.v2'))")
+                check(all(restored[k]==v for k,v in expected.items()) and restored["prefs"]["images"]==backup["prefs"]["images"],"Restore mismatch "+phase)
             check(not errors,str(errors))
-            print("PASS Decathlon actual Chromium",width,height,theme,"startup, filters, disclosure, popup, quick view, preparation, persistence, backup",flush=True)
+            print("PASS Decathlon actual Chromium",width,height,theme,"startup, filters, disclosure, popup, quick view, preparation, persistence, backup, confirmed changed-state restore and reload",flush=True)
