@@ -1,12 +1,13 @@
-import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r2';
-import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r2';
-import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r2';
-import {providerFor,typedIdentifiers} from './merchants.js?v=20261203-reimbursement-r2';
-import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r2';
+import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r2b';
+import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r2b';
+import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r2b';
+import {providerFor,typedIdentifiers} from './merchants.js?v=20261203-reimbursement-r2b';
+import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r2b';
 let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null,selected=null,detailOpen=false,mode='collect',undo=null,draft=null,bookingId=null;
 const filters={query:'',sort:'asc',event:'',status:'all'};
 const mobile=()=>matchMedia('(max-width:899px)').matches;
-function say(m){$('notice').textContent=m;$('feedback').hidden=false;$('undo').hidden=!undo;}
+let feedbackTimer=null;
+function say(m){clearTimeout(feedbackTimer);$('notice').textContent=m;$('feedback').hidden=false;$('undo').hidden=!undo;if(!undo)feedbackTimer=setTimeout(()=>{$('feedback').hidden=true;},4500);}
 function error(m){$('error').textContent=m;$('error').hidden=false;}
 function clearError(){$('error').textContent='';$('error').hidden=true;}
 function stop(m){blocked=true;error(m+' Export a backup if available, then reload before editing.');}
@@ -16,7 +17,7 @@ function activeRows(){
  return visible(state.records,{outstanding:mode==='collect',query:filters.query,sort:filters.sort}).filter(r=>(!filters.event||r.event+' · '+r.location===filters.event)&&(filters.status==='all'||(mode==='claims'?r.claim_status:effectiveStatus(r))===filters.status));
 }
 function updateOptions(){
- const opts=mode==='claims'?[['all','All claims'],['unverified','Unverified'],['not_submitted','Not submitted'],['submitted','Submitted'],['reimbursed','Reimbursed'],['not_applicable','Not applicable']]:mode==='collect'?[['all','All outstanding'],['placeholder','Receipt needed'],['missing','Locate booking']]:[['all','All documents'],...DOC.map(x=>[x,documentLabel(x)])];
+ const opts=mode==='claims'?[['all','All claims'],['unverified','Unverified'],['not_submitted','Not submitted'],['submitted','Submitted'],['reimbursed','Reimbursed'],['not_applicable','Not applicable']]:mode==='collect'?[['all','All tasks'],['placeholder','Need receipt'],['missing','Locate']]:[['all','All statuses'],...DOC.map(x=>[x,documentLabel(x)])];
  $('filter').replaceChildren(...opts.map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));$('filter').value=filters.status;
  const events=Array.from(new Set((state?.records||[]).map(r=>r.event+' · '+r.location))).sort();
  $('eventFilter').replaceChildren(...[['','All events'],...events.map(x=>[x,x])].map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));$('eventFilter').value=filters.event;
@@ -32,7 +33,7 @@ function render({focus=false}={}){
  $('records').replaceChildren(...rows.map(r=>listRow(r,r.id===selected,select,mode)));
  if(!rows.length)$('records').append(el('p','muted empty-list',mode==='collect'?'No matching outstanding receipts.':'No matching expenses.'));
  const r=rows.find(x=>x.id===selected);$('detail').replaceChildren(r?detail(r,{edit,acquire,resolve:openBooking,say},mode):el('p','muted','Select an expense to see its details.'));
- $('layout').dataset.detail=String(detailOpen&&!!r);
+ $('layout').dataset.detail=String(detailOpen&&!!r);$('dashboard').dataset.detail=String(detailOpen&&!!r);
  if(focus){if(mobile()&&detailOpen)$('back').focus();else rowFocus();}
 }
 async function commit(make,redraw=true,{notify=true,focus=false}={}){
@@ -59,7 +60,7 @@ function edit(id,key,value,redraw){
   await commit(s=>change(s,id,patch),redraw,{notify:key!=='notes'});
  });
 }
-function select(id){enqueue(async()=>{selected=id;detailOpen=true;render({focus:true});});}
+function select(id){enqueue(async()=>{if(!undo)$('feedback').hidden=true;selected=id;detailOpen=true;render({focus:true});});}
 function nav(next){enqueue(async()=>{mode=next;filters.status='all';selected=null;detailOpen=false;render();});}
 function acquire(id){enqueue(async()=>{
  const r=state.records.find(x=>x.id===id);if(!r||!isOutstanding(r))return;

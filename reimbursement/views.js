@@ -1,6 +1,6 @@
-import {el,button,field,copy} from '../shared/ui.js?v=20261203-reimbursement-r2';
-import {DOC,CLAIM,money,travel,purchase,counts,outstandingValues,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261203-reimbursement-r2';
-import {retrieval,ID_LABELS} from './merchants.js?v=20261203-reimbursement-r2';
+import {el,button,field,copy} from '../shared/ui.js?v=20261203-reimbursement-r2b';
+import {DOC,CLAIM,money,travel,purchase,counts,outstandingValues,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261203-reimbursement-r2b';
+import {retrieval,ID_LABELS} from './merchants.js?v=20261203-reimbursement-r2b';
 const docLabels={missing:'Locate booking',placeholder:'Receipt needed',available:'Acquired',not_applicable:'Not applicable'};
 const claimLabels={unverified:'Unverified',not_submitted:'Not submitted',submitted:'Submitted',reimbursed:'Reimbursed',not_applicable:'Not applicable'};
 export const documentLabel=s=>docLabels[s]||s;
@@ -60,7 +60,7 @@ export function detail(r,handlers,mode){
    if(entry.help){const a=el('a','',entry.name+' receipt help');a.href=entry.help;a.target='_blank';a.rel='noopener noreferrer';retrieve.append(a);}
   }
   if(!retrievalInfo.primary)retrieve.append(el('p','hint','Locate the merchant in your booking histories, email or statements. Add the details above.'));
-  if(isOutstanding(r))retrieve.append(button('Receipt acquired',()=>acquire(r.id),'primary'));
+  if(isOutstanding(r))retrieve.append(button('Receipt acquired',()=>acquire(r.id),'acquire-action'));
   if(needsLegacyReview(r))retrieve.append(el('p','hint','Legacy evidence status needs review; verify the official receipt before marking acquired.'));
   root.append(retrieve);
  }

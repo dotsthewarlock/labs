@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r2"><link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r2">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r2b"><link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r2b">
 <title>Reimbursement | Labs</title>
 </head>
 <body><main>
@@ -16,7 +16,7 @@
 <nav class="nav" aria-label="Workspace views"><button id="outstanding" type="button" aria-pressed="true">Collect</button><button id="all" type="button" aria-pressed="false">All expenses</button><button id="claims" type="button" aria-pressed="false">Claims</button></nav>
 <div id="layout" class="workspace-layout" data-detail="false">
 <section id="listPane" class="list-pane" aria-label="Expense list">
-<div class="list-toolbar"><label class="field search"><span class="sr-only">Search records</span><input id="search" type="search" placeholder="Search merchant, event, confirmation"></label><label class="field sort"><span class="sr-only">Sort records</span><select id="sort"><option value="asc">Oldest first</option><option value="desc">Newest first</option></select></label></div>
+<div class="list-toolbar"><label class="field search"><span class="sr-only">Search records</span><input id="search" type="search" placeholder="Search expenses"></label><label class="field sort"><span class="sr-only">Sort records</span><select id="sort"><option value="asc">Oldest</option><option value="desc">Newest</option></select></label></div>
 <div class="list-filters"><label class="field"><span class="sr-only">Filter records</span><select id="filter"></select></label><label class="field"><span class="sr-only">Filter conference</span><select id="eventFilter"><option value="">All events</option></select></label></div>
 <p id="count" class="list-count" aria-live="polite"></p><div id="records"></div>
 </section>
@@ -39,4 +39,4 @@
 <label class="field"><span>Amount basis</span><select id="editBasis"><option value="estimated">Estimated</option><option value="documented">Documented</option></select></label>
 </div><label class="check"><input id="editLocated" type="checkbox"> Booking located; official receipt still needed</label><p id="bookingError" role="alert" hidden></p><button class="primary" type="submit">Save booking details</button></form></dialog>
 <footer>Purchase values are not reimbursement entitlements. Confirm employer eligibility separately.</footer>
-</main><script type="module" src="./app.js?v=20261203-reimbursement-r2"></script></body></html>
+</main><script type="module" src="./app.js?v=20261203-reimbursement-r2b"></script></body></html>
