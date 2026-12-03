@@ -1,8 +1,9 @@
 
-import * as M from './model.js?v=20261201-r12';
-import * as D from './discovery.js?v=20261201-r12';
-import * as W from './dashboard.js?v=20261201-r12';
-import * as S from './status.js?v=20261201-r12';
+import * as M from './model.js?v=20261202-r13';
+import * as D from './discovery.js?v=20261202-r13';
+import * as W from './dashboard.js?v=20261202-r13';
+import * as S from './status.js?v=20261202-r13';
+import {createWorkspaceStore} from './workspace-store.js?v=20261202-r13';
 const results=[];function test(name,fn){try{fn();results.push({name,ok:true})}catch(e){results.push({name,ok:false,error:e.message})}}const assert=v=>{if(!v)throw Error('Assertion failed')};const reject=fn=>{let x=false;try{fn()}catch{x=true}assert(x)};
 const sample={order_id:'TEST-ORDER',order_date:'2025-12-03',line_id:'TEST-L1',product_name_original:'Test jacket, blue',size_original:'S',colour_original:'Blue',quantity_ordered:'2',unit_price_before_tax_cad:'25',line_subtotal_cad:'50',order_subtotal_cad_repeated:'50',order_total_cad_repeated:'56.50',order_tax_cad_repeated:'6.50',order_shipping_cad_repeated:'0',return_deadline_estimated:'2026-12-03'};
 const keys=Object.keys(sample),tsv=(r=sample)=>M.tsv([keys,keys.map(k=>r[k])]),fresh=()=>M.mergePurchases(M.empty(),M.parsePurchases(tsv()),'test');
@@ -41,4 +42,68 @@ test('Manual dashboard preference independent of transient suppression',()=>{ass
 test('Optional operational statuses appear when present or explicitly excluded',()=>{const counts={review:1,keep:0,return:0,returned:0,prepared:0,received:0},view=W.defaultItemView();assert(W.visibleStatusKeys(counts,view).length===4);counts.prepared=1;assert(W.visibleStatusKeys(counts,view).includes('prepared'));view.statuses=view.statuses.filter(k=>k!=='received');assert(W.visibleStatusKeys(counts,view).includes('received'))});
 test('View popup chooses available drawer space and respects viewport cap',()=>{let p=W.viewPopupPlacement(100,148,50,600,800);assert(!p.up&&p.height===420);p=W.viewPopupPlacement(490,538,50,600,800);assert(p.up&&p.height===420);p=W.viewPopupPlacement(100,148,50,300,640);assert(!p.up&&p.height===144)});
 test('Single remaining item uses singular deadline wording',()=>{const s=M.mergePurchases(M.empty(),M.validateRows([{...sample,quantity_ordered:'1',line_subtotal_cad:'25',order_subtotal_cad_repeated:'25',order_total_cad_repeated:'28.25',order_tax_cad_repeated:'3.25'}]),'test');assert(M.outstanding(s,M.group(s.rows),'2026-12-01')[0].label==='Review 1 unassessed item')});
+// Record-order invariants: date sorting is presentation only.
+const evt=(r,type,id,extra={})=>({id,requestId:r.id,type,date:'2026-12-01',amount:1,...extra});
+for(const type of ['handoff','received','validated','credit'])test('Restore rejects cancellation after '+type,()=>{
+ const s=fresh(),r=request(s),prior=evt(r,type,'E-prior'),cancel=evt(r,'cancelled','E-cancel');
+ M.addEvent(s,prior);reject(()=>M.addEvent(s,cancel));reject(()=>M.migrate({...s,events:[...s.events,cancel]}));assert(M.allocated(s,sample.line_id)===1&&M.pending(s,s.rows[0])===0)
+});
+for(const type of ['cancelled','credit','support'])test('Restore rejects '+type+' after cancellation',()=>{
+ const s=fresh(),r=request(s),cancel=evt(r,'cancelled','E-cancel'),later=evt(r,type,'E-after',{date:'2025-12-01'});
+ M.addEvent(s,cancel);reject(()=>M.addEvent(s,later));reject(()=>M.migrate({...s,events:[...s.events,later]}));assert(M.pending(s,s.rows[0])===1)
+});
+test('Restore preserves valid recorded order and backdated credits',()=>{
+ const s=fresh(),r=request(s);M.addEvent(s,evt(r,'handoff','E-hand'));M.addEvent(s,evt(r,'credit','E-credit',{date:'2025-12-01',amount:3}));const restored=M.migrate(s);assert(restored.events[0].id==='E-hand'&&restored.events[1].id==='E-credit'&&M.reconcile(restored,restored.requests[0]).credited===300)
+});
+test('Live duplicate ID remains deduplicated; restored duplicate rejected',()=>{
+ const s=fresh(),r=request(s),e=evt(r,'support','E-dupe');assert(M.addEvent(s,e)&&!M.addEvent(s,e));reject(()=>M.migrate({...s,events:[e,e]}))
+});
+test('Valid cancelled request releases capacity for replacement request',()=>{
+ const s=fresh(),r=request(s);M.addEvent(s,evt(r,'cancelled','E-cancel'));M.makeRequest(s,M.group(s.rows)[0],'store',0,true,'2026-12-01');const restored=M.migrate(s);assert(M.allocated(restored,sample.line_id)===1&&M.pending(restored,restored.rows[0])===0)
+});
+test('Restoration still rejects cumulative active over-allocation',()=>{
+ const s=fresh(),r=request(s);const clone={...r,id:'R-extra',items:[{...r.items[0],qty:2}]};reject(()=>M.migrate({...s,requests:[r,clone]}))
+});
+test('Historical request metadata remains compatible',()=>{
+ const s=fresh(),r=request(s);r.method='store';r.fee=5;r.expected=1234;r.conditionConfirmed=false;const restored=M.migrate(s);assert(restored.requests[0].fee===5&&restored.requests[0].expected===1234&&restored.requests[0].conditionConfirmed===false)
+});
+// Deterministic storage/lock fakes exercise the exact production guard, not browser scheduling.
+function memoryStorage(initial={}){const data=new Map(Object.entries(initial));return {failSet:false,failRemove:null,failRead:false,getItem(k){if(this.failRead)throw Error('read failure');return data.has(k)?data.get(k):null},setItem(k,v){if(this.failSet)throw Error('quota');data.set(k,String(v))},removeItem(k){if(this.failRemove===k)throw Error('remove failure');data.delete(k)}}}
+function fakeLocks(){let held=false;return {async request(name,options,fn){assert(name==='labs.decathlon.workspace'&&options.mode==='exclusive'&&options.ifAvailable===true);if(held)return fn(null);held=true;try{return await fn({name})}finally{held=false}}}}
+const makeStore=(mem,locks)=>createWorkspaceStore(mem,locks,M.KEY,M.LEGACY);
+async function persistenceTest(name,fn){try{await fn();results.push({name,ok:true})}catch(e){results.push({name,ok:false,error:e.message})}}
+await persistenceTest('Exclusive ownership and reload before takeover',async()=>{
+ const mem=memoryStorage(),locks=fakeLocks(),a=makeStore(mem,locks),b=makeStore(mem,locks);await a.open();await b.open();try{assert(a.writable&&!b.writable);a.write({value:1});reject(()=>b.write({value:2}));reject(()=>b.clear());a.release();await Promise.resolve();const c=makeStore(mem,locks);try{const raw=await c.open();assert(c.writable&&JSON.parse(raw[0]).value===1);c.write({value:3});assert(JSON.parse(mem.getItem(M.KEY)).value===3)}finally{c.release()}}finally{a.release();b.release()}
+});
+await persistenceTest('Unexpected writer change rejects overwrite and clear',async()=>{
+ const mem=memoryStorage(),a=makeStore(mem,fakeLocks());await a.open();try{a.write({value:1});mem.setItem(M.KEY,'{"value":2}');reject(()=>a.write({value:3}));reject(()=>a.clear());assert(!a.writable&&mem.getItem(M.KEY)==='{"value":2}')}finally{a.release()}
+});
+await persistenceTest('Unexpected clear cannot resurrect saved state',async()=>{
+ const mem=memoryStorage({[M.KEY]:'{"value":1}'}),a=makeStore(mem,fakeLocks());await a.open();try{mem.removeItem(M.KEY);reject(()=>a.write({value:1}));assert(mem.getItem(M.KEY)===null&&!a.writable)}finally{a.release()}
+});
+await persistenceTest('Legacy source identity protects migration',async()=>{
+ const mem=memoryStorage({[M.LEGACY]:'{"value":1}'}),a=makeStore(mem,fakeLocks());const raw=await a.open();try{assert(raw[0]===null&&raw[1]==='{"value":1}');mem.setItem(M.LEGACY,'{"value":2}');reject(()=>a.write({value:1}));assert(mem.getItem(M.KEY)===null)}finally{a.release()}
+});
+await persistenceTest('Old async backup or restore ticket rejected after newer mutation',async()=>{
+ const mem=memoryStorage(),a=makeStore(mem,fakeLocks());await a.open();try{a.write({value:1});const ticket=a.version;a.write({value:2});reject(()=>a.write({value:1,lastBackup:'old'},ticket));reject(()=>a.clear(ticket));assert(a.writable&&mem.getItem(M.KEY)==='{"value":2}')}finally{a.release()}
+});
+await persistenceTest('Owned clear removes both keys and invalidates old ticket',async()=>{
+ const mem=memoryStorage({[M.KEY]:'{"value":1}',[M.LEGACY]:'{"value":0}'}),a=makeStore(mem,fakeLocks());await a.open();try{const ticket=a.version;a.clear();assert(mem.getItem(M.KEY)===null&&mem.getItem(M.LEGACY)===null);reject(()=>a.write({value:1},ticket));a.write({value:3});assert(mem.getItem(M.KEY)==='{"value":3}')}finally{a.release()}
+});
+await persistenceTest('Storage write failure preserves previous bytes and fails closed',async()=>{
+ const mem=memoryStorage({[M.KEY]:'{"value":1}'}),a=makeStore(mem,fakeLocks());await a.open();try{mem.failSet=true;reject(()=>a.write({value:2}));assert(!a.writable&&mem.getItem(M.KEY)==='{"value":1}')}finally{a.release()}
+});
+await persistenceTest('Partial clear failure cannot resurrect legacy',async()=>{
+ const mem=memoryStorage({[M.KEY]:'{"value":1}',[M.LEGACY]:'{"value":0}'}),a=makeStore(mem,fakeLocks());await a.open();try{mem.failRemove=M.KEY;reject(()=>a.clear());assert(!a.writable&&mem.getItem(M.KEY)==='{"value":1}'&&mem.getItem(M.LEGACY)===null)}finally{a.release()}
+});
+await persistenceTest('No lock support or request failure remains read-only',async()=>{
+ const mem=memoryStorage({[M.KEY]:'{"value":1}'});for(const locks of [null,{request(){throw Error('blocked')}}]){const a=makeStore(mem,locks);try{const raw=await a.open();assert(!a.writable&&raw[0]==='{"value":1}');reject(()=>a.write({value:2}));reject(()=>a.clear())}finally{a.release()}}
+});
+await persistenceTest('Storage event observation and lease release fail closed',async()=>{
+ const mem=memoryStorage(),a=makeStore(mem,fakeLocks());await a.open();try{a.write({value:1});mem.setItem(M.KEY,'{"value":2}');a.observe();assert(!a.writable);reject(()=>a.write({value:3}))}finally{a.release()}
+ const b=makeStore(memoryStorage(),fakeLocks());await b.open();b.release();reject(()=>b.write({value:1}))
+});
+await persistenceTest('Storage read failure during mutation fails closed',async()=>{
+ const mem=memoryStorage({[M.KEY]:'{"value":1}'}),a=makeStore(mem,fakeLocks());await a.open();try{mem.failRead=true;reject(()=>a.write({value:2}));mem.failRead=false;assert(!a.writable&&mem.getItem(M.KEY)==='{"value":1}')}finally{a.release()}
+});
 export {results};
