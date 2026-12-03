@@ -1,0 +1,44 @@
+name: GiftCash v1.1.3 runtime recovery
+on:
+  push:
+    branches: ['toolkit-giftcash-v113-validation']
+    paths: ['.github/workflows/giftcash-v113-runtime.yml']
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify exact candidate and fixture
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object giftcash/worker.js)" = "2fcf05ffa607fcd3e59452a7b2988a56e809a87a"
+          test "$(git hash-object giftcash/app.js)" = "757b2cfe827fdd47440654a3e82a01ee39a44e3d"
+          test "$(git hash-object giftcash/dashboard.html)" = "02568dadd5fd70b36d2169be87fd69190725fcd7"
+          test "$(git hash-object giftcash/style.css)" = "6eca2ffafaa7a20d0cc88be9274ca9c4d5f317a2"
+          test "$(git hash-object shared/m3.css)" = "5f2ee19cedb7554a4b9764be2a6f52bdf80f7acf"
+          test "$(git hash-object tools/giftcash-v113-runtime.mjs)" = "c1ff56ec148044330f00b3760d864e56ed87a997"
+      - name: Provision patched disposable runtime
+        run: |
+          mkdir -p /tmp/giftcash-runtime
+          cd /tmp/giftcash-runtime
+          cat > package.json <<'JSON'
+          {"private":true,"dependencies":{"miniflare":"5.20261123.1-beta"},"overrides":{"sharp":"0.35.5","undici":"7.30.2","ws":"8.23.0"}}
+          JSON
+          npm install --ignore-scripts --no-fund --no-audit --registry=https://registry.npmjs.org
+          npm audit --audit-level=low --registry=https://registry.npmjs.org
+          npm ls --all
+          # The pinned local runtime is dated November 23; preserve production compatibility settings.
+          # Only the test harness uses its supported compatibility date, not deployed code.
+          sed "s/compatibilityDate:'2026-12-02'/compatibilityDate:'2026-11-23'/" "$GITHUB_WORKSPACE/tools/giftcash-v113-runtime.mjs" > acceptance.mjs
+          grep -F "compatibilityDate:'2026-11-23'" acceptance.mjs
+      - name: Execute exact Worker in local workerd runtime
+        run: timeout 60s node /tmp/giftcash-runtime/acceptance.mjs "$GITHUB_WORKSPACE/giftcash/worker.js"
