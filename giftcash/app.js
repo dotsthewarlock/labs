@@ -1,10 +1,10 @@
 const PRESETS=[10,25,50,100,250,500];
-const STORAGE="labs.giftcash.rates.v1",PREF="labs.giftcash.prefs.v1";
+const STORAGE="labs.giftcash.rates.v2",PREF="labs.giftcash.prefs.v1";
 const $=id=>document.getElementById(id),endpoint=document.querySelector('meta[name="rates-endpoint"]').content;
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const finite=n=>typeof n==="number"&&Number.isFinite(n),pct=n=>finite(n)&&n>=0&&n<=100;
-const valid=s=>s?.schema_version===1&&Number.isFinite(Date.parse(s.fetched_at))&&Array.isArray(s.rates)&&["CA","US"].every(c=>s.rates.some(r=>r.country_code===c))&&s.rates.every(r=>typeof r.name==="string"&&typeof r.card_type_id==="string"&&["CA","US"].includes(r.country_code)&&["CAD","USD"].includes(r.currency)&&typeof r.require_physical==="boolean"&&(r.estimated_payout_days===null||finite(r.estimated_payout_days))&&Array.isArray(r.tiers)&&r.tiers.length&&r.tiers.every(t=>finite(t.min_amount)&&finite(t.max_amount)&&t.min_amount>0&&t.max_amount>=t.min_amount&&pct(t.standard_rate_percent)&&(t.bulk_rate_percent===null||pct(t.bulk_rate_percent))));
+const valid=s=>s?.schema_version===1&&s.retrieval_version===2&&Number.isFinite(Date.parse(s.fetched_at))&&Array.isArray(s.rates)&&["CA","US"].every(c=>s.rates.some(r=>r.country_code===c))&&s.rates.every(r=>typeof r.name==="string"&&typeof r.card_type_id==="string"&&["CA","US"].includes(r.country_code)&&["CAD","USD"].includes(r.currency)&&typeof r.require_physical==="boolean"&&(r.estimated_payout_days===null||finite(r.estimated_payout_days))&&Array.isArray(r.tiers)&&r.tiers.length&&r.tiers.every(t=>finite(t.min_amount)&&finite(t.max_amount)&&t.min_amount>0&&t.max_amount>=t.min_amount&&pct(t.standard_rate_percent)&&(t.bulk_rate_percent===null||pct(t.bulk_rate_percent))));
 function lookup(r,amount,profile,currency){
  if(r.currency!==currency)return {value:null,reason:"Currency mismatch"};
  if(!finite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>1e-7)return {value:null,reason:"Enter a positive amount with up to two decimals"};
@@ -14,6 +14,7 @@ function lookup(r,amount,profile,currency){
  return rates.length?{value:Math.max(...rates),reason:""}:{value:null,reason:profile==="bulk"?"Bulk rate unavailable":"Rate unavailable"};
 }
 let snapshot=read(STORAGE);if(!valid(snapshot))snapshot=null;
+// Leave preferences and the old namespace intact for the explicit v1.0.3 rollback; never read v1 rates here.
 const p=read(PREF)||{},wide=matchMedia("(min-width: 900px)");
 let market=p.market==="US"?"US":"CA",profile=p.profile==="standard"?"standard":"bulk",chosenView=["compare","lookup"].includes(p.view)?p.view:null,view=chosenView||(wide.matches?"compare":"lookup"),expanded=new Set(),busy=false,lastAttempt=0,problem="",lastView="";
 const allowed={compare:["name",...PRESETS.map(a=>"d"+a),"days"],lookup:["name","rate","payout","days"]};
@@ -63,7 +64,7 @@ function render(){
  save(PREF,{market,profile,amount:finite(amount)&&amount>0?amount:p.amount||100,view:chosenView,sorts});
 }
 async function refresh(){if(busy||Date.now()-lastAttempt<15000)return;lastAttempt=Date.now();if(!endpoint){problem="Live endpoint not configured.";render();return}busy=true;problem="";$("refresh").disabled=true;render();
- try{const res=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000),credentials:"same-origin",redirect:"manual"});if(res.type==="opaqueredirect"||res.redirected||[301,302,303,307,308,401,403].includes(res.status)){snapshot=null;try{localStorage.removeItem(STORAGE)}catch{};throw Error("Session expired. Reload to sign in.")}if(!res.ok){let reason="";try{const e=await res.json();if(typeof e.error==="string"&&/^[a-z0-9_]{1,48}$/.test(e.error))reason=" · "+e.error}catch{}throw Error("Rate service HTTP "+res.status+reason)}const s=await res.json();if(!valid(s))throw Error("Invalid rate response");snapshot=s;save(STORAGE,s);if(res.headers.get("X-Rates-Stale")==="1")problem="Backend returned stale data";
+ try{const res=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000),credentials:"same-origin",redirect:"manual"});if(res.type==="opaqueredirect"||res.redirected||[301,302,303,307,308,401,403].includes(res.status)){snapshot=null;try{localStorage.removeItem(STORAGE)}catch{};throw Error("Session expired. Reload to sign in.")}if(!res.ok){let reason="";try{const e=await res.json();if(typeof e.error==="string"&&/^[a-z0-9_]{1,48}$/.test(e.error))reason=" · "+e.error}catch{}throw Error("Rate service HTTP "+res.status+reason)}const s=await res.json();if(!valid(s))throw Error("Invalid rate response");snapshot=s;save(STORAGE,s);if(res.headers.get("X-Rates-Stale")==="1"){const code=res.headers.get("X-Rates-Error")||"";problem="Backend returned stale data"+(/^[a-z0-9_]{1,48}$/.test(code)?" · "+code:"");}
  }catch(e){problem=e instanceof Error?e.message:"Refresh failed."}finally{busy=false;render();setTimeout(()=>$("refresh").disabled=false,15000)}
 }
 for(const a of PRESETS){const b=el("button","$"+a);b.dataset.amount=a;b.onclick=()=>{$("amount").value=a;render()};$("presets").append(b)}
