@@ -14,3 +14,6 @@ Owner screenshot confirms UI loads but rates returned generic HTTP 503. Distingu
 
 ## Transport compatibility recovery (v1.0.3)
 Observed upstream_network from private owner browser. Worker uses manual redirect mode instead of redirect:error (latter requires fetch_redirect_error on this compatibility date). Never follows redirects or forwards credentials. Replaces AbortSignal.timeout with explicit AbortController timeout and exposes only allowlisted transport diagnostic codes. Live acceptance remains pending.
+
+## v1.1 frontend candidate
+Responsive Compare and Lookup modes, six denomination presets, accessible disclosure, sorting and persisted compatible preferences. Backend worker.js unchanged. Candidate runtime acceptance requires real Chromium fixtures, private live CA/US rendering and tier reconciliation. Earlier CA snapshot 41 rows/163 tiers; observed v1.0.3 UI 38 rows, missing Home Depot, Michaels and Tim Hortons; no new names. Cause unverified. Production Labs launcher remains draft; rollback v1.0.3 candidate c0db83057481a3fadceeb9a536bb6097300129b4, Worker version 472f5b43-7950-4858-97b0-be84c58ad273. No private rate fixtures in Git.
