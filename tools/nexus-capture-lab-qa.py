@@ -1,0 +1,76 @@
+import json, pathlib, threading, http.server, functools
+from datetime import datetime, timedelta, timezone
+from playwright.sync_api import sync_playwright, expect
+root=pathlib.Path('nexus-capture-lab').resolve()
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+origin=f'http://127.0.0.1:{server.server_port}/'
+feed_url=origin+'nexus/data/capture-history.json'
+NOW=datetime.now(timezone.utc).replace(microsecond=0)-timedelta(hours=1)
+def stamp(i):return (NOW+timedelta(minutes=i*10)).isoformat().replace('+00:00','Z')
+def row(i):
+    return {'schema':'nexus-capture-diagnostics-v1','run_id':str(100+i),'revision':'a'*40,'trigger':'schedule','assembled_at':stamp(i),'previous_snapshot_at':stamp(i-1) if i else None,'configured_interval_minutes':10,'sources':{'dwt':{'state':'fetched','retrieved_at':stamp(i),'request_count':1,'attempts':[{'outcome':'ok','duration_ms':25}],'change':'unchanged' if i else 'unknown','observation_age_minutes':{'n':1,'min':10,'max':10}}}}
+def pub(c):
+    return {'schema':'nexus-publication-diagnostics-v1','run_id':c['run_id'],'revision':c['revision'],'snapshot_at':c['assembled_at'],'checked_at':c['assembled_at'],'verified':True,'attempts':1,'assembly_to_verified_minutes':0}
+def payload(name,value):return {'name':name,'mimeType':'application/json','buffer':json.dumps(value).encode()}
+def feed(rows):
+    return {'schema':'nexus-capture-history-v1','updated_at':stamp(4),'retention_days':7,'recovery':'ok','truncated':0,'conflicts':0,'entries':rows}
+recs=[row(i) for i in range(3)]
+entries=[{'attempt':1,'collection':r,'publication':pub(r) if i<2 else None} for i,r in enumerate(recs)]
+state={'data':feed(entries),'fail':False}
+try:
+    with sync_playwright() as p:
+        browser=p.chromium.launch();assert browser.version=='159.0.8154.6'
+        context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+        req=[];errors=[]
+        def route(r):
+            req.append(r.request.url)
+            if r.request.url==origin:r.continue_()
+            elif r.request.url==feed_url:
+                assert 'authorization' not in r.request.headers and 'cookie' not in r.request.headers
+                r.fulfill(status=503 if state['fail'] else 200,content_type='application/json',body=json.dumps(state['data']))
+            else:r.abort()
+        context.route('**/*',route)
+        page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
+        assert page.goto(origin).status==200
+        expect(page.locator('#serverStatus')).to_contain_text('Loaded.')
+        expect(page.locator('#integrity')).to_contain_text('3 captures')
+        assert req==[origin,feed_url],req
+        def fit():
+            for w in [320,390,1280]:
+                page.set_viewport_size({'width':w,'height':844})
+                for size in ['16px','32px']:
+                    page.evaluate("(size)=>document.documentElement.style.fontSize=size",size)
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(w,size)
+            page.evaluate("document.documentElement.style.fontSize='16px'")
+        fit()
+        def report():
+            with page.expect_download() as d:page.locator('#export').click()
+            return json.loads(pathlib.Path(d.value.path()).read_text())
+        v=report();assert v['captures']==3 and v['linked_minutes']==20 and v['publication']['missing']==1
+        assert v['sources']['dwt']['attempts']==3 and v['scenarios']['dwt']['hypothetical_removed_attempts']==1
+        assert v['scenarios']['dwt']['delay'] is None
+        # Manual overlap does not duplicate a server attempt; manual older records survive refresh.
+        old=row(-1)
+        page.locator('#files').set_input_files([payload('dup.json',recs[0]),payload('old.json',old)])
+        expect(page.locator('#integrity')).to_contain_text('4 captures')
+        state['data']=feed(entries+[{'attempt':2,'collection':dict(recs[2],assembled_at=stamp(3)), 'publication':None}])
+        page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('4 captures')
+        expect(page.locator('#integrity')).to_contain_text('5 captures')
+        assert {x['attempt'] for x in report()['timeline'] if x['run']=='102'}=={1,2}
+        state['fail']=True;page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('retained')
+        expect(page.locator('#integrity')).to_contain_text('5 captures')
+        state['fail']=False;state['data']=feed(entries+[entries[0]])
+        page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('retained')
+        expect(page.locator('#integrity')).to_contain_text('5 captures')
+        fit()
+        page.locator('#reset').click();expect(page.locator('#integrity')).to_contain_text('0 captures')
+        expect(page.locator('#export')).to_be_disabled()
+        assert page.evaluate('localStorage.length===0 && sessionStorage.length===0')
+        assert req==[origin,feed_url,feed_url,feed_url,feed_url],req
+        assert not errors,errors
+        print('PASS standalone direct feed, exact request bounds, attempt pairing, refresh/failure retention, manual overlap, export, mobile, no storage')
+        browser.close()
+finally:server.shutdown();server.server_close()
