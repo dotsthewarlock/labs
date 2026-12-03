@@ -8,3 +8,6 @@ Bindings: PRIVATE_ORIGIN, OWNER_EMAIL, PRIVATE_RATES_ENABLED, GIFTCASH_API_KEY (
  
 ## Acceptance
 Owner login and real CA/US data validation required. Test exact boundaries, mobile 360px/desktop, dark/light, keyboard, sorting, search, export, stale/error, unauthorized and spoofed identity rejection. No real fixtures in Git. Existing manifest remains draft until all mandatory gates. Rollback: candidate branch baseline 6e76dde; previous fail-closed Worker deployment. 
+
+## Integration recovery (v1.0.2)
+Owner screenshot confirms UI loads but rates returned generic HTTP 503. Distinguish fixed upstream status/transport/content/schema error codes (never response body or secret). If combined response omits a market, retry explicitly scoped CA/US reads. Private guard unchanged. Live success remains unverified.

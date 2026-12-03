@@ -1,22 +1,40 @@
 function sanitize(raw,now=new Date().toISOString()){
- if(!raw||!Array.isArray(raw.rates)||!Array.isArray(raw.countries)||!["CA","US"].every(c=>raw.countries.includes(c)))throw Error("Incomplete markets");
+ if(!raw||!Array.isArray(raw.rates)||!Array.isArray(raw.countries)||!["CA","US"].every(c=>raw.countries.includes(c)))throw Error("schema_incomplete_markets");
  const seen=new Set(),tierSeen=new Set();const finite=n=>typeof n==="number"&&Number.isFinite(n);const pct=n=>finite(n)&&n>=0&&n<=100;
  const rates=raw.rates.map(r=>{
-  if(!r||typeof r.card_type_id!=="string"||seen.has(r.card_type_id)||typeof r.name!=="string"||!r.name.trim()||!["CA","US"].includes(r.country_code)||!["CAD","USD"].includes(r.currency)||typeof r.require_physical!=="boolean"||!Array.isArray(r.tiers)||!r.tiers.length||!(r.estimated_payout_days===null||finite(r.estimated_payout_days)&&r.estimated_payout_days>=0))throw Error("Invalid retailer");
+  if(!r||typeof r.card_type_id!=="string"||seen.has(r.card_type_id)||typeof r.name!=="string"||!r.name.trim()||!["CA","US"].includes(r.country_code)||!["CAD","USD"].includes(r.currency)||typeof r.require_physical!=="boolean"||!Array.isArray(r.tiers)||!r.tiers.length||!(r.estimated_payout_days===null||finite(r.estimated_payout_days)&&r.estimated_payout_days>=0))throw Error("schema_invalid_retailer");
   seen.add(r.card_type_id);
   const tiers=r.tiers.map(t=>{
-   if(!t||typeof t.tier_id!=="string"||tierSeen.has(t.tier_id)||!finite(t.min_amount)||!finite(t.max_amount)||t.min_amount<=0||t.max_amount<t.min_amount||!pct(t.standard_rate_percent)||!pct(t.rate_percent)||!(t.bulk_rate_percent==null||pct(t.bulk_rate_percent)))throw Error("Invalid tier");
+   if(!t||typeof t.tier_id!=="string"||tierSeen.has(t.tier_id)||!finite(t.min_amount)||!finite(t.max_amount)||t.min_amount<=0||t.max_amount<t.min_amount||!pct(t.standard_rate_percent)||!pct(t.rate_percent)||!(t.bulk_rate_percent==null||pct(t.bulk_rate_percent)))throw Error("schema_invalid_tier");
    tierSeen.add(t.tier_id);
    return {tier_id:t.tier_id,min_amount:t.min_amount,max_amount:t.max_amount,standard_rate_percent:t.standard_rate_percent,bulk_rate_percent:t.bulk_rate_percent??null,effective_rate_percent:t.rate_percent,effective_from:typeof t.effective_from==="string"?t.effective_from:null,effective_to:typeof t.effective_to==="string"?t.effective_to:null};
   }).sort((a,b)=>a.min_amount-b.min_amount||a.max_amount-b.max_amount);
   return {card_type_id:r.card_type_id,retailer_id:typeof r.retailer_id==="string"?r.retailer_id:null,name:r.name,country_code:r.country_code,currency:r.currency,require_physical:r.require_physical,estimated_payout_days:r.estimated_payout_days,tiers,updated_at:typeof r.updated_at==="string"?r.updated_at:null};
  });
- if(!["CA","US"].every(c=>rates.some(r=>r.country_code===c)))throw Error("Empty market");
+ if(!["CA","US"].every(c=>rates.some(r=>r.country_code===c)))throw Error("schema_empty_market");
  return {schema_version:1,fetched_at:now,countries:["CA","US"],rates};
 }
 
 import { site } from "./site.js";
 let inflight;
+const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market']);
+function diagnostic(e){const m=e?.message;return safeErrors.has(m)||/^upstream_http_[1-5][0-9]{2}$/.test(m||'')?m:'rates_unavailable'}
+async function requestRates(env,country){
+ const url='https://api.giftcash.com/gc-api-rates'+(country?'?country='+country:'');let res;
+ try{res=await fetch(url,{headers:{Authorization:'Bearer '+env.GIFTCASH_API_KEY,Accept:'application/json'},signal:AbortSignal.timeout(10000),redirect:'error'})}catch(e){throw Error(e?.name==='TimeoutError'||e?.name==='AbortError'?'upstream_timeout':'upstream_network')}
+ if(!res.ok)throw Error('upstream_http_'+res.status);
+ if(!res.headers.get('Content-Type')?.toLowerCase().includes('application/json'))throw Error('upstream_non_json');
+ try{return await res.json()}catch{throw Error('upstream_invalid_json')}
+}
+async function loadRates(env){
+ let raw=await requestRates(env);
+ if(Array.isArray(raw?.countries)&&Array.isArray(raw?.rates)&&!['CA','US'].every(c=>raw.countries.includes(c)&&raw.rates.some(r=>r.country_code===c))){
+  const parts=await Promise.all(['CA','US'].map(c=>requestRates(env,c)));
+  if(!parts.every((p,i)=>Array.isArray(p?.rates)&&p.rates.length&&p.rates.every(r=>r.country_code===['CA','US'][i])))throw Error('upstream_invalid_market');
+  raw={countries:['CA','US'],rates:parts.flatMap(p=>p.rates)};
+ }
+ return sanitize(raw);
+}
 const FRESH=300000, RETENTION=86400;
 const BASE={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 function json(data,status,headers={}){return new Response(JSON.stringify(data),{status,headers:{...BASE,"Content-Type":"application/json; charset=utf-8",...headers}})}
@@ -40,12 +58,10 @@ export default {async fetch(req,env,ctx){
  try{
   if(!inflight)inflight=(async()=>{
    if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
-   const res=await fetch("https://api.giftcash.com/gc-api-rates",{headers:{Authorization:"Bearer "+env.GIFTCASH_API_KEY,Accept:"application/json"},signal:AbortSignal.timeout(10000),redirect:"error"});
-   if(!res.ok||!res.headers.get("Content-Type")?.includes("application/json"))throw Error("upstream_unavailable");
-   const s=sanitize(await res.json());
+   const s=await loadRates(env);
    try{await cache.put(key,new Response(JSON.stringify(s),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age="+RETENTION}}))}catch{}
    return s;
   })().finally(()=>{inflight=undefined});
   return json(await inflight,200);
- }catch{return old?json(old,200,{"X-Rates-Stale":"1"}):json({error:"rates_unavailable"},503,{"Retry-After":"60"})}
+ }catch(e){const reason=diagnostic(e);return old?json(old,200,{"X-Rates-Stale":"1","X-Rates-Error":reason}):json({error:reason},503,{"Retry-After":"60"})}
 }};
