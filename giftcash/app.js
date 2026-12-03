@@ -4,11 +4,37 @@ const $=id=>document.getElementById(id),endpoint=document.querySelector('meta[na
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const finite=n=>typeof n==="number"&&Number.isFinite(n),pct=n=>finite(n)&&n>=0&&n<=100;
-const MARKETS=["CA","US"], RETENTION=86400000, safeCode=v=>typeof v==="string"&&/^[a-z0-9_]{1,48}$/.test(v), age=s=>Date.now()-Date.parse(s.fetched_at);
+const MARKETS=["CA","US"], RETENTION=86400000, safeCode=v=>typeof v==="string"&&/^[a-z0-9_]{1,48}$/.test(v), FUTURE_TOLERANCE=60000, rawAge=(s,now=Date.now())=>typeof s.fetched_at==="string"?now-Date.parse(s.fetched_at):NaN, age=s=>Math.max(0,rawAge(s));
 const validRates=(rates,c)=>Array.isArray(rates)&&rates.length>0&&rates.every(r=>r&&typeof r.name==="string"&&typeof r.card_type_id==="string"&&r.country_code===c&&["CAD","USD"].includes(r.currency)&&typeof r.require_physical==="boolean"&&(r.estimated_payout_days===null||finite(r.estimated_payout_days)&&r.estimated_payout_days>=0)&&Array.isArray(r.tiers)&&r.tiers.length&&r.tiers.every(t=>t&&typeof t.tier_id==="string"&&finite(t.min_amount)&&finite(t.max_amount)&&t.min_amount>0&&t.max_amount>=t.min_amount&&pct(t.standard_rate_percent)&&pct(t.effective_rate_percent)&&(t.bulk_rate_percent===null||pct(t.bulk_rate_percent))))&&rates.reduce((n,r)=>n+r.tiers.length,0)<1000;
-const valid=s=>{if(s?.schema_version!==2||s.retrieval_version!==3||!s.markets||Object.keys(s.markets).length!==2)return false;const cards=new Set(),tiers=new Set();return MARKETS.every(c=>{const m=s.markets[c];if(!m||!Array.isArray(m.rates))return false;if(m.status==="unavailable")return m.rates.length===0&&m.fetched_at===null&&["unverified","suspected_incomplete"].includes(m.coverage)&&safeCode(m.error);if(!["available","stale"].includes(m.status)||m.coverage!=="guarded_unverified"||!Number.isFinite(age(m))||age(m)<0||!validRates(m.rates,c)||!(m.status==="available"?m.error===null:safeCode(m.error)))return false;return m.rates.every(r=>{if(cards.has(r.card_type_id))return false;cards.add(r.card_type_id);return r.tiers.every(t=>{if(tiers.has(t.tier_id))return false;tiers.add(t.tier_id);return true})})})};
+// Fixed diagnostic codes only; no payload values or identifiers.
+function validationIssue(s,now=Date.now()){
+ if(s?.schema_version!==2||s.retrieval_version!==3)return "schema_version";
+ if(!s.markets||Object.keys(s.markets).length!==2)return "market_set";
+ const cards=new Set(),tiers=new Set();
+ for(const c of MARKETS){
+  const m=s.markets[c],issue=code=>c.toLowerCase()+"_"+code;
+  if(!m||!Array.isArray(m.rates))return issue("market_shape");
+  if(m.status==="unavailable"){if(!(m.rates.length===0&&m.fetched_at===null&&["unverified","suspected_incomplete"].includes(m.coverage)&&safeCode(m.error)))return issue("unavailable_state");continue}
+  if(!["available","stale"].includes(m.status)||m.coverage!=="guarded_unverified"||!(m.status==="available"?m.error===null:safeCode(m.error)))return issue("market_state");
+  const elapsed=rawAge(m,now);
+  if(!Number.isFinite(elapsed))return issue("timestamp_invalid");
+  if(elapsed < -FUTURE_TOLERANCE)return issue("timestamp_future");
+  if(!validRates(m.rates,c))return issue("rate_validation");
+  for(const r of m.rates){if(cards.has(r.card_type_id))return issue("duplicate_card");cards.add(r.card_type_id);for(const t of r.tiers){if(tiers.has(t.tier_id))return issue("duplicate_tier");tiers.add(t.tier_id)}}
+ }
+ return null;
+}
+const valid=s=>validationIssue(s)===null;
+const diagnostics=[];
+function noteDiagnostic(code,status=null,source="refresh",snapshotForClock=null){
+ const now=Date.now(),snapshot_age_ms={};
+ for(const c of MARKETS){const m=snapshotForClock?.markets?.[c];if(m){const elapsed=rawAge(m,now);if(Number.isFinite(elapsed))snapshot_age_ms[c]=Math.max(-86400000,Math.min(86400000,Math.round(elapsed)))}}
+ diagnostics.push({at:new Date(now).toISOString(),source,code,status:Number.isInteger(status)?status:null,snapshot_age_ms});
+ if(diagnostics.length>20)diagnostics.shift();
+}
+
 const unavailable=error=>({status:"unavailable",coverage:"unverified",fetched_at:null,error,rates:[]});
-function marketState(c){const m=snapshot?.markets[c];if(!m)return unavailable("no_snapshot");if(m.status==="unavailable")return m;if(age(m)>=RETENTION)return unavailable("snapshot_expired");if(problem||age(m)>300000||m.status==="stale")return {...m,status:"stale",error:m.error||(problem?"refresh_failed":"snapshot_stale")};return m}
+function marketState(c){const m=snapshot?.markets[c];if(!m)return unavailable("no_snapshot");if(m.status==="unavailable")return m;if(!Number.isFinite(rawAge(m))||rawAge(m)<-FUTURE_TOLERANCE)return unavailable("timestamp_invalid");if(age(m)>=RETENTION)return unavailable("snapshot_expired");if(problem||age(m)>300000||m.status==="stale")return {...m,status:"stale",error:m.error||(problem?"refresh_failed":"snapshot_stale")};return m}
 function exportSnapshot(){return {schema_version:2,retrieval_version:3,markets:Object.fromEntries(MARKETS.map(c=>[c,marketState(c)]))}}
 function lookup(r,amount,profile,currency){
  if(r.currency!==currency)return {value:null,reason:"Currency mismatch"};
@@ -18,7 +44,7 @@ function lookup(r,amount,profile,currency){
  const key=profile==="bulk"?"bulk_rate_percent":"standard_rate_percent",rates=matches.map(t=>t[key]).filter(pct);
  return rates.length?{value:Math.max(...rates),reason:""}:{value:null,reason:profile==="bulk"?"Bulk rate unavailable":"Rate unavailable"};
 }
-let snapshot=read(STORAGE);if(!valid(snapshot))snapshot=null;
+let snapshot=read(STORAGE);if(snapshot&&!valid(snapshot)){noteDiagnostic(validationIssue(snapshot),null,"stored",snapshot);snapshot=null;}
 // Leave preferences and the old namespace intact for the explicit v1.0.3 rollback; never read legacy rates here.
 const p=read(PREF)||{},wide=matchMedia("(min-width: 900px)");
 let market=p.market==="US"?"US":"CA",profile=p.profile==="standard"?"standard":"bulk",chosenView=["compare","lookup"].includes(p.view)?p.view:null,view=chosenView||(wide.matches?"compare":"lookup"),expanded=new Set(),busy=false,lastAttempt=0,problem="",lastView="";
@@ -70,12 +96,13 @@ function render(){
  save(PREF,{market,profile,amount:finite(amount)&&amount>0?amount:p.amount||100,view:chosenView,sorts});
 }
 async function refresh(){if(busy||Date.now()-lastAttempt<15000)return;lastAttempt=Date.now();if(!endpoint){problem="Live endpoint not configured.";render();return}busy=true;problem="";$("refresh").disabled=true;render();
- try{const res=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000),credentials:"same-origin",redirect:"manual"});if(res.type==="opaqueredirect"||res.redirected||[301,302,303,307,308,401,403].includes(res.status)){snapshot=null;try{localStorage.removeItem(STORAGE)}catch{};throw Error("Session expired. Reload to sign in.")}const s=await res.json();if(!res.ok&&res.status!==503)throw Error("Rate service HTTP "+res.status+(safeCode(s?.error)?" · "+s.error:""));if(!valid(s)||(!res.ok&&MARKETS.some(c=>s.markets[c].status!=="unavailable")))throw Error("Rate service HTTP "+res.status+(safeCode(s?.error)?" · "+s.error:" · invalid response"));snapshot=s;save(STORAGE,s);
- }catch(e){problem=e instanceof Error?e.message:"Refresh failed."}finally{busy=false;render();setTimeout(()=>$("refresh").disabled=false,15000)}
+ try{const res=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000),credentials:"same-origin",redirect:"manual"});if(res.type==="opaqueredirect"||res.redirected||[301,302,303,307,308,401,403].includes(res.status)){snapshot=null;try{localStorage.removeItem(STORAGE)}catch{};throw Error("Session expired. Reload to sign in.")}const s=await res.json();if(!res.ok&&res.status!==503)throw Error("Rate service HTTP "+res.status+(safeCode(s?.error)?" · "+s.error:""));const issue=validationIssue(s)||(!res.ok&&MARKETS.some(c=>s.markets[c].status!=="unavailable")?"http_market_mismatch":null);if(issue){noteDiagnostic(issue,res.status,"refresh",s);throw Error("Rate service HTTP "+res.status+" · invalid response · "+issue)}noteDiagnostic("accepted",res.status,"refresh",s);snapshot=s;save(STORAGE,s);
+ }catch(e){const message=e instanceof Error?e.message:"";problem=/^(?:Rate service HTTP [1-5][0-9]{2}(?: · [a-z0-9_]{1,48}| · invalid response · [a-z0-9_]{1,48})?|Session expired\. Reload to sign in\.)$/.test(message)?message:"Refresh failed.";if(!problem.includes("invalid response"))noteDiagnostic(problem.startsWith("Session expired")?"auth_expired":problem.startsWith("Rate service HTTP")?"http_failure":"transport_failure")}finally{busy=false;render();setTimeout(()=>$("refresh").disabled=false,15000)}
 }
 for(const a of PRESETS){const b=el("button","$"+a);b.dataset.amount=a;b.onclick=()=>{$("amount").value=a;render()};$("presets").append(b)}
 document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{market=b.dataset.market;expanded.clear();render()});document.querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>{profile=b.dataset.profile;render()});document.querySelectorAll("button[data-view]").forEach(b=>b.onclick=()=>{chosenView=view=b.dataset.view;render()});
 wide.addEventListener("change",()=>{if(!chosenView){view=wide.matches?"compare":"lookup";render()}});
 $("sort").onchange=()=>{const [key,dir]=$("sort").value.split(":");selectSort(key,Number(dir))};$("search").oninput=render;$("amount").oninput=render;$("refresh").onclick=refresh;
+$("diagnostics").onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({diagnostic_version:1,app_version:"1.1.3",events:diagnostics},null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download="giftcash-diagnostics-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 $("export").onclick=()=>{if(!snapshot||!MARKETS.some(c=>marketState(c).status!=="unavailable"))return;const u=URL.createObjectURL(new Blob([JSON.stringify(exportSnapshot(),null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download="giftcash-rates-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 render();if(endpoint)refresh();setInterval(()=>{if(snapshot&&!busy)render()},60000);

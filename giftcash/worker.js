@@ -21,8 +21,7 @@ function sanitize(raw,country,now=new Date().toISOString()){
 }
 
 import { site } from "./site.js";
-let inflight;
-const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_dns','upstream_tls','upstream_connection','upstream_fetch_type_error','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market','schema_inconsistent_bounds','upstream_saturated_ca','upstream_saturated_us','schema_cross_market_conflict']);
+const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_dns','upstream_tls','upstream_connection','upstream_fetch_type_error','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market','schema_inconsistent_bounds','upstream_saturated_ca','upstream_saturated_us','schema_cross_market_conflict','upstream_inflight']);
 function diagnostic(e){const m=e?.message;return safeErrors.has(m)||/^upstream_(?:http|redirect)_[1-5][0-9]{2}$/.test(m||'')?m:'rates_unavailable'}
 function classifyNetwork(e){
  const m=String(e?.message||'').toLowerCase();
@@ -41,7 +40,7 @@ async function requestRates(env,country){
   try{res=await fetch(url,{headers:{Authorization:"Bearer "+env.GIFTCASH_API_KEY,Accept:"application/json"},signal:controller.signal,redirect:"manual"})}
   catch(e){throw Error(controller.signal.aborted||e?.name==="AbortError"||e?.name==="TimeoutError"?"upstream_timeout":classifyNetwork(e))}
   if([301,302,303,307,308].includes(res.status))throw Error("upstream_redirect_"+res.status);
-  if(!res.ok)throw Error("upstream_http_"+res.status);
+  if(!res.ok){const e=Error("upstream_http_"+res.status);if(res.status===429)e.retryAt=retryDeadline(res.headers.get("Retry-After"),Date.now());throw e}
   if(!res.headers.get("Content-Type")?.toLowerCase().includes("application/json"))throw Error("upstream_non_json");
   try{const raw=await res.json();if(controller.signal.aborted)throw Error("upstream_timeout");return raw}
   catch(e){throw Error(controller.signal.aborted||e?.name==="AbortError"||e?.name==="TimeoutError"?"upstream_timeout":"upstream_invalid_json")}
@@ -61,23 +60,57 @@ function acceptedCache(s,country){
  try{sanitize({countries:[country],rates:s.rates.map(r=>({...r,min_amount:Math.min(...r.tiers.map(t=>t.min_amount)),max_amount:Math.max(...r.tiers.map(t=>t.max_amount)),best_rate_percent:Math.max(...r.tiers.map(t=>t.effective_rate_percent)),tiers:r.tiers.map(t=>({...t,rate_percent:t.effective_rate_percent}))}))},country,s.fetched_at);return true}catch{return false}
 }
 function outcome(snapshot,error=null){return snapshot?{status:error?"stale":"available",coverage:"guarded_unverified",fetched_at:snapshot.fetched_at,error,rates:snapshot.rates}:{status:"unavailable",coverage:error?.startsWith("upstream_saturated_")?"suspected_incomplete":"unverified",fetched_at:null,error:error||"rates_unavailable",rates:[]}}
+// Internal cache keys are not routable. Local, evictable, non-atomic advisory suppression.
+const FAILURE_TTL=86400, INFLIGHT_TTL=15, BACKOFF=[60,120,300];
+function retryDeadline(value,now){
+ if(typeof value!=="string")return 0;
+ const v=value.trim();let deadline=0;
+ if(/^\d+$/.test(v))deadline=now+Number(v)*1000;
+ else if(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), /.test(v))deadline=Date.parse(v);
+ return Number.isSafeInteger(deadline)&&deadline>now&&deadline<=8640000000000000?deadline:0;
+}
+const marketKeys=(origin,c)=>({snapshot:new Request(origin+"/__giftcash_snapshot_v3_"+c),failure:new Request(origin+"/__giftcash_failure_v113_"+c),marker:new Request(origin+"/__giftcash_attempt_v113_"+c)});
+async function readCache(key){try{const hit=await caches.default.match(key);return hit?await hit.json():null}catch{return null}}
+async function writeCache(key,value,ttl){try{await caches.default.put(key,new Response(JSON.stringify(value),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age="+ttl}}));return true}catch{return false}}
+async function clearCache(key){try{await caches.default.delete(key)}catch{}}
+function failureState(x,c,now){
+ return x?.version===1&&x.country===c&&Number.isInteger(x.count)&&x.count>=1&&x.count<=3&&diagnostic({message:x.error})===x.error&&x.error!=="upstream_inflight"&&Number.isSafeInteger(x.retryAt)&&Number.isSafeInteger(x.at)&&x.at<=now&&x.retryAt>=x.at&&now-x.at<Math.max(FAILURE_TTL*1000,x.retryAt-x.at)?x:null;
+}
+async function rememberFailure(keys,previous,c,error,providerDeadline=0){
+ const now=Date.now(),count=Math.min(3,(previous?.count||0)+1);
+ const structural=error.startsWith("schema_")||error.startsWith("upstream_saturated_")||error==="upstream_invalid_market";
+ const retryAt=Math.max(now+(structural?300:BACKOFF[count-1])*1000,providerDeadline||0);
+ const state={version:1,country:c,count,error,at:now,retryAt};
+ await writeCache(keys.failure,state,Math.max(FAILURE_TTL,Math.ceil((retryAt-now)/1000)));
+}
 async function prepareMarket(env,origin,country){
- const cache=caches.default,key=new Request(origin+"/__giftcash_snapshot_v3_"+country);let old=null;
- try{const hit=await cache.match(key);if(hit){const s=await hit.json();if(acceptedCache(s,country))old=s}}catch{}
- if(old&&Date.now()-Date.parse(old.fetched_at)<FRESH)return {key,old,next:null,state:outcome(old)};
- try{if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
-  const next=sanitize(await requestRates(env,country),country);return {key,old,next,state:outcome(next)};
- }catch(e){return {key,old,next:null,state:outcome(old&&acceptedCache(old,country)?old:null,diagnostic(e))}}
+ const keys=marketKeys(origin,country),cached=await readCache(keys.snapshot);
+ const old=acceptedCache(cached,country)?cached:null;
+ if(old&&Date.now()-Date.parse(old.fetched_at)<FRESH)return {keys,old,next:null,state:outcome(old),failure:null};
+ const failure=failureState(await readCache(keys.failure),country,Date.now());
+ if(failure&&Date.now()<failure.retryAt)return {keys,old,next:null,state:outcome(old&&acceptedCache(old,country)?old:null,failure.error),failure};
+ const marker=await readCache(keys.marker);
+ if(marker?.version===1&&marker.country===country&&Number.isSafeInteger(marker.until)&&marker.until>Date.now()&&marker.until<=Date.now()+INFLIGHT_TTL*1000)return {keys,old,next:null,state:outcome(old&&acceptedCache(old,country)?old:null,"upstream_inflight"),failure};
+ // A race may still permit two callers; each reserves its own existing allowance.
+ await writeCache(keys.marker,{version:1,country,until:Date.now()+INFLIGHT_TTL*1000},INFLIGHT_TTL);
+ try{
+  if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
+  const next=sanitize(await requestRates(env,country),country);
+  return {keys,old,next,state:outcome(next),failure};
+ }catch(e){
+  const error=diagnostic(e);await rememberFailure(keys,failure,country,error,error==="upstream_http_429"?e.retryAt:0);
+  return {keys,old,next:null,state:outcome(old&&acceptedCache(old,country)?old:null,error),failure};
+ }
 }
 function collisions(a,b){const cards=new Set(a.rates.map(r=>r.card_type_id)),tiers=new Set(a.rates.flatMap(r=>r.tiers.map(t=>t.tier_id)));return b.rates.some(r=>cards.has(r.card_type_id)||r.tiers.some(t=>tiers.has(t.tier_id)))}
 async function loadRates(env,origin){
  const parts=await Promise.all(MARKETS.map(c=>prepareMarket(env,origin,c)));
  // Cross-market identity conflicts are ambiguous: do not cache either candidate.
  if(collisions(parts[0].state,parts[1].state)){
-  for(let i=0;i<parts.length;i++){const p=parts[i];p.next=null;p.state=outcome(p.old&&acceptedCache(p.old,MARKETS[i])?p.old:null,"schema_cross_market_conflict")}
+  for(let i=0;i<parts.length;i++){const p=parts[i];p.next=null;p.state=outcome(p.old&&acceptedCache(p.old,MARKETS[i])?p.old:null,"schema_cross_market_conflict");await rememberFailure(p.keys,p.failure,MARKETS[i],"schema_cross_market_conflict")}
   if(collisions(parts[0].state,parts[1].state))for(const p of parts)p.state=outcome(null,"schema_cross_market_conflict");
  }
- await Promise.all(parts.map(async p=>{if(p.next)try{await caches.default.put(p.key,new Response(JSON.stringify(p.next),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age="+RETENTION}}))}catch{}}));
+ await Promise.all(parts.map(async p=>{if(p.next){await writeCache(p.keys.snapshot,p.next,RETENTION);await clearCache(p.keys.failure)}}));
  return {schema_version:2,retrieval_version:RETRIEVAL_VERSION,markets:Object.fromEntries(MARKETS.map((c,i)=>[c,parts[i].state]))};
 }
 const FRESH=300000, RETENTION=86400;
@@ -98,8 +131,8 @@ export default {async fetch(req,env,ctx){
  const ip=req.headers.get("CF-Connecting-IP")||"unknown";
  if(!(await env.RATE_LIMITER.limit({key:"client:"+ip})).success)return json({error:"rate_limited"},429,{"Retry-After":"60"});
  try{
-  if(!inflight)inflight=loadRates(env,u.origin).finally(()=>{inflight=undefined});
-  const snapshot=await inflight;
+  // Never share request-owned I/O promises between invocations.
+  const snapshot=await loadRates(env,u.origin);
   const available=MARKETS.some(c=>snapshot.markets[c].status!=="unavailable");
   return available?json(snapshot,200):json({...snapshot,error:"rates_unavailable"},503,{"Retry-After":"60"});
  }catch(e){return json({error:diagnostic(e)},503,{"Retry-After":"60"})}
