@@ -1,68 +1,137 @@
-import {$,el} from '../shared/ui.js?v=20261203-reimbursement-r1a';
-import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r1a';
-import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview} from './model.js?v=20261203-reimbursement-r1a';
-import {record,summary} from './views.js?v=20261203-reimbursement-r1a';
-let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null;
-const filters={outstanding:true,query:'',sort:'asc'};
-const say=m=>{$('notice').textContent=m};
+import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r2';
+import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r2';
+import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r2';
+import {providerFor,typedIdentifiers} from './merchants.js?v=20261203-reimbursement-r2';
+import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r2';
+let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null,selected=null,detailOpen=false,mode='collect',undo=null,draft=null,bookingId=null;
+const filters={query:'',sort:'asc',event:'',status:'all'};
+const mobile=()=>matchMedia('(max-width:899px)').matches;
+function say(m){$('notice').textContent=m;$('feedback').hidden=false;$('undo').hidden=!undo;}
 function error(m){$('error').textContent=m;$('error').hidden=false;}
 function clearError(){$('error').textContent='';$('error').hidden=true;}
-function render(){
- $('empty').hidden=!!state;$('dashboard').hidden=!state;$('export').disabled=!state;$('clear').disabled=!state;
- if(!state)return;
- $('summary').replaceChildren(...summary(state.records));
- const rows=visible(state.records,filters);$('count').textContent=rows.length+' of '+state.records.length+' records';
- $('outstanding').setAttribute('aria-pressed',String(filters.outstanding));$('all').setAttribute('aria-pressed',String(!filters.outstanding));
- $('records').replaceChildren(...rows.map(r=>record(r,edit)));
- if(!rows.length)$('records').append(el('p','card muted','No matching records.'));
-}
 function stop(m){blocked=true;error(m+' Export a backup if available, then reload before editing.');}
-async function commit(make,redraw=true){
+function rowFocus(){const b=Array.from($('records').querySelectorAll('[data-record-id]')).find(x=>x.dataset.recordId===selected);b?.focus();}
+function activeRows(){
+ if(!state)return [];
+ return visible(state.records,{outstanding:mode==='collect',query:filters.query,sort:filters.sort}).filter(r=>(!filters.event||r.event+' · '+r.location===filters.event)&&(filters.status==='all'||(mode==='claims'?r.claim_status:effectiveStatus(r))===filters.status));
+}
+function updateOptions(){
+ const opts=mode==='claims'?[['all','All claims'],['unverified','Unverified'],['not_submitted','Not submitted'],['submitted','Submitted'],['reimbursed','Reimbursed'],['not_applicable','Not applicable']]:mode==='collect'?[['all','All outstanding'],['placeholder','Receipt needed'],['missing','Locate booking']]:[['all','All documents'],...DOC.map(x=>[x,documentLabel(x)])];
+ $('filter').replaceChildren(...opts.map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));$('filter').value=filters.status;
+ const events=Array.from(new Set((state?.records||[]).map(r=>r.event+' · '+r.location))).sort();
+ $('eventFilter').replaceChildren(...[['','All events'],...events.map(x=>[x,x])].map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));$('eventFilter').value=filters.event;
+}
+function render({focus=false}={}){
+ $('empty').hidden=!!state;$('dashboard').hidden=!state;$('export').disabled=!state;$('clear').disabled=!state&&raw===null;$('draftExport').hidden=!draft;
+ if(!state)return;
+ $('summary').replaceChildren(...summary(state.records,mode));
+ for(const [id,m] of [['outstanding','collect'],['all','all'],['claims','claims']])$(id).setAttribute('aria-pressed',String(mode===m));
+ updateOptions();
+ const rows=activeRows();if(!rows.some(r=>r.id===selected)){selected=rows[0]?.id||null;detailOpen=false;}
+ $('count').textContent=rows.length+' of '+state.records.length+' expenses';
+ $('records').replaceChildren(...rows.map(r=>listRow(r,r.id===selected,select,mode)));
+ if(!rows.length)$('records').append(el('p','muted empty-list',mode==='collect'?'No matching outstanding receipts.':'No matching expenses.'));
+ const r=rows.find(x=>x.id===selected);$('detail').replaceChildren(r?detail(r,{edit,acquire,resolve:openBooking,say},mode):el('p','muted','Select an expense to see its details.'));
+ $('layout').dataset.detail=String(detailOpen&&!!r);
+ if(focus){if(mobile()&&detailOpen)$('back').focus();else rowFocus();}
+}
+async function commit(make,redraw=true,{notify=true,focus=false}={}){
  if(blocked)throw new Error('Workspace writes are blocked; reload first.');
  if(!navigator.locks)throw new Error('Safe write coordination unavailable in this browser.');
+ let checked;
  await navigator.locks.request(KEY,()=>{
-  if(localStorage.getItem(KEY)!==raw){stop('Workspace changed in another tab.');throw new Error('Stale workspace');}
   const next=make(state);
-  if(next===null)localStorage.removeItem(KEY);else {const checked=validate(next);if(new TextEncoder().encode(JSON.stringify(checked)).length>MAX_BYTES)throw new Error('Workspace exceeds 1 MB limit; existing data retained');writeLocal(KEY,checked);}
-  raw=localStorage.getItem(KEY);state=next===null?null:parse(raw);
+  if(next!==null){checked=validate(next);if(new TextEncoder().encode(JSON.stringify(checked)).length>MAX_BYTES)throw new Error('Workspace exceeds 1 MB limit; existing data retained');}
+  if(localStorage.getItem(KEY)!==raw){if(checked)draft=checked;stop('Workspace changed in another tab.');$('draftExport').hidden=!draft;throw new Error('Stale workspace');}
+  try{if(next===null)localStorage.removeItem(KEY);else writeLocal(KEY,checked);}
+  catch(e){if(checked)draft=checked;stop('Workspace write failed.');$('draftExport').hidden=!draft;throw e;}
+  raw=localStorage.getItem(KEY);state=next===null?null:checked;
  });
- clearError();if(redraw)render();say('Saved locally.');
+ clearError();if(redraw)render({focus});if(notify)say('Saved locally.');
 }
-function enqueue(fn){queue=queue.then(fn).catch(e=>{error('Not saved: '+e.message+' Unsaved notes remain on screen.');});return queue;}
+function enqueue(fn){queue=queue.then(fn).catch(e=>{error('Not saved: '+e.message+(draft?' An unsaved draft can be exported in Workspace.':' Existing saved data was not replaced.'));});return queue;}
+function change(s,id,patch){return {...s,records:s.records.map(r=>r.id===id?{...r,...patch}:r)};}
 function edit(id,key,value,redraw){
- enqueue(()=>commit(s=>({...s,records:s.records.map(r=>r.id===id?{...r,[key]:value,...(key==='document_status'?{status_origin:'user'}:{})}:r)}),redraw));
+ const patch={ [key]:value,...(key==='document_status'?{status_origin:'user'}:{})};
+ enqueue(async()=>{
+  if(key==='document_status'&&undo?.id===id)undo=null;
+  if(blocked&&key==='notes'&&(draft||state)){draft=validate(change(draft||state,id,patch));$('draftExport').hidden=false;throw new Error('Workspace writes blocked; latest note retained in unsaved draft.');}
+  await commit(s=>change(s,id,patch),redraw,{notify:key!=='notes'});
+ });
 }
-function diffText(conflicts){return conflicts.map(c=>c.id+' / '+c.key+'\n  Existing: '+JSON.stringify(c.before)+'\n  Incoming: '+JSON.stringify(c.after)).join('\n\n');}
+function select(id){enqueue(async()=>{selected=id;detailOpen=true;render({focus:true});});}
+function nav(next){enqueue(async()=>{mode=next;filters.status='all';selected=null;detailOpen=false;render();});}
+function acquire(id){enqueue(async()=>{
+ const r=state.records.find(x=>x.id===id);if(!r||!isOutstanding(r))return;
+ const previous={document_status:r.document_status,status_origin:r.status_origin};
+ await commit(s=>change(s,id,{document_status:'available',status_origin:'user'}),false,{notify:false});
+ undo={id,previous};detailOpen=false;render({focus:true});say('Receipt acquired. Progress updated.');
+});}
+$('undo').onclick=()=>enqueue(async()=>{
+ if(!undo)return;const u=undo,r=state?.records.find(x=>x.id===u.id);
+ if(!r||r.document_status!=='available'||r.status_origin!=='user'){undo=null;say('Receipt status changed; undo no longer applies.');return;}
+ await commit(s=>change(s,u.id,u.previous),false,{notify:false});
+ undo=null;mode='collect';filters.status='all';filters.event='';filters.query='';$('search').value='';selected=u.id;detailOpen=false;render({focus:true});say('Receipt acquisition undone.');
+});
+$('dismissFeedback').onclick=()=>{$('feedback').hidden=true;undo=null;};
+function diffText(conflicts){return conflicts.map(c=>c.id+' / '+c.key+'\n  Existing: '+JSON.stringify(c.before)+'\n  Incoming: '+JSON.stringify(c.after)+(c.preserveLocal?' (local value retained)':'')).join('\n\n');}
 function showReview(proposed,data,migrate=false){
  pending={data,raw,migrate};$('changes').textContent=diffText(proposed.conflicts);$('legacyChoices').replaceChildren();
  for(const c of proposed.conflicts.filter(x=>x.ambiguous)){
-  const r=proposed.state.records.find(x=>x.id===c.id);const label=el('label','legacy-choice');const input=el('input');input.type='checkbox';input.value=c.id;
+  const r=proposed.state.records.find(x=>x.id===c.id),label=el('label','legacy-choice'),input=el('input');input.type='checkbox';input.value=c.id;
   label.append(input,el('span','','Keep previous '+c.before+' status for '+(r.confirmation||r.event+' '+r.location)+' ('+c.id+')'));$('legacyChoices').append(label);
  }
  $('review').showModal();
 }
 async function importFile(file){
- if(!file)return;
- if(file.size>MAX_BYTES)throw new Error('File exceeds 1 MB limit');
- const data=parse(await file.text());
- const proposed=merge(state,data);
- if(proposed.conflicts.length){
-  showReview(proposed,data);return;
- }
- await commit(s=>merge(s,data).state);say('Imported '+data.records.length+' records. Existing working notes and intentional status changes retained.');
+ if(!file)return;if(file.size>MAX_BYTES)throw new Error('File exceeds 1 MB limit');
+ const data=parse(await file.text()),proposed=merge(state,data);
+ if(proposed.conflicts.length){showReview(proposed,data);return;}
+ await commit(s=>merge(s,data).state,false,{notify:false});undo=null;render();say('Imported '+data.records.length+' expenses. Local work retained.');
 }
+function openBooking(id){enqueue(async()=>{
+ const base=state.records.find(x=>x.id===id);if(!base)return;const r=effectiveRecord(base);bookingId=id;
+ const values={editMerchant:r.merchant||'',editAgency:r.booking_agency||'',editConfirmation:r.confirmation||'',editIdentifier:'',editIdentifierKind:r.category==='hotel'?'folio':'ticket',editStart:r.travel_start,editEnd:r.travel_end,editPrecision:r.date_precision,editPurchase:r.purchase_date||'',editAmount:r.amount??'',editCurrency:r.currency||'USD',editBasis:r.amount_basis==='documented'?'documented':'estimated'};
+ for(const [k,v] of Object.entries(values))$(k).value=v;
+ $('editLocated').checked=effectiveStatus(r)==='missing';$('editLocated').disabled=effectiveStatus(r)!=='missing';$('bookingError').hidden=true;$('bookingDialog').showModal();
+});}
+$('bookingForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ const id=bookingId,base=state?.records.find(r=>r.id===id);if(!base)return;const r=effectiveRecord(base),value=k=>$(k).value.trim();
+ const merchant=value('editMerchant')||null,agency=value('editAgency')||null,confirmation=value('editConfirmation')||null;
+ const oldCodes=(r.confirmation||'').split(' / ');
+ let identifiers=r.booking_identifiers.filter(x=>!(['confirmation','booking_reference'].includes(x.kind)&&oldCodes.includes(x.value)));
+ if(confirmation===r.confirmation&&agency===r.booking_agency)identifiers=[...r.booking_identifiers];
+ else identifiers=[...typedIdentifiers(confirmation,[],agency),...identifiers];
+ if(value('editIdentifier')){const item={kind:value('editIdentifierKind'),value:value('editIdentifier')};if(!identifiers.some(x=>x.kind===item.kind&&x.value===item.value))identifiers.push(item);}
+ const amount=value('editAmount')===''?null:Number(value('editAmount'));
+ const patch={merchant,provider_id:providerFor(merchant),booking_agency:agency,confirmation,booking_identifiers:identifiers,travel_start:value('editStart'),travel_end:value('editEnd'),date_precision:value('editPrecision'),purchase_date:value('editPurchase')||null,amount,currency:amount===null?null:value('editCurrency'),amount_basis:amount===null?'unknown':value('editBasis')};
+ const located=$('editLocated').checked&&!$('editLocated').disabled;
+ if(located&&(!merchant||!identifiers.length)){ $('bookingError').textContent='Add a merchant and at least one booking identifier, or uncheck Booking located.';$('bookingError').hidden=false;return;}
+ try{resolveBooking(base,patch);}catch(err){$('bookingError').textContent=err.message;$('bookingError').hidden=false;return;}
+ enqueue(async()=>{
+  await commit(s=>({...s,records:s.records.map(x=>x.id!==id?x:{...resolveBooking(x,patch),...(located&&effectiveStatus(x)==='missing'?{document_status:'placeholder',status_origin:'user'}:{})})}),false,{notify:false});
+  $('bookingDialog').close();render();say('Booking details saved. Receipt status remains separate.');
+ });
+});
 try{raw=localStorage.getItem(KEY);state=raw===null?null:validate(readLocal(KEY));}catch(e){blocked=true;error('Stored workspace cannot be read: '+e.message+'. Existing data was not overwritten.');}
 if(!navigator.locks)stop('Safe write coordination unavailable.');
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue!==raw)stop('Workspace changed in another tab.');});
-$('importFile').addEventListener('change',e=>{const file=e.target.files[0];e.target.value='';enqueue(()=>importFile(file));});
-$('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(()=>{if(raw!==p.raw)throw new Error('Workspace changed since review; import again');return commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);});};
+wireDialogs();
+$('workspace').onclick=()=>$('workspaceDialog').showModal();
+$('firstImport').onclick=()=>$('workspaceDialog').showModal();
+$('importFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';$('workspaceDialog').close();enqueue(()=>importFile(f));});
+$('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;});};
 $('cancelMerge').onclick=()=>{pending=null;$('review').close();say('Import cancelled; existing records unchanged.');};
 $('review').addEventListener('cancel',()=>{pending=null;say('Import cancelled; existing records unchanged.');});
-$('outstanding').onclick=()=>{filters.outstanding=true;render();};
-$('all').onclick=()=>{filters.outstanding=false;render();};
-$('search').addEventListener('input',e=>{filters.query=e.target.value;render();});
-$('sort').onchange=e=>{filters.sort=e.target.value;render();};
-$('export').onclick=()=>enqueue(async()=>{if(state){const message=await backup('reimbursement-backup.json',state,true);say(message||'Export cancelled.');}});
-$('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? Export a backup first.'))enqueue(()=>commit(()=>null));};
+$('outstanding').onclick=()=>nav('collect');$('all').onclick=()=>nav('all');$('claims').onclick=()=>nav('claims');
+$('back').onclick=()=>enqueue(async()=>{detailOpen=false;render({focus:true});});
+$('search').addEventListener('input',e=>{const v=e.target.value;enqueue(async()=>{filters.query=v;detailOpen=false;render();});});
+$('sort').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.sort=v;render();});};
+$('filter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.status=v;detailOpen=false;render();});};
+$('eventFilter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.event=v;detailOpen=false;render();});};
+$('export').onclick=()=>enqueue(async()=>{if(state){const m=await backup('reimbursement-backup.json',state,true);say(m||'Export cancelled.');}});
+$('draftExport').onclick=()=>enqueue(async()=>{if(draft){const m=await backup('reimbursement-unsaved-draft.json',draft,true);say(m||'Export cancelled.');}});
+$('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? Export a backup first.'))enqueue(async()=>{await commit(()=>null,false,{notify:false});$('workspaceDialog').close();undo=null;selected=null;detailOpen=false;render();say('Local workspace cleared.');});};
 render();
 if(state&&!blocked&&state.records.some(needsLegacyReview)){const proposed=merge(null,state);showReview(proposed,state,true);}

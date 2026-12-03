@@ -1,117 +1,161 @@
-"""Synthetic Chromium acceptance using the maintained Labs toolkit helpers."""
-import json, os, pathlib, sys
+"""Synthetic R2 Chromium acceptance; reuse maintained Labs toolkit helpers."""
+import json, os, pathlib, sys, shutil
 from playwright.sync_api import sync_playwright, expect
 ROOT=pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'tools'))
 from toolkit import serve
 from smoke import context,record,no_overflow,shot,check
 KEY='labs.reimbursement.v1'
+SHOTS=pathlib.Path('/tmp/labs-smoke')
 def fixture():
-    base=dict(confirmation='SYNTH-A1',merchant='Example Airline',event='Example Meeting',location='Example City',category='airfare',route='AAA-BBB',purchase_date='2025-01-01',travel_start='2025-01-02',travel_end='2025-01-02',date_precision='confirmed',amount=125,currency='USD',amount_basis='documented',document_status='available',claim_status='unverified',references=['example.pdf'],identifiers=['Synthetic ticket'],details='Example only',notes='')
-    return dict(schema_version=1,dataset_id='synthetic-test',records=[dict(base,id='TEST-A'),dict(base,id='TEST-B',confirmation=None,merchant=None,travel_start='2025-02-01',travel_end='2025-02-03',date_precision='search_window',amount=None,currency=None,amount_basis='unknown',document_status='missing')])
+    base=dict(confirmation='SYNTH-A1',merchant='Delta',event='Example Meeting',location='Example City',category='airfare',route='AAA-BBB',purchase_date='2025-01-01',travel_start='2025-01-02',travel_end='2025-01-02',date_precision='confirmed',amount=125,currency='USD',amount_basis='documented',document_status='available',claim_status='unverified',references=['example.pdf'],identifiers=['Ticket 0000000000000'],details='Example only',notes='')
+    return dict(schema_version=1,dataset_id='synthetic-test',records=[dict(base,id='TEST-A'),dict(base,id='TEST-B',confirmation=None,merchant=None,identifiers=[],travel_start='2025-02-01',travel_end='2025-02-03',date_precision='search_window',amount=None,currency=None,amount_basis='unknown',document_status='missing')])
+def visual_fixture():
+    base=fixture()['records'][0]
+    merchants=['Delta','American Airlines','Southwest','Hyatt Example','Hilton Example','Marriott Example','Air Canada','Example Hotel']
+    records=[]
+    for i in range(20):
+        status='placeholder' if i<5 else 'missing' if i<8 else 'available'
+        unknown=status=='missing'
+        records.append(dict(base,id=f'SYNTH-{i:02}',merchant=None if unknown else merchants[i%len(merchants)],confirmation=None if unknown else f'BOOK{i:02}',identifiers=[] if unknown else ['Ticket 0000000000000'],category='hotel' if i%3==0 else 'airfare',route='' if i%3==0 else 'AAA-BBB',event=f'Example Event {i%7+1}',location=f'Example City {i%7+1}',travel_start=f'2025-03-{i+1:02}',travel_end=f'2025-03-{i+1:02}',amount=None if unknown else 100+i*17.25,currency=None if unknown else ('CAD' if i%2 else 'USD'),amount_basis='unknown' if unknown else 'documented',document_status=status,evidence_status=status,status_origin='source',date_precision='search_window' if unknown else 'confirmed'))
+    return dict(schema_version=1,dataset_id='synthetic-visual',records=records)
 def inject(page,obj):
+    if not page.locator('#workspaceDialog').is_visible():page.locator('#workspace').click()
     page.locator('#importFile').set_input_files(dict(name='synthetic.json',mimeType='application/json',buffer=json.dumps(obj).encode()))
 def stored(page):
     return page.evaluate('(key)=>localStorage.getItem(key)',KEY)
-def settled(page):
-    expect(page.locator('#notice')).to_contain_text('Saved locally.')
+def select(page,id):
+    page.locator(f'[data-record-id="{id}"]').click()
+    expect(page.locator('#detailPane')).to_be_visible()
+def back(page):
+    if page.locator('#back').is_visible():page.locator('#back').click()
+def workspace(page):
+    if not page.locator('#workspaceDialog').is_visible():page.locator('#workspace').click()
+def saved(page,predicate):
+    page.wait_for_function(predicate)
+def contrast(page):
+    check(page.evaluate("""()=>{const s=getComputedStyle(document.documentElement);
+    function rgb(v){const e=document.createElement('span');e.style.color=v;document.body.append(e);const a=getComputedStyle(e).color.match(/[\\d.]+/g).slice(0,3).map(Number);e.remove();return a;}
+    function lum(v){return rgb(v).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((n,x,i)=>n+x*[.2126,.7152,.0722][i],0);}
+    return [['--ink','--card'],['--muted','--card'],['--primary','--on'],['--warn','--warn-bg'],['--good','--bg'],['--danger','--bg']].every(([a,b])=>{const x=lum(s.getPropertyValue(a)),y=lum(s.getPropertyValue(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)>=4.5;});}"""),'Semantic contrast below 4.5')
 def run(browser,url):
     with context(browser,url,1200,800,'light') as c:
-        page=c.new_page();errors=[];record(page,errors,url)
-        page.goto(url+'reimbursement/tests.html')
-        expect(page.locator('#result')).to_contain_text('PASS unchanged legacy remains reviewable')
+        page=c.new_page();errors=[];record(page,errors,url);page.goto(url+'reimbursement/tests.html')
+        expect(page.locator('#result')).to_contain_text('PASS no provider invented')
         lines=page.locator('#result').inner_text().splitlines()
-        check(len(lines)==29 and all(x.startswith('PASS ') for x in lines),str(lines))
-        check(not errors,str(errors));print('PASS 29 browser model tests',flush=True)
-    for width,height,theme in [(320,740,'dark'),(390,844,'dark'),(1280,900,'light')]:
+        check(len(lines)==38 and all(x.startswith('PASS ') for x in lines),str(lines))
+        check(not errors,str(errors));print('PASS 38 browser model tests',flush=True)
+    for width,height in [(320,740),(390,844),(768,900),(1024,900),(1440,900)]:
+      for theme in ['light','dark']:
         with context(browser,url,width,height,theme) as c:
-            page=c.new_page();errors=[];record(page,errors,url)
-            page.goto(url+'reimbursement/')
-            expect(page.locator('#empty')).to_be_visible()
-            check(stored(page) is None,'Seed data present')
-            inject(page,fixture())
-            expect(page.locator('[data-record-id=TEST-B]')).to_be_visible()
-            expect(page.locator('[data-record-id=TEST-A]')).to_have_count(0)
-            no_overflow(page)
-            shot(page,pathlib.Path('/tmp/labs-smoke'),f'reimbursement-{width}-{theme}')
-            page.locator('#all').click()
-            expect(page.locator('.expense').first).to_have_attribute('data-record-id','TEST-A')
-            page.locator('#sort').select_option('desc')
-            expect(page.locator('.expense').first).to_have_attribute('data-record-id','TEST-B')
-            page.locator('#search').fill('SYNTH-A1')
-            expect(page.locator('.expense')).to_have_count(1)
-            page.locator('#search').fill('')
-            page.get_by_label('Working notes TEST-B',exact=True).fill('Synthetic note')
-            page.get_by_label('Claim status TEST-B',exact=True).select_option('submitted')
-            settled(page)
-            page.reload();expect(page.locator('[data-record-id=TEST-B]')).to_be_visible()
-            expect(page.get_by_label('Working notes TEST-B',exact=True)).to_have_value('Synthetic note')
-            expect(page.get_by_label('Claim status TEST-B',exact=True)).to_have_value('submitted')
-            original=stored(page);inject(page,{'schema_version':9})
-            expect(page.locator('#error')).to_be_visible();check(stored(page)==original,'Invalid import changed state')
-            incoming=fixture();incoming['records'][0]['amount']=150
-            inject(page,incoming);expect(page.locator('#review')).to_be_visible()
-            expect(page.locator('#changes')).to_contain_text('150')
-            page.locator('#cancelMerge').click();check(stored(page)==original,'Cancel changed state')
-            inject(page,incoming);page.locator('#applyMerge').click();settled(page)
-            current=json.loads(stored(page));check(current['records'][0]['amount']==150 and current['records'][1]['notes']=='Synthetic note' and current['records'][1]['claim_status']=='submitted','Merge lost data')
-            page.get_by_label('Document status TEST-B',exact=True).select_option('available')
-            expect(page.locator('.expense')).to_have_count(0)
-            with page.expect_download() as dl:page.locator('#export').click()
-            backup=json.loads(pathlib.Path(dl.value.path()).read_text())
-            check(backup['records'][1]['document_status']=='available' and backup['records'][1]['notes']=='Synthetic note','Backup missing state')
-            page.once('dialog',lambda d:d.dismiss());page.locator('#clear').click();check(stored(page) is not None,'Dismiss cleared')
-            page.once('dialog',lambda d:d.accept());page.locator('#clear').click();expect(page.locator('#empty')).to_be_visible();check(stored(page) is None,'Clear failed')
-            inject(page,backup);expect(page.locator('#dashboard')).to_be_visible();page.locator('#all').click()
-            expect(page.get_by_label('Working notes TEST-B',exact=True)).to_have_value('Synthetic note')
-            no_overflow(page);check(not errors,str(errors));print('PASS viewport, import, sorting, filtering, notes, merge, export, clear, restore:',width,theme,flush=True)
-    with context(browser,url,1200,800,'light') as c:
+            page=c.new_page();errors=[];record(page,errors,url);page.goto(url+'reimbursement/')
+            expect(page.locator('#empty')).to_be_visible();check(stored(page) is None,'Seed data present')
+            inject(page,visual_fixture());expect(page.locator('#dashboard')).to_be_visible()
+            expect(page.locator('.expense')).to_have_count(8)
+            expect(page.locator('#summary')).to_contain_text('12 of 20 acquired')
+            expect(page.locator('#summary')).to_contain_text('5 receipts needed · 3 to locate')
+            no_overflow(page);contrast(page)
+            check(page.locator('.expense').first.bounding_box()['height']>=48,'Small touch target')
+            page.keyboard.press('Tab')
+            check(page.evaluate("document.activeElement!==document.body"),'Keyboard focus missing')
+            shot(page,SHOTS,f'r2-list-{width}-{theme}')
+            select(page,'SYNTH-01');no_overflow(page)
+            expect(page.locator('#detail')).to_contain_text('American Airlines')
+            expect(page.locator('#detail').get_by_role('button',name='Receipt acquired')).to_be_visible()
+            shot(page,SHOTS,f'r2-detail-{width}-{theme}')
+            back(page);page.locator('#sort').select_option('desc')
+            expect(page.locator('.expense').first).to_have_attribute('data-record-id','SYNTH-07')
+            page.locator('#filter').select_option('missing');expect(page.locator('.expense')).to_have_count(3)
+            page.locator('#search').fill('Example Event 7');expect(page.locator('.expense')).to_have_count(1)
+            page.locator('#search').fill('');page.locator('#all').click();expect(page.locator('.expense')).to_have_count(20)
+            page.locator('#claims').click();expect(page.locator('#summary')).to_contain_text('0 reimbursed')
+            no_overflow(page);check(not errors,str(errors));print('PASS responsive, contrast, filters, list-detail:',width,theme,flush=True)
+    with context(browser,url,1280,900,'light') as c:
+        c.grant_permissions(['clipboard-read','clipboard-write'])
+        # Intercept the fixed destination without reaching any external service.
+        external=[]
+        c.route('https://www.delta.com/**',lambda route:(external.append(route.request.url),route.fulfill(status=200,content_type='text/html',body='<title>Synthetic receipt destination</title>')))
+        p=c.new_page();errors=[];record(p,errors,url);p.goto(url+'reimbursement/')
+        inject(p,fixture());expect(p.locator('#dashboard')).to_be_visible()
+        expect(p.locator('.expense')).to_have_count(1);select(p,'TEST-B')
+        p.get_by_role('button',name='Resolve / edit booking').click()
+        p.locator('#editMerchant').fill('Delta');p.locator('#editConfirmation').fill('SYNTH-NEW')
+        p.locator('#editIdentifier').fill('0000000000001');p.locator('#editAmount').fill('123.45')
+        p.locator('#editCurrency').select_option('CAD');p.locator('#editPrecision').select_option('confirmed')
+        p.get_by_role('button',name='Save booking details').click()
+        expect(p.locator('#bookingDialog')).not_to_be_visible()
+        expect(p.locator('#detail')).to_contain_text('SYNTH-NEW');expect(p.locator('#detail')).to_contain_text('CAD 123.45')
+        expect(p.locator('#detail')).to_contain_text('Receipt needed')
+        check(json.loads(stored(p))['records'][1]['merchant'] is None,'Source mutated')
+        with p.expect_popup() as popup_info:
+            p.get_by_role('link',name='Copy & open Delta · My Receipts').click()
+        popup=popup_info.value;popup.wait_for_load_state();popup.close()
+        expect(p.locator('#notice')).to_contain_text('Copied Confirmation')
+        check(p.evaluate('navigator.clipboard.readText()')=='SYNTH-NEW','Clipboard incorrect')
+        check(external and external[0]=='https://www.delta.com/trip-management/receipts' and all('SYNTH-NEW' not in u for u in external),'Unexpected URL or private identifier leak: '+str(external))
+        p.get_by_label('Working notes TEST-B',exact=True).fill('Synthetic working note')
+        p.get_by_label('Claim status TEST-B',exact=True).select_option('submitted')
+        expect(p.get_by_label('Claim status TEST-B',exact=True)).to_have_value('submitted')
+        p.get_by_role('button',name='Receipt acquired').click();expect(p.locator('.expense')).to_have_count(0)
+        expect(p.locator('#summary')).to_contain_text('0 to collect')
+        p.locator('#undo').click();expect(p.locator('.expense')).to_have_count(1)
+        expect(p.locator('#detail')).to_contain_text('Receipt needed')
+        p.reload();expect(p.locator('#detail')).to_contain_text('SYNTH-NEW')
+        expect(p.get_by_label('Working notes TEST-B',exact=True)).to_have_value('Synthetic working note')
+        expect(p.get_by_label('Claim status TEST-B',exact=True)).to_have_value('submitted')
+        original=stored(p);inject(p,{'schema_version':9});expect(p.locator('#error')).to_be_visible();check(stored(p)==original,'Invalid import changed data')
+        update=fixture();update['records'][0]['amount']=150
+        inject(p,update);expect(p.locator('#review')).to_be_visible();p.locator('#cancelMerge').click();check(stored(p)==original,'Cancelled import changed data')
+        inject(p,update);p.locator('#applyMerge').click();expect(p.locator('#notice')).to_contain_text('Saved locally')
+        current=json.loads(stored(p));check(current['records'][0]['amount']==150 and current['records'][1]['booking_overrides']['confirmation']=='SYNTH-NEW' and current['records'][1]['notes']=='Synthetic working note' and current['records'][1]['claim_status']=='submitted','Merge lost local work')
+        workspace(p)
+        with p.expect_download() as d:p.locator('#export').click()
+        backup=json.loads(pathlib.Path(d.value.path()).read_text());check(backup==json.loads(stored(p)),'Backup mismatch')
+        p.once('dialog',lambda d:d.dismiss());p.locator('#clear').click();check(stored(p) is not None,'Dismiss cleared data')
+        p.once('dialog',lambda d:d.accept());p.locator('#clear').click();expect(p.locator('#empty')).to_be_visible();check(stored(p) is None,'Clear failed')
+        inject(p,backup);expect(p.locator('#dashboard')).to_be_visible()
+        expect(p.locator('#detail')).to_contain_text('SYNTH-NEW');check(not errors,str(errors))
+        print('PASS resolve, copy and open, notes, independent claim, acquire, undo, reload, merge, backup and restore',flush=True)
+    with context(browser,url,1280,900,'light') as c:
         a=c.new_page();a.goto(url+'reimbursement/');inject(a,fixture());expect(a.locator('#dashboard')).to_be_visible()
         b=c.new_page();b.goto(url+'reimbursement/');expect(b.locator('#dashboard')).to_be_visible()
-        a.get_by_label('Working notes TEST-B',exact=True).fill('First writer');settled(a)
+        a.get_by_label('Working notes TEST-B',exact=True).fill('First writer')
+        saved(a,"JSON.parse(localStorage.getItem('labs.reimbursement.v1')).records[1].notes==='First writer'")
         expect(b.locator('#error')).to_contain_text('another tab')
-        b.get_by_label('Working notes TEST-B',exact=True).fill('Stale writer')
-        expect(b.locator('#error')).to_contain_text('blocked')
+        b.get_by_label('Working notes TEST-B',exact=True).fill('Stale writer');expect(b.locator('#error')).to_contain_text('blocked')
         check(json.loads(stored(a))['records'][1]['notes']=='First writer','Stale tab overwrote data')
         print('PASS stale-tab rejection',flush=True)
+    with context(browser,url,1280,900,'light') as c:
+        p=c.new_page();p.goto(url+'reimbursement/');inject(p,fixture());expect(p.locator('#dashboard')).to_be_visible();original=stored(p)
+        p.evaluate("""()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='labs.reimbursement.v1')throw new DOMException('Synthetic quota','QuotaExceededError');return set.call(this,k,v)}}""")
+        p.get_by_label('Working notes TEST-B',exact=True).fill('Draft note')
+        expect(p.locator('#error')).to_contain_text('unsaved draft')
+        check(stored(p)==original,'Failed write replaced state')
+        workspace(p)
+        with p.expect_download() as d:p.locator('#draftExport').click()
+        check(json.loads(pathlib.Path(d.value.path()).read_text())['records'][1]['notes']=='Draft note','Draft not recoverable')
+        print('PASS write failure and draft recovery',flush=True)
     with context(browser,url,390,844,'light') as c:
-        c.grant_permissions(['clipboard-read','clipboard-write'])
-        page=c.new_page();errors=[];record(page,errors,url)
-        page.goto(url+'reimbursement/')
-        old=fixture()
-        old['records'][0]['merchant']='Delta'
-        old['records'][0]['references']=['synthetic-EmailReceipt_v01.pdf']
-        old['records'][0]['notes']='Legacy note'
-        inject(page,old);expect(page.locator('#review')).to_be_visible()
-        expect(page.locator('#legacyChoices input')).to_have_count(1)
-        page.locator('#applyMerge').click();settled(page)
-        expect(page.locator('[data-record-id=TEST-A]')).to_be_visible()
-        expect(page.locator('[data-record-id=TEST-A] .status')).to_contain_text('Placeholder')
-        expect(page.get_by_role('link',name='Delta receipt help')).to_have_attribute('href','https://www.delta.com/us/en/need-help/support-other-information')
-        expect(page.get_by_role('link',name='Delta receipt help')).to_have_attribute('rel','noopener noreferrer')
-        page.get_by_label('Copy confirmation TEST-A',exact=True).click()
-        expect(page.locator('[data-record-id=TEST-A] .copy-status')).to_have_text('Copied.')
-        check(page.evaluate('navigator.clipboard.readText()')=='SYNTH-A1','Copy mismatch')
-        expect(page.get_by_label('Working notes TEST-A',exact=True)).to_have_value('Legacy note')
-        page.get_by_label('Document status TEST-A',exact=True).select_option('available')
-        expect(page.locator('[data-record-id=TEST-A]')).to_have_count(0)
-        update=old
-        update['records'][0].update(document_status='placeholder',evidence_status='placeholder',status_origin='source',details='New synthetic instruction')
-        update['records'][1].update(evidence_status='missing',status_origin='source')
-        inject(page,update);expect(page.locator('#review')).to_be_visible()
-        page.locator('#applyMerge').click();settled(page)
-        page.locator('#all').click()
-        expect(page.get_by_label('Document status TEST-A',exact=True)).to_have_value('available')
-        expect(page.get_by_label('Working notes TEST-A',exact=True)).to_have_value('Legacy note')
-        check(json.loads(stored(page))['records'][0]['status_origin']=='user','Intent lost')
-        no_overflow(page);check(not errors,str(errors));print('PASS legacy review, placeholder, official link, copy, local acquisition preservation',flush=True)
+        p=c.new_page();p.goto(url+'reimbursement/')
+        old=fixture();old['records'][0]['references']=['synthetic-EmailReceipt_v01.pdf'];old['records'][0]['notes']='Legacy note'
+        inject(p,old);expect(p.locator('#review')).to_be_visible();expect(p.locator('#legacyChoices input')).to_have_count(1);p.locator('#applyMerge').click()
+        expect(p.locator('.expense')).to_have_count(2);select(p,'TEST-A');expect(p.locator('#detail')).to_contain_text('Receipt needed')
+        p.get_by_role('button',name='Receipt acquired').click();expect(p.locator('.expense')).to_have_count(1)
+        update=old;update['records'][0].update(document_status='placeholder',evidence_status='placeholder',status_origin='source',details='New synthetic instruction');update['records'][1].update(evidence_status='missing',status_origin='source')
+        inject(p,update);expect(p.locator('#review')).to_be_visible();p.locator('#applyMerge').click()
+        p.locator('#all').click();select(p,'TEST-A')
+        expect(p.get_by_label('Document status TEST-A',exact=True)).to_have_value('available')
+        expect(p.get_by_label('Working notes TEST-A',exact=True)).to_have_value('Legacy note')
+        print('PASS legacy review and explicit acquisition preservation',flush=True)
     with context(browser,url,1200,800,'light') as c:
-        page=c.new_page();page.goto(url)
-        expect(page.get_by_role('link',name='Reimbursement Dashboard — open project')).to_be_visible()
-        expect(page.get_by_role('link',name='Decathlon Return Manager — open project')).to_be_visible()
-        page.get_by_role('link',name='Reimbursement Dashboard — open project').click()
-        expect(page.locator('#empty')).to_be_visible()
+        p=c.new_page();p.goto(url)
+        expect(p.get_by_role('link',name='Reimbursement Dashboard — open project')).to_be_visible()
+        expect(p.get_by_role('link',name='Decathlon Return Manager — open project')).to_be_visible()
+        p.get_by_role('link',name='Reimbursement Dashboard — open project').click();expect(p.locator('#empty')).to_be_visible()
         print('PASS root registration and navigation',flush=True)
+    # Public source for offline exact-schema validation and screenshot inspection, not private records.
+    SHOTS.mkdir(parents=True,exist_ok=True)
+    for name in ['model.js','merchants.js']:shutil.copyfile(ROOT/'reimbursement'/name,SHOTS/name)
 if __name__=='__main__':
     with serve(ROOT) as url,sync_playwright() as pw:
         options={'headless':True}

@@ -1,35 +1,42 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="referrer" content="no-referrer">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r1a">
-<link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r1a">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r2"><link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r2">
 <title>Reimbursement | Labs</title>
 </head>
-<body>
-<main>
-<header class="bar"><div><a href="../">Labs</a><h1>Reimbursement</h1><p class="muted">Receipt collection and claim tracking</p></div><span class="chip">R1</span></header>
-<section class="card workspace" aria-label="Local workspace">
-<div class="row"><label class="file primary import-label">Import JSON<input id="importFile" type="file" accept=".json,application/json" aria-label="Import private JSON"></label><button id="export" type="button" disabled>Export backup</button><button id="clear" type="button" disabled>Clear local data</button></div>
-<p class="muted privacy">Files are read on this device, not uploaded. Browser storage is not encrypted or shared between devices. Export backups before clearing or changing browsers.</p>
-<p id="notice" role="status" aria-live="polite"></p><p id="error" role="alert" hidden></p>
-</section>
-<section id="empty" class="card empty"><h2>Start with a private JSON file</h2><p>Import a version 1 reimbursement dataset (including v02 evidence classifications) or workspace backup. No sample records or personal data are loaded automatically.</p></section>
+<body><main>
+<header class="topbar"><div><a class="breadcrumb" href="../">Labs</a><h1>Reimbursement</h1></div><div class="header-end"><span class="version">R2</span><button id="workspace" type="button" aria-haspopup="dialog" aria-label="Workspace settings"><span aria-hidden="true">⋮</span> Workspace</button></div></header>
+<p id="error" role="alert" hidden></p>
+<section id="empty" class="empty surface"><h2>Start your workspace</h2><p>Import a private reimbursement JSON file or a backup. Records and working notes stay in this browser.</p><button id="firstImport" class="primary" type="button">Import JSON</button></section>
 <section id="dashboard" hidden aria-label="Reimbursement dashboard">
-<div id="summary" class="summary" aria-label="Summary"></div>
-<div class="card controls">
-<div class="row"><div class="toggle" aria-label="Document filter"><button id="outstanding" type="button" aria-pressed="true">Outstanding</button><button id="all" type="button" aria-pressed="false">All records</button></div><label class="field search"><span class="muted">Search records</span><input id="search" type="search" placeholder="Confirmation, event, merchant..."></label><label class="field"><span class="muted">Sort</span><select id="sort"><option value="asc">Oldest first</option><option value="desc">Newest first</option></select></label></div>
-<p id="count" class="muted" aria-live="polite"></p>
-</div>
-<div id="records" aria-label="Expense records"></div>
+<div id="summary" class="summary-panel"></div>
+<nav class="nav" aria-label="Workspace views"><button id="outstanding" type="button" aria-pressed="true">Collect</button><button id="all" type="button" aria-pressed="false">All expenses</button><button id="claims" type="button" aria-pressed="false">Claims</button></nav>
+<div id="layout" class="workspace-layout" data-detail="false">
+<section id="listPane" class="list-pane" aria-label="Expense list">
+<div class="list-toolbar"><label class="field search"><span class="sr-only">Search records</span><input id="search" type="search" placeholder="Search merchant, event, confirmation"></label><label class="field sort"><span class="sr-only">Sort records</span><select id="sort"><option value="asc">Oldest first</option><option value="desc">Newest first</option></select></label></div>
+<div class="list-filters"><label class="field"><span class="sr-only">Filter records</span><select id="filter"></select></label><label class="field"><span class="sr-only">Filter conference</span><select id="eventFilter"><option value="">All events</option></select></label></div>
+<p id="count" class="list-count" aria-live="polite"></p><div id="records"></div>
 </section>
-<dialog id="review"><h2>Review incoming changes</h2><p class="muted">Source evidence updates; local working notes, claim status and explicit user decisions are preserved. For legacy status conflicts, check any record whose previous status you deliberately want to keep. Existing records absent from the import are retained.</p><div id="legacyChoices"></div><pre id="changes"></pre><div class="row"><button id="cancelMerge" type="button">Cancel</button><button id="applyMerge" class="primary" type="button">Apply reviewed changes</button></div></dialog>
-<footer class="muted">Document availability does not establish eligibility. Ticket values are not necessarily cash paid. No combined currency totals.</footer>
-</main>
-<script type="module" src="./app.js?v=20261203-reimbursement-r1a"></script>
-</body></html>
+<section id="detailPane" class="detail-pane" aria-label="Expense detail"><button id="back" type="button" class="back">‹ Back to list</button><div id="detail"></div></section>
+</div></section>
+<div id="feedback" class="feedback" hidden><p id="notice" role="status" aria-live="polite"></p><button id="undo" type="button" hidden>Undo</button><button id="dismissFeedback" type="button" aria-label="Dismiss notification">×</button></div>
+<dialog id="workspaceDialog"><div class="dialog-heading"><h2>Workspace</h2><button data-close type="button" aria-label="Close workspace">×</button></div><label class="file primary import-label">Import JSON<input id="importFile" type="file" accept=".json,application/json" aria-label="Import private JSON"></label><button id="export" type="button" disabled>Export backup</button><p class="muted">Data stays in this browser. Browser storage is not encrypted or isolated from other Labs apps. Export a backup before changing browsers or clearing data.</p><button id="draftExport" type="button" hidden>Export unsaved draft</button><button id="clear" type="button" disabled>Clear local data</button></dialog>
+<dialog id="review"><h2>Review incoming changes</h2><p class="muted">Source evidence updates; existing notes, claim status, explicit receipt decisions and local booking overrides are retained. Check ambiguous legacy statuses you deliberately want to keep.</p><div id="legacyChoices"></div><pre id="changes"></pre><div class="row"><button id="cancelMerge" type="button">Cancel</button><button id="applyMerge" class="primary" type="button">Apply reviewed changes</button></div></dialog>
+<dialog id="bookingDialog"><div class="dialog-heading"><h2>Resolve booking</h2><button data-close type="button" aria-label="Close booking editor">×</button></div><p class="muted">Add details from your own records. This does not mark a receipt acquired.</p><form id="bookingForm"><div class="booking-fields">
+<label class="field"><span>Merchant / property</span><input id="editMerchant" maxlength="240"></label>
+<label class="field"><span>Booking agency (optional)</span><input id="editAgency" maxlength="120" list="agencies"></label><datalist id="agencies"><option value="Capital One Travel"><option value="Amex Travel"></datalist>
+<label class="field"><span>Confirmation</span><input id="editConfirmation" maxlength="120"></label>
+<label class="field"><span>Additional identifier type</span><select id="editIdentifierKind"><option value="ticket">Ticket</option><option value="folio">Folio</option><option value="agency_reference">Agency reference</option><option value="booking_reference">Booking reference</option><option value="invoice">Invoice</option><option value="receipt">Receipt</option></select></label>
+<label class="field"><span>Additional identifier</span><input id="editIdentifier" maxlength="120"></label>
+<label class="field"><span>Travel start</span><input id="editStart" type="date" required></label><label class="field"><span>Travel end</span><input id="editEnd" type="date" required></label>
+<label class="field"><span>Date precision</span><select id="editPrecision"><option value="confirmed">Confirmed</option><option value="search_window">Search window</option></select></label>
+<label class="field"><span>Purchase date</span><input id="editPurchase" type="date"></label>
+<label class="field"><span>Amount</span><input id="editAmount" type="number" min="0" max="1000000000" step="0.01"></label>
+<label class="field"><span>Currency</span><select id="editCurrency"><option value="USD">USD</option><option value="CAD">CAD</option></select></label>
+<label class="field"><span>Amount basis</span><select id="editBasis"><option value="estimated">Estimated</option><option value="documented">Documented</option></select></label>
+</div><label class="check"><input id="editLocated" type="checkbox"> Booking located; official receipt still needed</label><p id="bookingError" role="alert" hidden></p><button class="primary" type="submit">Save booking details</button></form></dialog>
+<footer>Purchase values are not reimbursement entitlements. Confirm employer eligibility separately.</footer>
+</main><script type="module" src="./app.js?v=20261203-reimbursement-r2"></script></body></html>

@@ -1,40 +1,72 @@
-import {el,button,metric,field,link,copy} from '../shared/ui.js?v=20261203-reimbursement-r1a';
-import {DOC,CLAIM,money,travel,purchase,counts,effectiveStatus,isOutstanding,needsLegacyReview,receiptHelp} from './model.js?v=20261203-reimbursement-r1a';
-const labels={missing:'Missing',placeholder:'Placeholder',available:'Available',not_applicable:'Not applicable',unverified:'Unverified',not_submitted:'Not submitted',submitted:'Submitted',reimbursed:'Reimbursed'};
-const opts=values=>values.map(v=>[v,labels[v]]);
-export function summary(records){const c=counts(records);return [metric('Available',c.available,'Authoritative receipts','good'),metric('Placeholders',c.placeholder,'Official receipt needed'),metric('Missing',c.missing,'Locate booking',c.missing?'danger':''),metric('Outstanding',c.outstanding,'Acquisition tasks',c.outstanding?'danger':'')];}
-export function record(r,edit){
- const node=el('article','card expense');node.dataset.recordId=r.id;
- const head=el('div','expense-head');const primary=el('div','identity');
- const title=el('h2','pnr',r.confirmation||'Confirmation unknown');primary.append(title);
- if(r.confirmation){
-  const copyStatus=el('small','copy-status','');copyStatus.setAttribute('role','status');
-  const b=button('Copy confirmation',async()=>{try{await copy(r.confirmation);copyStatus.textContent='Copied.';}catch{copyStatus.textContent='Copy unavailable; select the confirmation text manually.';}},'copy-confirm');
-  b.setAttribute('aria-label','Copy confirmation '+r.id);primary.append(b,copyStatus);
+import {el,button,field,copy} from '../shared/ui.js?v=20261203-reimbursement-r2';
+import {DOC,CLAIM,money,travel,purchase,counts,outstandingValues,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261203-reimbursement-r2';
+import {retrieval,ID_LABELS} from './merchants.js?v=20261203-reimbursement-r2';
+const docLabels={missing:'Locate booking',placeholder:'Receipt needed',available:'Acquired',not_applicable:'Not applicable'};
+const claimLabels={unverified:'Unverified',not_submitted:'Not submitted',submitted:'Submitted',reimbursed:'Reimbursed',not_applicable:'Not applicable'};
+export const documentLabel=s=>docLabels[s]||s;
+const opts=(values,labels)=>values.map(v=>[v,labels[v]]);
+function dateShort(r){const fmt=new Intl.DateTimeFormat('en-CA',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});const d=s=>fmt.format(new Date(s+'T00:00:00Z'));return d(r.travel_start)+(r.travel_end===r.travel_start?'':' – '+d(r.travel_end))+(r.date_precision==='search_window'?'*':'');}
+const merchant=r=>r.merchant||(r.category==='hotel'?'Unknown hotel':'Unknown airline');
+const item=r=>r.category==='hotel'?'Hotel folio':r.route||'Airfare';
+function status(r,claim=false){const s=claim?r.claim_status:effectiveStatus(r);return el('span','status '+s,claim?claimLabels[s]:docLabels[s]+(needsLegacyReview(r)?' · review':''));}
+export function summary(records,mode){
+ const c=counts(records),v=outstandingValues(records),primary=el('div','summary-primary'),second=el('div','summary-secondary'),values=el('div','summary-values');
+ if(mode==='claims'){
+  const submitted=records.filter(r=>r.claim_status==='submitted').length;
+  primary.append(el('small','','Claims'),el('strong','',c.reimbursed+' reimbursed'),el('small','',submitted+' submitted'));
+  second.append(el('strong','',records.filter(r=>['unverified','not_submitted'].includes(r.claim_status)).length+' require review'),el('small','','Receipt status is independent of claim status.'));
+  values.append(el('small','','Events'),el('strong','',c.events));
+ }else{
+  primary.append(el('small','','Receipt collection'),el('strong','',c.outstanding+' to collect'),el('small','',c.events+' events · '+records.length+' expenses'));
+  const total=c.available+c.outstanding,p=el('progress');p.max=total||1;p.value=c.available;p.setAttribute('aria-label','Authoritative receipt acquisition progress');
+  second.append(el('strong','',c.available+' of '+total+' acquired · '+(total?Math.round(c.available/total*100):100)+'%'),p,el('small','',c.placeholder+' receipts needed · '+c.missing+' to locate'));
+  values.append(el('small','','Known outstanding value'));
+  if(!Object.keys(v.sums).length)values.append(el('strong','','—'));
+  for(const [currency,amount] of Object.entries(v.sums).sort())values.append(el('strong','',money({currency,amount,amount_basis:'documented'})));
+  if(v.unknown)values.append(el('small','',v.unknown+' unknown '+(v.unknown===1?'value':'values')));
  }
- const identifiers=r.identifiers.join(' · ');
- if(identifiers)primary.append(el('small','identifiers',identifiers));
- const effective=effectiveStatus(r);const status=el('span','status '+effective,labels[effective]+(needsLegacyReview(r)?' · review':''));
- head.append(primary,status);node.append(head);
- const facts=el('div','facts');const event=el('div','event');
- event.append(el('strong','',r.event+' · '+r.location),el('span','muted',r.category==='hotel'?'Hotel folio':r.route||'Airfare'));
- const dates=el('div','dates');dates.append(el('strong','',travel(r)),el('small','', 'Purchase: '+purchase(r)));
- const amount=el('div','amount');amount.append(el('strong','',money(r)),el('small','',r.merchant||'Merchant unknown'));
- facts.append(event,dates,amount);node.append(facts);
- if(r.details)node.append(el('p','details',r.details));
- if(isOutstanding(r)){
-  const help=receiptHelp(r.merchant);if(help)node.append(link(help.label,help.url,'receipt-help'));
-  if(needsLegacyReview(r))node.append(el('p','details','Legacy status needs review. Select the status explicitly or import the updated dataset.'));
+ return [primary,second,values];
+}
+export function listRow(r,selected,onSelect,mode){
+ const b=el('button','expense');b.type='button';b.dataset.recordId=r.id;b.setAttribute('aria-pressed',String(selected));b.onclick=()=>onSelect(r.id);
+ const a=el('span','row-main'),z=el('span','row-end');
+ a.append(el('strong','',merchant(r)),el('span','',r.event+' · '+r.location),el('small','',item(r)+' · '+dateShort(r)+(r.confirmation?' · '+r.confirmation:'')));
+ z.append(el('strong','',money(r)),status(r,mode==='claims'));b.append(a,z);return b;
+}
+function section(title){const s=el('section','detail-section');s.append(el('h3','',title));return s;}
+function actionLink(entry,say,primary=false){
+ const a=el('a','action-link'+(primary?' primary-action':''),(entry.identifier?'Copy & open ':'Open ')+entry.name+' · '+entry.label);
+ a.href=entry.url;a.target='_blank';a.rel='noopener noreferrer';a.referrerPolicy='no-referrer';
+ // Native link navigation retains browser user activation; clipboard transfer is local.
+ a.addEventListener('click',()=>{if(entry.identifier)copy(entry.identifier.value).then(()=>say('Copied '+ID_LABELS[entry.identifier.kind]+'. Paste it in the merchant portal.')).catch(()=>say('Clipboard unavailable; copy the identifier manually.'));});
+ return a;
+}
+export function detail(r,handlers,mode){
+ const {edit,acquire,resolve,say}=handlers;const root=el('div','detail-content');
+ const header=el('div','detail-head'),identity=el('div');identity.append(el('h2','',merchant(r)),el('p','detail-meta',r.event+' · '+r.location+' · '+item(r)));header.append(identity,status(r));root.append(header);
+ if(r.confirmation)root.append(el('p','detail-confirmation',r.confirmation));
+ root.append(el('p','detail-meta',travel(r)),el('p','detail-meta','Purchase: '+purchase(r)),el('p','detail-amount',money(r)));
+ if(r.booking_agency)root.append(el('p','detail-meta','Booked through '+r.booking_agency));
+ if(r.details)root.append(el('p','hint muted',r.details));
+ const retrievalInfo=retrieval(r),ident=section('Booking identifiers');
+ for(const x of r.booking_identifiers){const line=el('div','identifier-row'),value=el('div','identifier-value');value.append(el('small','',ID_LABELS[x.kind]),el('strong','',x.value));const b=button('Copy',async()=>{try{await copy(x.value);say(ID_LABELS[x.kind]+' copied.');}catch{say('Clipboard unavailable; select the identifier manually.');}});b.setAttribute('aria-label','Copy '+ID_LABELS[x.kind]+' '+x.value);line.append(value,b);ident.append(line);}
+ if(!r.booking_identifiers.length)ident.append(el('p','hint','No booking identifier recorded.'));
+ ident.append(button(isOutstanding(r)?'Resolve / edit booking':'Edit booking details',()=>resolve(r.id)));
+ if(retrievalInfo.primary||isOutstanding(r)){
+  const retrieve=section('Receipt retrieval');
+  if(retrievalInfo.agencyRequired)retrieve.append(el('p','hint','Airline excludes agency-issued tickets from its receipt portal; use booking agency for the purchase receipt.'));
+  for(const [i,entry] of [retrievalInfo.primary,retrievalInfo.alternate].filter(Boolean).entries()){
+   retrieve.append(actionLink(entry,say,i===0),el('p','hint',entry.hint));
+   if(entry.help){const a=el('a','',entry.name+' receipt help');a.href=entry.help;a.target='_blank';a.rel='noopener noreferrer';retrieve.append(a);}
+  }
+  if(!retrievalInfo.primary)retrieve.append(el('p','hint','Locate the merchant in your booking histories, email or statements. Add the details above.'));
+  if(isOutstanding(r))retrieve.append(button('Receipt acquired',()=>acquire(r.id),'primary'));
+  if(needsLegacyReview(r))retrieve.append(el('p','hint','Legacy evidence status needs review; verify the official receipt before marking acquired.'));
+  root.append(retrieve);
  }
- const actions=el('div','fields statuses');
- const doc=field('Document status','select',effective,v=>edit(r.id,'document_status',v,true),opts(DOC));
- const claim=field('Claim status','select',r.claim_status,v=>edit(r.id,'claim_status',v,true),opts(CLAIM));
- doc.querySelector('select').setAttribute('aria-label','Document status '+r.id);claim.querySelector('select').setAttribute('aria-label','Claim status '+r.id);
- actions.append(doc,claim);node.append(actions);
- if(needsLegacyReview(r)){const confirm=button('I already acquired the official receipt',()=>edit(r.id,'document_status','available',true));node.append(confirm);}
- const notes=el('label','field note');notes.append(el('small','','Working notes'));
- const input=el('textarea');input.value=r.notes;input.rows=2;input.maxLength=4000;input.placeholder='Search results, follow-up, reimbursement notes';input.setAttribute('aria-label','Working notes '+r.id);
- input.addEventListener('input',()=>edit(r.id,'notes',input.value,false));notes.append(input);node.append(notes);
- if(r.references.length){const d=el('details','refs');d.append(el('summary','','Archive references ('+r.references.length+')'));const ul=el('ul');for(const ref of r.references)ul.append(el('li','',ref));d.append(ul);node.append(d);}
- return node;
+ root.append(ident);
+ const notes=section('Working notes'),label=el('label','field note'),ta=el('textarea');ta.value=r.notes;ta.rows=3;ta.maxLength=4000;ta.placeholder='Search results, follow-up, claim notes';ta.setAttribute('aria-label','Working notes '+r.id);ta.addEventListener('input',()=>edit(r.id,'notes',ta.value,false));label.append(el('span','sr-only','Working notes'),ta);notes.append(label);root.append(notes);
+ const controls=section(mode==='claims'?'Claim review':'Status and evidence');const doc=field('Document status','select',effectiveStatus(r),v=>edit(r.id,'document_status',v,true),opts(DOC,docLabels)),claim=field('Claim status','select',r.claim_status,v=>edit(r.id,'claim_status',v,true),opts(CLAIM,claimLabels));doc.querySelector('select').setAttribute('aria-label','Document status '+r.id);claim.querySelector('select').setAttribute('aria-label','Claim status '+r.id);controls.append(mode==='claims'?claim:doc,mode==='claims'?doc:claim);
+ if(r.references.length){const d=el('details','refs');d.append(el('summary','','Archive references ('+r.references.length+')'));const ul=el('ul');for(const ref of r.references)ul.append(el('li','',ref));d.append(ul);controls.append(d);}
+ root.append(controls);return root;
 }
