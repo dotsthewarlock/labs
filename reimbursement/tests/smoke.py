@@ -19,10 +19,10 @@ def run(browser,url):
     with context(browser,url,1200,800,'light') as c:
         page=c.new_page();errors=[];record(page,errors,url)
         page.goto(url+'reimbursement/tests.html')
-        expect(page.locator('#result')).to_contain_text('PASS round trip')
+        expect(page.locator('#result')).to_contain_text('PASS unchanged legacy remains reviewable')
         lines=page.locator('#result').inner_text().splitlines()
-        check(len(lines)==19 and all(x.startswith('PASS ') for x in lines),str(lines))
-        check(not errors,str(errors));print('PASS 19 browser model tests',flush=True)
+        check(len(lines)==29 and all(x.startswith('PASS ') for x in lines),str(lines))
+        check(not errors,str(errors));print('PASS 29 browser model tests',flush=True)
     for width,height,theme in [(320,740,'dark'),(390,844,'dark'),(1280,900,'light')]:
         with context(browser,url,width,height,theme) as c:
             page=c.new_page();errors=[];record(page,errors,url)
@@ -74,6 +74,37 @@ def run(browser,url):
         expect(b.locator('#error')).to_contain_text('blocked')
         check(json.loads(stored(a))['records'][1]['notes']=='First writer','Stale tab overwrote data')
         print('PASS stale-tab rejection',flush=True)
+    with context(browser,url,390,844,'light') as c:
+        c.grant_permissions(['clipboard-read','clipboard-write'])
+        page=c.new_page();errors=[];record(page,errors,url)
+        page.goto(url+'reimbursement/')
+        old=fixture()
+        old['records'][0]['merchant']='Delta'
+        old['records'][0]['references']=['synthetic-EmailReceipt_v01.pdf']
+        old['records'][0]['notes']='Legacy note'
+        inject(page,old);expect(page.locator('#review')).to_be_visible()
+        expect(page.locator('#legacyChoices input')).to_have_count(1)
+        page.locator('#applyMerge').click();settled(page)
+        expect(page.locator('[data-record-id=TEST-A]')).to_be_visible()
+        expect(page.locator('[data-record-id=TEST-A] .status')).to_contain_text('Placeholder')
+        expect(page.get_by_role('link',name='Delta receipt help')).to_have_attribute('href','https://www.delta.com/us/en/need-help/support-other-information')
+        expect(page.get_by_role('link',name='Delta receipt help')).to_have_attribute('rel','noopener noreferrer')
+        page.get_by_label('Copy confirmation TEST-A',exact=True).click()
+        expect(page.locator('[data-record-id=TEST-A] .copy-status')).to_have_text('Copied.')
+        check(page.evaluate('navigator.clipboard.readText()')=='SYNTH-A1','Copy mismatch')
+        expect(page.get_by_label('Working notes TEST-A',exact=True)).to_have_value('Legacy note')
+        page.get_by_label('Document status TEST-A',exact=True).select_option('available')
+        expect(page.locator('[data-record-id=TEST-A]')).to_have_count(0)
+        update=old
+        update['records'][0].update(document_status='placeholder',evidence_status='placeholder',status_origin='source',details='New synthetic instruction')
+        update['records'][1].update(evidence_status='missing',status_origin='source')
+        inject(page,update);expect(page.locator('#review')).to_be_visible()
+        page.locator('#applyMerge').click();settled(page)
+        page.locator('#all').click()
+        expect(page.get_by_label('Document status TEST-A',exact=True)).to_have_value('available')
+        expect(page.get_by_label('Working notes TEST-A',exact=True)).to_have_value('Legacy note')
+        check(json.loads(stored(page))['records'][0]['status_origin']=='user','Intent lost')
+        no_overflow(page);check(not errors,str(errors));print('PASS legacy review, placeholder, official link, copy, local acquisition preservation',flush=True)
     with context(browser,url,1200,800,'light') as c:
         page=c.new_page();page.goto(url)
         expect(page.get_by_role('link',name='Reimbursement Dashboard — open project')).to_be_visible()
