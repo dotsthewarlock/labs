@@ -1,4 +1,5 @@
 name: Labs toolkit validation
+# Deliberate isolated consolidated acceptance push; required job and checks unchanged.
 # Prepare on prep-* (outside these push filters); advance a matching validation branch once per coherent batch.
 # Preserve the full validate job and existing trigger contracts; do not use skipped checks as acceptance.
 on:
