@@ -1,4 +1,4 @@
-import {S,P,$,O,N,I,E,id,rev,T,gap,sum,round,fmt,pct,stats,states,changes,outcomes,cats,LIMIT,BYTES,FEED_BYTES,FEED_CAP,FEED_PATH} from './evidence.mjs?v=030';
+import {S,P,$,O,N,I,E,id,rev,T,gap,sum,round,fmt,pct,stats,states,changes,outcomes,cats,LIMIT,BYTES,FEED_BYTES,FEED_CAP,FEED_PATH} from './evidence.mjs?v=031';
 export function node(tag,t){const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e}export function table(target,head,rows){const el=$(target);el.replaceChildren();if(!rows.length){el.append(node('p','No evidence available.'));return}const t=node('table'),h=node('thead'),tr=node('tr');for(const a of head){const c=node('th',a);c.scope='col';tr.append(c)}h.append(tr);t.append(h);const b=node('tbody');for(const row of rows){const r=node('tr');for(const v of row)r.append(node('td',fmt(v)));b.append(r)}t.append(b);el.append(t)}function metric(label,v){const e=node('div');e.className='metric';e.append(node('small',label),node('strong',fmt(v)));return e}
 
 const SOURCE_LABEL={cbp:'CBP · US inspection',cbsa:'CBSA · Canada inspection',dwt:'DWT · operator',ontario511:'Ontario 511',ontario511_alerts:'511 alerts',ontario511_road_conditions:'511 road conditions',ontario511_construction:'511 construction',cbsa_hours:'CBSA hours'};
@@ -114,4 +114,18 @@ export function presentTiming(a){
  table('forecastReports',['Import','Source','Model','Train','Holdout','Evaluated','Full coverage','Width min','Selected'],forecast);
  table('availabilityReports',['Import','Category','Comparable time'],availability);
  table('reportEvidence',['Import','Schema','Snapshots','First UTC','Last UTC','Linked intervals','Linked min','Run IDs'],a.imported_reports.map((r,i)=>['Report '+(i+1),r.schema,r.snapshots,r.first,r.last,r.linked,r.minutes,r.details?.run_ids?.length??null]));
+}
+
+export function presentLearn(l){
+ const root=$('learnCards'),detail=$('learnSources');root.replaceChildren();detail.replaceChildren();
+ $('learnScope').textContent=l.scope.captures+' captures / '+l.scope.linked+' linked · '+l.scope_gate;
+ for(const [label,r] of [['L1 · Data freshness',l.freshness],['L2 · Collection efficiency',l.efficiency]]){const c=node('article');c.className='learnCard';c.append(node('h3',label),node('strong',r.source?r.source.toUpperCase()+' · '+r.action:r.action),node('p',r.next));const m=l.sources.find(s=>s.source===r.source)?.metrics;if(m)c.append(node('small',m.advances+'/'+m.eligible+' advances/checks · '+m.recorded_attempts+' known attempts'));root.append(c)}
+ $('learnCombined').textContent=l.combined;$('learnLimit').textContent=l.limitations;
+ for(const s of l.sources.filter(s=>s.metrics.eligible||s.metrics.recorded_attempts||s.metrics.reports||s.source===l.scope.source)){const m=s.metrics,d=node('article');d.className='learnEvidence';d.append(node('h3',s.source.toUpperCase()),node('p',s.freshness.action+' / '+s.efficiency.action),node('p','Advances '+m.advances+'/'+m.eligible+' comparable checks; '+fmt(m.eligible_attempts)+' comparable attempts; '+(m.productivity===null?'productivity unavailable':m.productivity+'% advances per comparable attempt')+'. Total known attempts '+m.recorded_attempts+'; unknown rows '+m.unknown_rows+'; cached '+m.cache+'; unchanged comparable '+fmt(m.unchanged)+'.'));
+ if(m.detection?.n){const v=m.detection;d.append(node('p','Detection interval min/median/P10/P95: '+[v.min,v.median,v.p10,v.p95].map(fmt).join(' / ')+' min; n='+v.n+'. Not publication intervals.'))}
+ if(m.phase)d.append(node('p','Observed UTC minute bin '+m.phase.minute+'–'+(m.phase.minute+9)+': '+m.phase.advanced+'/'+m.phase.eligible+' advances/checks; sampling bias, not a recommended phase.'));
+ if(m.fallbacks||m.repeat)d.append(node('p','Fallbacks '+m.fallbacks+'/'+m.stage_samples+'; normalization failures '+m.normalization_failures+'; suspected repeats '+m.repeat+'.'));
+ if(m.removed>0)d.append(node('p','Scenario '+m.scenario_floor+'m: '+m.removed+'/'+m.scenario_attempts+' potentially removed attempts; '+m.skipped_changes+' skipped change/unknown checks; availability unverified.'));
+ if(m.reports)d.append(node('p','Supplied reports '+m.reports+'; matching IDs/dates '+m.matches+'. '+(m.model?'Train '+fmt(m.model.train)+'/12, holdout '+fmt(m.model.holdout)+'/6; thresholds '+(m.model.thresholds?'reported met':'not met')+'. ':'')+'Descriptive only.'));
+ detail.append(d)}
 }
