@@ -38,7 +38,17 @@ def contrast(page):
     function rgb(v){const e=document.createElement('span');e.style.color=v;document.body.append(e);const a=getComputedStyle(e).color.match(/[\\d.]+/g).slice(0,3).map(Number);e.remove();return a;}
     function lum(v){return rgb(v).map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((n,x,i)=>n+x*[.2126,.7152,.0722][i],0);}
     return [['--ink','--card'],['--muted','--card'],['--primary','--on'],['--warn','--warn-bg'],['--good','--bg'],['--danger','--bg']].every(([a,b])=>{const x=lum(s.getPropertyValue(a)),y=lum(s.getPropertyValue(b));return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)>=4.5;});}"""),'Semantic contrast below 4.5')
+def verify_width(page):
+    if page.evaluate('document.documentElement.scrollWidth>innerWidth+1'):
+        print('OVERFLOW', page.evaluate("""()=>[...document.querySelectorAll('body *')].map(e=>({tag:e.tagName,id:e.id,cls:String(e.className),left:e.getBoundingClientRect().left,right:e.getBoundingClientRect().right,scroll:e.scrollWidth,width:e.clientWidth})).filter(x=>x.right>innerWidth+1||x.left< -1).slice(0,20)"""),flush=True)
+    no_overflow(page)
 def run(browser,url):
+    # Include exact public source for offline screenshot diagnostics even when a gate fails.
+    source=SHOTS/'r2-source'
+    source.mkdir(parents=True,exist_ok=True)
+    for folder in ['reimbursement','shared']:
+        shutil.copytree(ROOT/folder,source/folder,dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__'))
+
     with context(browser,url,1200,800,'light') as c:
         page=c.new_page();errors=[];record(page,errors,url);page.goto(url+'reimbursement/tests.html')
         expect(page.locator('#result')).to_contain_text('PASS no provider invented')
@@ -54,15 +64,15 @@ def run(browser,url):
             expect(page.locator('.expense')).to_have_count(8)
             expect(page.locator('#summary')).to_contain_text('12 of 20 acquired')
             expect(page.locator('#summary')).to_contain_text('5 receipts needed · 3 to locate')
-            no_overflow(page);contrast(page)
+            shot(page,SHOTS,f'r2-list-{width}-{theme}')
+            verify_width(page);contrast(page)
             check(page.locator('.expense').first.bounding_box()['height']>=48,'Small touch target')
             page.keyboard.press('Tab')
             check(page.evaluate("document.activeElement!==document.body"),'Keyboard focus missing')
-            shot(page,SHOTS,f'r2-list-{width}-{theme}')
-            select(page,'SYNTH-01');no_overflow(page)
+            select(page,'SYNTH-01');shot(page,SHOTS,f'r2-detail-{width}-{theme}')
+            verify_width(page)
             expect(page.locator('#detail')).to_contain_text('American Airlines')
             expect(page.locator('#detail').get_by_role('button',name='Receipt acquired')).to_be_visible()
-            shot(page,SHOTS,f'r2-detail-{width}-{theme}')
             back(page);page.locator('#sort').select_option('desc')
             expect(page.locator('.expense').first).to_have_attribute('data-record-id','SYNTH-07')
             page.locator('#filter').select_option('missing');expect(page.locator('.expense')).to_have_count(3)
