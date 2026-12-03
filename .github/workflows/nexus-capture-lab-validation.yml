@@ -19,8 +19,8 @@ jobs:
       - name: Exact artifact and cheap analytical preflight
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git rev-parse HEAD^)" = "e889a0bc8dd000276e91d6ffd4785c5f548f69a4"
-          git diff --exit-code HEAD^ HEAD -- nexus-capture-lab
+          git merge-base --is-ancestor "e889a0bc8dd000276e91d6ffd4785c5f548f69a4" HEAD
+          git diff --exit-code "e889a0bc8dd000276e91d6ffd4785c5f548f69a4" HEAD -- nexus-capture-lab
           for f in nexus-capture-lab/*.mjs; do node --check "$f"; done
           node tools/nexus-capture-lab-unit.mjs
           python - <<'PY'

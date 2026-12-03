@@ -108,6 +108,8 @@ try:
     page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('6 captures')
     expect(page.locator('#integrity')).to_contain_text('6 captures')
     nav('assess');expect(page.locator('#assessmentStatus')).to_contain_text('Mixed revisions')
+    page.locator('#customFilters summary').click()
+    expect(page.locator('#revision')).to_be_visible()
     page.locator('#revision').select_option('b'*40);expect(page.locator('#integrity')).to_contain_text('1 captures')
     state['fail']=True;page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('retained')
     expect(page.locator('#integrity')).to_contain_text('1 captures')
