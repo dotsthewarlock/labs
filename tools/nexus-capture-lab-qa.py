@@ -36,6 +36,8 @@ try:
         page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
         assert page.goto(origin).status==200
         expect(page.locator('#serverStatus')).to_contain_text('Loaded.')
+        expect(page.locator('#serverCoverage')).to_contain_text('Coverage ')
+        assert not errors, errors
         expect(page.locator('#integrity')).to_contain_text('3 captures')
         assert req==[origin,feed_url],req
         def fit():
