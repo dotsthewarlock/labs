@@ -1,10 +1,15 @@
 const PRESETS=[10,25,50,100,250,500];
-const STORAGE="labs.giftcash.rates.v1",PREF="labs.giftcash.prefs.v1";
+const STORAGE="labs.giftcash.rates.v3",PREF="labs.giftcash.prefs.v1";
 const $=id=>document.getElementById(id),endpoint=document.querySelector('meta[name="rates-endpoint"]').content;
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const finite=n=>typeof n==="number"&&Number.isFinite(n),pct=n=>finite(n)&&n>=0&&n<=100;
-const valid=s=>s?.schema_version===1&&Number.isFinite(Date.parse(s.fetched_at))&&Array.isArray(s.rates)&&["CA","US"].every(c=>s.rates.some(r=>r.country_code===c))&&s.rates.every(r=>typeof r.name==="string"&&typeof r.card_type_id==="string"&&["CA","US"].includes(r.country_code)&&["CAD","USD"].includes(r.currency)&&typeof r.require_physical==="boolean"&&(r.estimated_payout_days===null||finite(r.estimated_payout_days))&&Array.isArray(r.tiers)&&r.tiers.length&&r.tiers.every(t=>finite(t.min_amount)&&finite(t.max_amount)&&t.min_amount>0&&t.max_amount>=t.min_amount&&pct(t.standard_rate_percent)&&(t.bulk_rate_percent===null||pct(t.bulk_rate_percent))));
+const MARKETS=["CA","US"], RETENTION=86400000, safeCode=v=>typeof v==="string"&&/^[a-z0-9_]{1,48}$/.test(v), age=s=>Date.now()-Date.parse(s.fetched_at);
+const validRates=(rates,c)=>Array.isArray(rates)&&rates.length>0&&rates.every(r=>r&&typeof r.name==="string"&&typeof r.card_type_id==="string"&&r.country_code===c&&["CAD","USD"].includes(r.currency)&&typeof r.require_physical==="boolean"&&(r.estimated_payout_days===null||finite(r.estimated_payout_days)&&r.estimated_payout_days>=0)&&Array.isArray(r.tiers)&&r.tiers.length&&r.tiers.every(t=>t&&typeof t.tier_id==="string"&&finite(t.min_amount)&&finite(t.max_amount)&&t.min_amount>0&&t.max_amount>=t.min_amount&&pct(t.standard_rate_percent)&&pct(t.effective_rate_percent)&&(t.bulk_rate_percent===null||pct(t.bulk_rate_percent))))&&rates.reduce((n,r)=>n+r.tiers.length,0)<1000;
+const valid=s=>{if(s?.schema_version!==2||s.retrieval_version!==3||!s.markets||Object.keys(s.markets).length!==2)return false;const cards=new Set(),tiers=new Set();return MARKETS.every(c=>{const m=s.markets[c];if(!m||!Array.isArray(m.rates))return false;if(m.status==="unavailable")return m.rates.length===0&&m.fetched_at===null&&["unverified","suspected_incomplete"].includes(m.coverage)&&safeCode(m.error);if(!["available","stale"].includes(m.status)||m.coverage!=="guarded_unverified"||!Number.isFinite(age(m))||age(m)<0||!validRates(m.rates,c)||!(m.status==="available"?m.error===null:safeCode(m.error)))return false;return m.rates.every(r=>{if(cards.has(r.card_type_id))return false;cards.add(r.card_type_id);return r.tiers.every(t=>{if(tiers.has(t.tier_id))return false;tiers.add(t.tier_id);return true})})})};
+const unavailable=error=>({status:"unavailable",coverage:"unverified",fetched_at:null,error,rates:[]});
+function marketState(c){const m=snapshot?.markets[c];if(!m)return unavailable("no_snapshot");if(m.status==="unavailable")return m;if(age(m)>=RETENTION)return unavailable("snapshot_expired");if(problem||age(m)>300000||m.status==="stale")return {...m,status:"stale",error:m.error||(problem?"refresh_failed":"snapshot_stale")};return m}
+function exportSnapshot(){return {schema_version:2,retrieval_version:3,markets:Object.fromEntries(MARKETS.map(c=>[c,marketState(c)]))}}
 function lookup(r,amount,profile,currency){
  if(r.currency!==currency)return {value:null,reason:"Currency mismatch"};
  if(!finite(amount)||amount<=0||Math.abs(amount*100-Math.round(amount*100))>1e-7)return {value:null,reason:"Enter a positive amount with up to two decimals"};
@@ -14,6 +19,7 @@ function lookup(r,amount,profile,currency){
  return rates.length?{value:Math.max(...rates),reason:""}:{value:null,reason:profile==="bulk"?"Bulk rate unavailable":"Rate unavailable"};
 }
 let snapshot=read(STORAGE);if(!valid(snapshot))snapshot=null;
+// Leave preferences and the old namespace intact for the explicit v1.0.3 rollback; never read legacy rates here.
 const p=read(PREF)||{},wide=matchMedia("(min-width: 900px)");
 let market=p.market==="US"?"US":"CA",profile=p.profile==="standard"?"standard":"bulk",chosenView=["compare","lookup"].includes(p.view)?p.view:null,view=chosenView||(wide.matches?"compare":"lookup"),expanded=new Set(),busy=false,lastAttempt=0,problem="",lastView="";
 const allowed={compare:["name",...PRESETS.map(a=>"d"+a),"days"],lookup:["name","rate","payout","days"]};
@@ -41,7 +47,7 @@ function render(){
  document.querySelectorAll("#head [data-sort]").forEach(b=>{const th=b.closest("th"),active=b.dataset.sort===key;b.textContent=labels[b.dataset.sort]+(active?(dir===1?" ↑":" ↓"):"");if(active)th.setAttribute("aria-sort",dir===1?"ascending":"descending");else th.removeAttribute("aria-sort")});
  const currency=market==="CA"?"CAD":"USD",amount=Number($("amount").value),q=$("search").value.trim().toLowerCase();$("amount-label").textContent="Face value ("+currency+")";
  $("presets").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",Number(b.dataset.amount)===amount));
- const all=(snapshot?.rates||[]).filter(r=>r.country_code===market);
+ const current=marketState(market),all=current.rates;
  const rows=all.filter(r=>r.name.toLowerCase().includes(q)).map(r=>{const rate=lookup(r,amount,profile,currency),o={r,name:r.name,days:r.estimated_payout_days,rate,payout:rate.value===null?null:Math.round((amount*rate.value/100+Number.EPSILON)*100)/100};for(const a of PRESETS)o["d"+a]=lookup(r,a,profile,currency);return o});
  const sortable=(o,k)=>typeof o[k]==="object"&&o[k]!==null?o[k].value:o[k];
  rows.sort((a,b)=>{const x=sortable(a,key),y=sortable(b,key);if(x===null&&y===null)return a.name.localeCompare(b.name);if(x===null)return 1;if(y===null)return -1;return dir*(typeof x==="string"?x.localeCompare(y):x-y)||a.name.localeCompare(b.name)});
@@ -53,22 +59,23 @@ function render(){
  const detail=detailRow(r,columns().length);detail.hidden=!expanded.has(r.card_type_id);frag.append(detail);
  }
  body.replaceChildren(frag);if(focus)Array.from(body.querySelectorAll("button[data-card]")).find(x=>x.dataset.card===focus)?.focus();
- $("count").textContent=snapshot?(q?rows.length+" of "+all.length:all.length)+" retailers":"No snapshot";
- $("table-wrap").hidden=!rows.length;$("empty").hidden=rows.length>0;$("empty").textContent=snapshot?(q?"No matching retailers.":"No retailers in this market."):(busy?"Loading rates…":"No rate snapshot available.");
- $("export").disabled=!snapshot;
- const stale=!!snapshot&&(Date.now()-Date.parse(snapshot.fetched_at)>300000||!!problem);
- const timestamp=snapshot?new Date(snapshot.fetched_at).toLocaleString("en-CA",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"";
- $("status").textContent=(busy?"Refreshing… ":problem?problem+" · ":!endpoint?"Live endpoint not configured. ":"")+(snapshot?(stale?"Stale · ":"Updated ")+timestamp:busy?"":"");
- $("status").classList.toggle("warning",stale||!!problem);
+ $("count").textContent=all.length?(q?rows.length+" of "+all.length:all.length)+" retailers":"No accepted snapshot";
+ $("table-wrap").hidden=!rows.length;$("empty").hidden=rows.length>0;$("empty").textContent=current.status==="unavailable"?(busy&&!snapshot?"Loading rates…":"Market unavailable · "+current.error):"No matching retailers.";
+ $("export").disabled=!MARKETS.some(c=>marketState(c).status!=="unavailable");
+ $("market-summary").textContent=MARKETS.map(c=>{const m=marketState(c);return c+": "+m.status}).join(" · ");
+ const timestamp=current.fetched_at?new Date(current.fetched_at).toLocaleString("en-CA",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"";
+ const detail=current.status==="unavailable"?"Unavailable · "+current.error:(current.status==="stale"?"Stale · ":"Updated ")+timestamp+(current.error?" · "+current.error:"")+" · Catalogue completeness unverified";
+ $("status").textContent=(busy?"Refreshing… ":problem?problem+" · ":!endpoint?"Live endpoint not configured. ":"")+detail;
+ $("status").classList.toggle("warning",current.status!=="available"||!!problem);
  save(PREF,{market,profile,amount:finite(amount)&&amount>0?amount:p.amount||100,view:chosenView,sorts});
 }
 async function refresh(){if(busy||Date.now()-lastAttempt<15000)return;lastAttempt=Date.now();if(!endpoint){problem="Live endpoint not configured.";render();return}busy=true;problem="";$("refresh").disabled=true;render();
- try{const res=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000),credentials:"same-origin",redirect:"manual"});if(res.type==="opaqueredirect"||res.redirected||[301,302,303,307,308,401,403].includes(res.status)){snapshot=null;try{localStorage.removeItem(STORAGE)}catch{};throw Error("Session expired. Reload to sign in.")}if(!res.ok){let reason="";try{const e=await res.json();if(typeof e.error==="string"&&/^[a-z0-9_]{1,48}$/.test(e.error))reason=" · "+e.error}catch{}throw Error("Rate service HTTP "+res.status+reason)}const s=await res.json();if(!valid(s))throw Error("Invalid rate response");snapshot=s;save(STORAGE,s);if(res.headers.get("X-Rates-Stale")==="1")problem="Backend returned stale data";
+ try{const res=await fetch(endpoint,{cache:"no-store",signal:AbortSignal.timeout(15000),credentials:"same-origin",redirect:"manual"});if(res.type==="opaqueredirect"||res.redirected||[301,302,303,307,308,401,403].includes(res.status)){snapshot=null;try{localStorage.removeItem(STORAGE)}catch{};throw Error("Session expired. Reload to sign in.")}const s=await res.json();if(!res.ok&&res.status!==503)throw Error("Rate service HTTP "+res.status+(safeCode(s?.error)?" · "+s.error:""));if(!valid(s)||(!res.ok&&MARKETS.some(c=>s.markets[c].status!=="unavailable")))throw Error("Rate service HTTP "+res.status+(safeCode(s?.error)?" · "+s.error:" · invalid response"));snapshot=s;save(STORAGE,s);
  }catch(e){problem=e instanceof Error?e.message:"Refresh failed."}finally{busy=false;render();setTimeout(()=>$("refresh").disabled=false,15000)}
 }
 for(const a of PRESETS){const b=el("button","$"+a);b.dataset.amount=a;b.onclick=()=>{$("amount").value=a;render()};$("presets").append(b)}
 document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{market=b.dataset.market;expanded.clear();render()});document.querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>{profile=b.dataset.profile;render()});document.querySelectorAll("button[data-view]").forEach(b=>b.onclick=()=>{chosenView=view=b.dataset.view;render()});
 wide.addEventListener("change",()=>{if(!chosenView){view=wide.matches?"compare":"lookup";render()}});
 $("sort").onchange=()=>{const [key,dir]=$("sort").value.split(":");selectSort(key,Number(dir))};$("search").oninput=render;$("amount").oninput=render;$("refresh").onclick=refresh;
-$("export").onclick=()=>{if(!snapshot)return;const u=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download="giftcash-rates-"+snapshot.fetched_at.slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$("export").onclick=()=>{if(!snapshot||!MARKETS.some(c=>marketState(c).status!=="unavailable"))return;const u=URL.createObjectURL(new Blob([JSON.stringify(exportSnapshot(),null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download="giftcash-rates-"+new Date().toISOString().slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 render();if(endpoint)refresh();setInterval(()=>{if(snapshot&&!busy)render()},60000);

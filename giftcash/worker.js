@@ -1,23 +1,28 @@
-function sanitize(raw,now=new Date().toISOString()){
- if(!raw||!Array.isArray(raw.rates)||!Array.isArray(raw.countries)||!["CA","US"].every(c=>raw.countries.includes(c)))throw Error("schema_incomplete_markets");
+const MARKETS=["CA","US"], SATURATION=1000, RETRIEVAL_VERSION=3;
+function sanitize(raw,country,now=new Date().toISOString()){
+ marketPart(raw,country);
  const seen=new Set(),tierSeen=new Set();const finite=n=>typeof n==="number"&&Number.isFinite(n);const pct=n=>finite(n)&&n>=0&&n<=100;
  const rates=raw.rates.map(r=>{
-  if(!r||typeof r.card_type_id!=="string"||seen.has(r.card_type_id)||typeof r.name!=="string"||!r.name.trim()||!["CA","US"].includes(r.country_code)||!["CAD","USD"].includes(r.currency)||typeof r.require_physical!=="boolean"||!Array.isArray(r.tiers)||!r.tiers.length||!(r.estimated_payout_days===null||finite(r.estimated_payout_days)&&r.estimated_payout_days>=0))throw Error("schema_invalid_retailer");
+  if(!r||typeof r.card_type_id!=="string"||seen.has(r.card_type_id)||typeof r.name!=="string"||!r.name.trim()||r.country_code!==country||!["CAD","USD"].includes(r.currency)||typeof r.require_physical!=="boolean"||!Array.isArray(r.tiers)||!r.tiers.length||!(r.estimated_payout_days===null||finite(r.estimated_payout_days)&&r.estimated_payout_days>=0))throw Error("schema_invalid_retailer");
   seen.add(r.card_type_id);
   const tiers=r.tiers.map(t=>{
    if(!t||typeof t.tier_id!=="string"||tierSeen.has(t.tier_id)||!finite(t.min_amount)||!finite(t.max_amount)||t.min_amount<=0||t.max_amount<t.min_amount||!pct(t.standard_rate_percent)||!pct(t.rate_percent)||!(t.bulk_rate_percent==null||pct(t.bulk_rate_percent)))throw Error("schema_invalid_tier");
    tierSeen.add(t.tier_id);
    return {tier_id:t.tier_id,min_amount:t.min_amount,max_amount:t.max_amount,standard_rate_percent:t.standard_rate_percent,bulk_rate_percent:t.bulk_rate_percent??null,effective_rate_percent:t.rate_percent,effective_from:typeof t.effective_from==="string"?t.effective_from:null,effective_to:typeof t.effective_to==="string"?t.effective_to:null};
   }).sort((a,b)=>a.min_amount-b.min_amount||a.max_amount-b.max_amount);
+  // Declared summary must agree with the actual returned tier set.
+  if(!finite(r.min_amount)||!finite(r.max_amount)||!pct(r.best_rate_percent)||
+     r.min_amount!==Math.min(...tiers.map(t=>t.min_amount))||
+     r.max_amount!==Math.max(...tiers.map(t=>t.max_amount))||
+     Math.abs(r.best_rate_percent-Math.max(...tiers.map(t=>t.effective_rate_percent)))>1e-8)throw Error("schema_inconsistent_bounds");
   return {card_type_id:r.card_type_id,retailer_id:typeof r.retailer_id==="string"?r.retailer_id:null,name:r.name,country_code:r.country_code,currency:r.currency,require_physical:r.require_physical,estimated_payout_days:r.estimated_payout_days,tiers,updated_at:typeof r.updated_at==="string"?r.updated_at:null};
  });
- if(!["CA","US"].every(c=>rates.some(r=>r.country_code===c)))throw Error("schema_empty_market");
- return {schema_version:1,fetched_at:now,countries:["CA","US"],rates};
+ return {schema_version:2,retrieval_version:RETRIEVAL_VERSION,country,fetched_at:now,rates};
 }
 
 import { site } from "./site.js";
 let inflight;
-const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_dns','upstream_tls','upstream_connection','upstream_fetch_type_error','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market']);
+const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_dns','upstream_tls','upstream_connection','upstream_fetch_type_error','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market','schema_inconsistent_bounds','upstream_saturated_ca','upstream_saturated_us','schema_cross_market_conflict']);
 function diagnostic(e){const m=e?.message;return safeErrors.has(m)||/^upstream_(?:http|redirect)_[1-5][0-9]{2}$/.test(m||'')?m:'rates_unavailable'}
 function classifyNetwork(e){
  const m=String(e?.message||'').toLowerCase();
@@ -28,21 +33,52 @@ function classifyNetwork(e){
  return 'upstream_network';
 }
 async function requestRates(env,country){
- const url='https://api.giftcash.com/gc-api-rates'+(country?'?country='+country:'');let res;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
- try{res=await fetch(url,{headers:{Authorization:'Bearer '+env.GIFTCASH_API_KEY,Accept:'application/json'},signal:controller.signal,redirect:'manual'})}catch(e){throw Error(e?.name==='TimeoutError'||e?.name==='AbortError'?'upstream_timeout':classifyNetwork(e))}finally{clearTimeout(timer)}
- if([301,302,303,307,308].includes(res.status))throw Error('upstream_redirect_'+res.status);
- if(!res.ok)throw Error('upstream_http_'+res.status);
- if(!res.headers.get('Content-Type')?.toLowerCase().includes('application/json'))throw Error('upstream_non_json');
- try{return await res.json()}catch{throw Error('upstream_invalid_json')}
+ if(!MARKETS.includes(country))throw Error("upstream_invalid_market");
+ const url="https://api.giftcash.com/gc-api-rates?country="+country;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+ try{
+  let res;
+  try{res=await fetch(url,{headers:{Authorization:"Bearer "+env.GIFTCASH_API_KEY,Accept:"application/json"},signal:controller.signal,redirect:"manual"})}
+  catch(e){throw Error(controller.signal.aborted||e?.name==="AbortError"||e?.name==="TimeoutError"?"upstream_timeout":classifyNetwork(e))}
+  if([301,302,303,307,308].includes(res.status))throw Error("upstream_redirect_"+res.status);
+  if(!res.ok)throw Error("upstream_http_"+res.status);
+  if(!res.headers.get("Content-Type")?.toLowerCase().includes("application/json"))throw Error("upstream_non_json");
+  try{const raw=await res.json();if(controller.signal.aborted)throw Error("upstream_timeout");return raw}
+  catch(e){throw Error(controller.signal.aborted||e?.name==="AbortError"||e?.name==="TimeoutError"?"upstream_timeout":"upstream_invalid_json")}
+ }finally{clearTimeout(timer)}
 }
-async function loadRates(env){
- let raw=await requestRates(env);
- if(Array.isArray(raw?.countries)&&Array.isArray(raw?.rates)&&!['CA','US'].every(c=>raw.countries.includes(c)&&raw.rates.some(r=>r.country_code===c))){
-  const parts=await Promise.all(['CA','US'].map(c=>requestRates(env,c)));
-  if(!parts.every((p,i)=>Array.isArray(p?.rates)&&p.rates.length&&p.rates.every(r=>r.country_code===['CA','US'][i])))throw Error('upstream_invalid_market');
-  raw={countries:['CA','US'],rates:parts.flatMap(p=>p.rates)};
+function marketPart(raw,country){
+ if(!raw||!Array.isArray(raw.countries)||raw.countries.length!==1||raw.countries[0]!==country||!Array.isArray(raw.rates)||!raw.rates.length||!raw.rates.every(r=>r&&r.country_code===country&&Array.isArray(r.tiers)&&r.tiers.length))throw Error("upstream_invalid_market");
+ const n=raw.rates.reduce((sum,r)=>sum+r.tiers.length,0);
+ // Observed 1000-row ceiling, NOT a documented limit or proof below it.
+ // No speculative partitioning: a truncated market cannot enumerate omitted IDs.
+ if(n>=SATURATION)throw Error("upstream_saturated_"+country.toLowerCase());
+ return raw.rates;
+}
+function acceptedCache(s,country){
+ if(s?.schema_version!==2||s.retrieval_version!==RETRIEVAL_VERSION||s.country!==country||!Array.isArray(s.rates)||!s.rates.length)return false;
+ const age=Date.now()-Date.parse(s.fetched_at);if(!Number.isFinite(age)||age<0||age>=RETENTION*1000)return false;
+ try{sanitize({countries:[country],rates:s.rates.map(r=>({...r,min_amount:Math.min(...r.tiers.map(t=>t.min_amount)),max_amount:Math.max(...r.tiers.map(t=>t.max_amount)),best_rate_percent:Math.max(...r.tiers.map(t=>t.effective_rate_percent)),tiers:r.tiers.map(t=>({...t,rate_percent:t.effective_rate_percent}))}))},country,s.fetched_at);return true}catch{return false}
+}
+function outcome(snapshot,error=null){return snapshot?{status:error?"stale":"available",coverage:"guarded_unverified",fetched_at:snapshot.fetched_at,error,rates:snapshot.rates}:{status:"unavailable",coverage:error?.startsWith("upstream_saturated_")?"suspected_incomplete":"unverified",fetched_at:null,error:error||"rates_unavailable",rates:[]}}
+async function prepareMarket(env,origin,country){
+ const cache=caches.default,key=new Request(origin+"/__giftcash_snapshot_v3_"+country);let old=null;
+ try{const hit=await cache.match(key);if(hit){const s=await hit.json();if(acceptedCache(s,country))old=s}}catch{}
+ if(old&&Date.now()-Date.parse(old.fetched_at)<FRESH)return {key,old,next:null,state:outcome(old)};
+ try{if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
+  const next=sanitize(await requestRates(env,country),country);return {key,old,next,state:outcome(next)};
+ }catch(e){return {key,old,next:null,state:outcome(old&&acceptedCache(old,country)?old:null,diagnostic(e))}}
+}
+function collisions(a,b){const cards=new Set(a.rates.map(r=>r.card_type_id)),tiers=new Set(a.rates.flatMap(r=>r.tiers.map(t=>t.tier_id)));return b.rates.some(r=>cards.has(r.card_type_id)||r.tiers.some(t=>tiers.has(t.tier_id)))}
+async function loadRates(env,origin){
+ const parts=await Promise.all(MARKETS.map(c=>prepareMarket(env,origin,c)));
+ // Cross-market identity conflicts are ambiguous: do not cache either candidate.
+ if(collisions(parts[0].state,parts[1].state)){
+  for(let i=0;i<parts.length;i++){const p=parts[i];p.next=null;p.state=outcome(p.old&&acceptedCache(p.old,MARKETS[i])?p.old:null,"schema_cross_market_conflict")}
+  if(collisions(parts[0].state,parts[1].state))for(const p of parts)p.state=outcome(null,"schema_cross_market_conflict");
  }
- return sanitize(raw);
+ await Promise.all(parts.map(async p=>{if(p.next)try{await caches.default.put(p.key,new Response(JSON.stringify(p.next),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age="+RETENTION}}))}catch{}}));
+ return {schema_version:2,retrieval_version:RETRIEVAL_VERSION,markets:Object.fromEntries(MARKETS.map((c,i)=>[c,parts[i].state]))};
 }
 const FRESH=300000, RETENTION=86400;
 const BASE={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
@@ -61,16 +97,10 @@ export default {async fetch(req,env,ctx){
  if(env.PRIVATE_RATES_ENABLED!=="true"||!env.GIFTCASH_API_KEY||!env.RATE_LIMITER)return json({error:"service_not_enabled"},503);
  const ip=req.headers.get("CF-Connecting-IP")||"unknown";
  if(!(await env.RATE_LIMITER.limit({key:"client:"+ip})).success)return json({error:"rate_limited"},429,{"Retry-After":"60"});
- const cache=caches.default,key=new Request(u.origin+"/__giftcash_snapshot_v1");
- let old=null;try{const hit=await cache.match(key);if(hit)old=await hit.json()}catch{}
- if(old&&Date.now()-Date.parse(old.fetched_at)<FRESH)return json(old,200);
  try{
-  if(!inflight)inflight=(async()=>{
-   if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
-   const s=await loadRates(env);
-   try{await cache.put(key,new Response(JSON.stringify(s),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age="+RETENTION}}))}catch{}
-   return s;
-  })().finally(()=>{inflight=undefined});
-  return json(await inflight,200);
- }catch(e){const reason=diagnostic(e);return old?json(old,200,{"X-Rates-Stale":"1","X-Rates-Error":reason}):json({error:reason},503,{"Retry-After":"60"})}
+  if(!inflight)inflight=loadRates(env,u.origin).finally(()=>{inflight=undefined});
+  const snapshot=await inflight;
+  const available=MARKETS.some(c=>snapshot.markets[c].status!=="unavailable");
+  return available?json(snapshot,200):json({...snapshot,error:"rates_unavailable"},503,{"Retry-After":"60"});
+ }catch(e){return json({error:diagnostic(e)},503,{"Retry-After":"60"})}
 }};
