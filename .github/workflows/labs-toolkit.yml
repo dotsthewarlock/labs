@@ -5,7 +5,7 @@ name: Labs toolkit validation
 on:
   push:
     branches: ['toolkit-*', 'm1-maintenance-candidate']
-    paths: ['tools/**', 'decathlon/**', 'shared/**', 'workflow/labs-dev-toolkit-*.zip', '.github/workflows/labs-toolkit.yml']
+    paths: ['tools/**', 'decathlon/**', 'reimbursement/**', 'shared/**', 'workflow/labs-dev-toolkit-*.zip', '.github/workflows/labs-toolkit.yml']
   workflow_dispatch:
 permissions:
   contents: read
