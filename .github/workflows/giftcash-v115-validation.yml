@@ -1,0 +1,49 @@
+name: GiftCash v1.1.5 integrated diagnostics synthetic acceptance
+on:
+  push:
+    branches: [giftcash-v115-validation]
+    paths: ['tools/giftcash-v115-*','.github/workflows/giftcash-v115-validation.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Preflight and affected production regressions
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check tools/giftcash-v115-runtime.mjs
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          f=json.loads(pathlib.Path('tools/giftcash-v115-fixture.json').read_text())
+          for modules in f.values():
+              for name,source in modules.items():
+                  subprocess.run(['node','--input-type=module','--check'],input=source,text=True,check=True)
+          s=f['production']['worker.js']
+          line="import {diagnosticRoute,DIAGNOSTICS_LIVE_RELEASE,productionGate,recordProviderStop} from './diagnostics.js';"
+          assert s.count(line)==1
+          pathlib.Path('giftcash/worker.js').write_text(s.replace(line,"const DIAGNOSTICS_LIVE_RELEASE=false; const diagnosticRoute=()=>{throw Error('unexpected diagnostic route in legacy test')};"))
+          PY
+          node tools/giftcash-v114-regression.mjs
+          node tools/giftcash-v114-adaptive.mjs
+      - name: Provision previously accepted pinned runtime
+        run: |
+          mkdir -p /tmp/giftcash-v115-runtime
+          cd /tmp/giftcash-v115-runtime
+          cat > package.json <<'JSON'
+          {"private":true,"dependencies":{"miniflare":"5.20261123.1-beta"},"overrides":{"sharp":"0.35.5","undici":"7.30.2","ws":"8.23.0"}}
+          JSON
+          npm install --ignore-scripts --no-fund --no-audit --registry=https://registry.npmjs.org
+          npm audit --audit-level=low --registry=https://registry.npmjs.org
+          npm ls --all
+          cp "$GITHUB_WORKSPACE/tools/giftcash-v115-runtime.mjs" acceptance.mjs
+      - name: Real workerd cross-Worker Durable Object acceptance
+        run: timeout 90s node /tmp/giftcash-v115-runtime/acceptance.mjs "$GITHUB_WORKSPACE/tools/giftcash-v115-fixture.json"
