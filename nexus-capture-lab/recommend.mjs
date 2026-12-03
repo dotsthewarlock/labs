@@ -12,7 +12,7 @@ export function resolvePolicy({risk=false,qualified=false,freshness='unknown',re
 export function recommend(a,rows){
  const revs=[...new Set(rows.map(r=>r.revision))],scope=a.scope,ids=new Set(rows.map(r=>r.run));
  const filtered=!!(scope.trigger||scope.outcome||scope.from||scope.to),mixed=revs.length!==1||!revs[0],bad=!!(a.integrity.conflicts||a.integrity.manual_merge_warnings),sparse=a.captures<12||a.linked_intervals<6;
- const gate=mixed?'Single known revision required':filtered?'Filtered history: exploratory only':bad?'Reconcile conflicting evidence':sparse?'Fewer than 12 captures or 6 linked intervals':'Descriptive scope; independent policy evaluation required';
+ const gate=!a.captures?'No selected evidence':mixed?'Single known revision required':filtered?'Filtered history: exploratory only':bad?'Reconcile conflicting evidence':sparse?'Fewer than 12 captures or 6 linked intervals':'Descriptive scope; independent policy evaluation required';
  const sources=[];
  for(const [source,x] of Object.entries(a.sources)){
   const t=a.timing[source],q=a.scenarios[source],bins=t?.phase||[],eligible=bins.reduce((n,b)=>n+b.eligible,0),advances=bins.reduce((n,b)=>n+b.advanced,0),attempts=t?.eligible_attempts??null;
