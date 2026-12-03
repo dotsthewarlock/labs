@@ -52,14 +52,23 @@ jobs:
               if ids: findings.append((p,ids))
           assert not findings,("Advisories require applicability assessment",findings)
           PY
-      - run: python -m playwright install --with-deps chromium
+      - name: Bounded headless-only Chromium compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          if python -m playwright install --with-deps --only-shell chromium && python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print("HEADLESS_PROBE", b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'; then
+            echo 'HEADLESS_ONLY_COMPATIBILITY=pass'
+          else
+            echo 'HEADLESS_ONLY_COMPATIBILITY=fallback'
+            python -m playwright install --with-deps chromium
+          fi
       - name: Verify browser identity
         run: |
           python - <<'PY'
           from playwright.sync_api import sync_playwright
           with sync_playwright() as p:
               b=p.chromium.launch()
-              print("Chromium",b.version,p.chromium.executable_path)
+              print("Chromium",b.version,"default headless launch; full-browser reference",p.chromium.executable_path)
               assert b.version=="159.0.8154.6",b.version
               b.close()
           PY
