@@ -21,7 +21,7 @@ function rowFocus(preventScroll=false){const b=Array.from($('records').querySele
 // is deliberately confined to this document's memory, never URLs or history.state.
 const NAV_KEY='labs.reimbursement.navigation';
 const route=()=>history.state?.[NAV_KEY];
-let listRoute=null,detailRoute=null,historyReturn=null;
+let listRoute=null,detailRoute=null,historyReturn=null,selectionEpoch=0;
 function captureList(id){return {mode,filters:{...filters},selected:id,scrollY:window.scrollY};}
 function restoreList(snapshot){
  if(!snapshot)return;
@@ -44,18 +44,15 @@ async function refreshView({focus=false}={}){
  if(route()==='detail'&&(!state||!activeRows().some(r=>r.id===selected)))await leaveDetail({focus:true});
  else render({focus});
 }
-function showRecord(id){
- if(!state||!activeRows().some(r=>r.id===id))return;
- if(mobile()||route()==='detail'){
-  if(route()!=='detail'){
-   listRoute=captureList(id);
-   history.pushState({[NAV_KEY]:'detail'},'');
-  }
+async function showRecord(id){
+ if(!state||!activeRows().some(r=>r.id===id)){if(route()==='detail')await leaveDetail({focus:true});return;}
+ if(route()==='detail'){
   detailRoute={id};detailOpen=true;selected=id;
   render({focus:true});if(mobile())window.scrollTo(0,0);
  }else{selected=id;detailOpen=false;render({focus:true});}
 }
 window.addEventListener('popstate',event=>{
+ selectionEpoch++;
  if(historyReturn){const resolve=historyReturn;historyReturn=null;resolve();return;}
  const target=event.state?.[NAV_KEY];
  enqueue(async()=>{
@@ -118,7 +115,17 @@ function edit(id,key,value,redraw){
   await commit(s=>change(s,id,patch),redraw,{notify:key!=='notes'});
  });
 }
-function select(id){enqueue(async()=>{if(!undo)$('feedback').hidden=true;showRecord(id);});}
+function select(id){
+ // Push synchronously in the trusted row click, before the save queue can
+ // delay rendering. WebKit may skip non-user-initiated history entries.
+ const epoch=++selectionEpoch;
+ if(mobile()&&route()!=='detail'&&!historyReturn&&state&&activeRows().some(r=>r.id===id)){
+  listRoute=captureList(id);detailRoute={id};
+  history.pushState({[NAV_KEY]:'detail'},'');
+  history.scrollRestoration='manual';
+ }
+ enqueue(async()=>{if(epoch!==selectionEpoch)return;if(!undo)$('feedback').hidden=true;await showRecord(id);});
+}
 function nav(next){enqueue(async()=>{mode=next;filters.status='all';selected=null;await leaveDetail({scroll:false});});}
 function acquire(id){enqueue(async()=>{
  const r=state.records.find(x=>x.id===id);if(!r||!isOutstanding(r))return;
@@ -201,5 +208,5 @@ $('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? 
 // A full reload has no in-memory record context. Return to the preceding
 // owned list entry instead of accumulating duplicate history entries.
 if(route()==='detail'){render();history.back();}
-else{history.replaceState({[NAV_KEY]:'list'},'');render();}
+else{history.replaceState({[NAV_KEY]:'list'},'');history.scrollRestoration='manual';render();}
 if(state&&!blocked&&state.records.some(needsLegacyReview)){const proposed=merge(null,state);showReview(proposed,state,true);}
