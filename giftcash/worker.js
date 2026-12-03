@@ -21,7 +21,7 @@ function sanitize(raw,country,now=new Date().toISOString()){
 }
 
 import { site } from "./site.js";
-const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_dns','upstream_tls','upstream_connection','upstream_fetch_type_error','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market','schema_inconsistent_bounds','upstream_saturated_ca','upstream_saturated_us','schema_cross_market_conflict','upstream_inflight']);
+const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_dns','upstream_tls','upstream_connection','upstream_fetch_type_error','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market','schema_inconsistent_bounds','upstream_saturated_ca','upstream_saturated_us','schema_cross_market_conflict','upstream_inflight','schema_recovery_ids','schema_recovery_limit','schema_recovery_collision','upstream_budget']);
 function diagnostic(e){const m=e?.message;return safeErrors.has(m)||/^upstream_(?:http|redirect)_[1-5][0-9]{2}$/.test(m||'')?m:'rates_unavailable'}
 function classifyNetwork(e){
  const m=String(e?.message||'').toLowerCase();
@@ -31,9 +31,9 @@ function classifyNetwork(e){
  if(e?.name==='TypeError')return 'upstream_fetch_type_error';
  return 'upstream_network';
 }
-async function requestRates(env,country){
+async function requestRates(env,country,ids=null){
  if(!MARKETS.includes(country))throw Error("upstream_invalid_market");
- const url="https://api.giftcash.com/gc-api-rates?country="+country;
+ const url="https://api.giftcash.com/gc-api-rates?country="+country+(ids?"&card_type_ids="+encodeURIComponent(ids.join(",")):"");
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
  try{
   let res;
@@ -69,7 +69,7 @@ function retryDeadline(value,now){
  else if(/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), /.test(v))deadline=Date.parse(v);
  return Number.isSafeInteger(deadline)&&deadline>now&&deadline<=8640000000000000?deadline:0;
 }
-const marketKeys=(origin,c)=>({snapshot:new Request(origin+"/__giftcash_snapshot_v3_"+c),failure:new Request(origin+"/__giftcash_failure_v113_"+c),marker:new Request(origin+"/__giftcash_attempt_v113_"+c)});
+const marketKeys=(origin,c)=>({snapshot:new Request(origin+"/__giftcash_snapshot_v4_"+c),legacy:new Request(origin+"/__giftcash_snapshot_v3_"+c),recovery:new Request(origin+"/__giftcash_recovery_v4_"+c),failure:new Request(origin+"/__giftcash_failure_v113_"+c),marker:new Request(origin+"/__giftcash_attempt_v113_"+c)});
 async function readCache(key){try{const hit=await caches.default.match(key);return hit?await hit.json():null}catch{return null}}
 async function writeCache(key,value,ttl){try{await caches.default.put(key,new Response(JSON.stringify(value),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age="+ttl}}));return true}catch{return false}}
 async function clearCache(key){try{await caches.default.delete(key)}catch{}}
@@ -83,35 +83,124 @@ async function rememberFailure(keys,previous,c,error,providerDeadline=0){
  const state={version:1,country:c,count,error,at:now,retryAt};
  await writeCache(keys.failure,state,Math.max(FAILURE_TTL,Math.ceil((retryAt-now)/1000)));
 }
-async function prepareMarket(env,origin,country){
- const keys=marketKeys(origin,country),cached=await readCache(keys.snapshot);
- const old=acceptedCache(cached,country)?cached:null;
- if(old&&Date.now()-Date.parse(old.fetched_at)<FRESH)return {keys,old,next:null,state:outcome(old),failure:null};
- const failure=failureState(await readCache(keys.failure),country,Date.now());
- if(failure&&Date.now()<failure.retryAt)return {keys,old,next:null,state:outcome(old&&acceptedCache(old,country)?old:null,failure.error),failure};
- const marker=await readCache(keys.marker);
- if(marker?.version===1&&marker.country===country&&Number.isSafeInteger(marker.until)&&marker.until>Date.now()&&marker.until<=Date.now()+INFLIGHT_TTL*1000)return {keys,old,next:null,state:outcome(old&&acceptedCache(old,country)?old:null,"upstream_inflight"),failure};
- // A race may still permit two callers; each reserves its own existing allowance.
- await writeCache(keys.marker,{version:1,country,until:Date.now()+INFLIGHT_TTL*1000},INFLIGHT_TTL);
- try{
-  if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
-  const next=sanitize(await requestRates(env,country),country);
-  return {keys,old,next,state:outcome(next),failure};
- }catch(e){
-  const error=diagnostic(e);await rememberFailure(keys,failure,country,error,error==="upstream_http_429"?e.retryAt:0);
-  return {keys,old,next:null,state:outcome(old&&acceptedCache(old,country)?old:null,error),failure};
+
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_IDS=1000,MAX_TIERS=10000,BATCH_SIZES=[12,25,50];
+function discover(raw,country){
+ if(!raw||!Array.isArray(raw.countries)||raw.countries.length!==1||raw.countries[0]!==country||!Array.isArray(raw.rates)||!raw.rates.length||raw.rates.length>MAX_IDS)throw Error("upstream_invalid_market");
+ const ids=new Set(),tiers=new Set();
+ for(const r of raw.rates){
+  if(!r||r.country_code!==country||!UUID.test(r.card_type_id||"")||ids.has(r.card_type_id)||!Array.isArray(r.tiers)||!r.tiers.length)throw Error("schema_recovery_ids");
+  ids.add(r.card_type_id);
+  for(const t of r.tiers){if(!t||!UUID.test(t.tier_id||"")||tiers.has(t.tier_id))throw Error("schema_recovery_ids");tiers.add(t.tier_id)}
  }
+ return {ids:[...ids].sort(),count:tiers.size};
+}
+function asRaw(r){return {...r,min_amount:Math.min(...r.tiers.map(t=>t.min_amount)),max_amount:Math.max(...r.tiers.map(t=>t.max_amount)),best_rate_percent:Math.max(...r.tiers.map(t=>t.effective_rate_percent)),tiers:r.tiers.map(t=>({...t,rate_percent:t.effective_rate_percent}))}}
+function recoveryState(x,c,now){
+ if(x?.version!==1||x.country!==c||!BATCH_SIZES.includes(x.batchSize)||!Array.isArray(x.ids)||!x.ids.length||x.ids.length>MAX_IDS||!x.ids.every(id=>UUID.test(id))||new Set(x.ids).size!==x.ids.length||!Number.isFinite(x.discoveredAt)||x.discoveredAt>now||now-x.discoveredAt>=RETENTION*1000||!Array.isArray(x.entries)||x.entries.length>x.ids.length)return null;
+ const known=new Set(x.ids),cards=new Set(),tiers=new Set(),entries=[];
+ try{for(const r of x.entries){
+  if(!known.has(r?.card_type_id)||cards.has(r.card_type_id))return null;
+  const t=Date.parse(r.fetched_at);if(!Number.isFinite(t)||t>now||t<x.discoveredAt)return null;
+  if(now-t>=RETENTION*1000)continue;
+  const clean=sanitize({countries:[c],rates:[asRaw(r)]},c,r.fetched_at).rates[0];
+  cards.add(clean.card_type_id);
+  for(const tier of clean.tiers){if(tiers.has(tier.tier_id)||!UUID.test(tier.tier_id)||tiers.size>=MAX_TIERS)return null;tiers.add(tier.tier_id)}
+  entries.push({...clean,fetched_at:r.fetched_at});
+ }}catch{return null}
+ return {...x,entries};
+}
+function partial(r,error=null){
+ if(!r?.entries.length)return outcome(null,error||"upstream_saturated_"+(r?.country||"US").toLowerCase());
+ const fetched_at=r.entries.reduce((t,e)=>e.fetched_at<t?e.fetched_at:t,r.entries[0].fetched_at);
+ const stale=error||Date.now()-Date.parse(fetched_at)>=FRESH;
+ return {status:stale?"stale":"available",coverage:"partial_known_ids",fetched_at,error:stale?error||"snapshot_stale":null,rates:r.entries,known_count:r.ids.length,validated_count:r.entries.length};
+}
+function viewMarket(p){
+ if(p.next)return outcome(p.next);
+ if(p.old&&acceptedCache(p.old,p.country))return outcome(p.old,p.error||(Date.now()-Date.parse(p.old.fetched_at)>=FRESH?"snapshot_stale":null));
+ if(p.recovery?.entries.length)return partial(p.recovery,p.error);
+ return outcome(null,p.error||(p.recovery?"upstream_saturated_"+p.country.toLowerCase():"rates_unavailable"));
+}
+function nextIds(r,now){
+ const have=new Map(r.entries.map(e=>[e.card_type_id,Date.parse(e.fetched_at)]));
+ return r.ids.filter(id=>!have.has(id)||now-have.get(id)>=FRESH).sort((a,b)=>(have.get(a)??-1)-(have.get(b)??-1)||a.localeCompare(b)).slice(0,r.batchSize);
+}
+async function prepareMarket(env,origin,country){
+ const keys=marketKeys(origin,country),current=await readCache(keys.snapshot),legacy=acceptedCache(current,country)?null:await readCache(keys.legacy);
+ const old=acceptedCache(current,country)?current:acceptedCache(legacy,country)?legacy:null;
+ const recovery=recoveryState(await readCache(keys.recovery),country,Date.now());
+ const p={country,keys,old,next:null,recovery,previousRecovery:recovery,dirty:false,error:null,blocked:false,attempted:false,events:[]};
+ if(old&&Date.now()-Date.parse(old.fetched_at)<FRESH){p.blocked=true;return p}
+ p.failure=failureState(await readCache(keys.failure),country,Date.now());
+ if(p.failure&&Date.now()<p.failure.retryAt){p.error=p.failure.error;p.blocked=true;return p}
+ const marker=await readCache(keys.marker);
+ if(marker?.version===1&&marker.country===country&&Number.isSafeInteger(marker.until)&&marker.until>Date.now()&&marker.until<=Date.now()+INFLIGHT_TTL*1000){p.error="upstream_inflight";p.blocked=true}
+ return p;
+}
+async function stepMarket(env,p,budget){
+ if(p.blocked||budget.left<=0)return false;
+ const ids=p.recovery?nextIds(p.recovery,Date.now()):null;
+ if(ids&&!ids.length){p.blocked=true;return false}
+ const {country,keys}=p,start=Date.now(),event={market:country,type:ids?"filtered":"country",requested_count:ids?.length||0,returned_count:0,tier_count:0,missing_count:0,next_batch_size:p.recovery?.batchSize||25,code:"rates_unavailable",duration_ms:0};
+ p.attempted=true;
+ try{
+  await writeCache(keys.marker,{version:1,country,until:Date.now()+INFLIGHT_TTL*1000},INFLIGHT_TTL);
+  if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
+  budget.left--;
+  const raw=await requestRates(env,country,ids);
+  const total=Array.isArray(raw?.rates)?raw.rates.reduce((n,r)=>n+(Array.isArray(r?.tiers)?r.tiers.length:0),0):0;
+  event.returned_count=Array.isArray(raw?.rates)?Math.min(MAX_IDS,raw.rates.length):0;event.tier_count=Math.min(MAX_TIERS,total);
+  if(!ids&&total>=SATURATION){
+   const found=discover(raw,country);
+   p.recovery={version:1,country,ids:found.ids,discoveredAt:Date.now(),batchSize:25,entries:[]};p.dirty=true;
+   event.code="saturated";p.error=null;
+   return true;
+  }
+  if(ids){
+   const found=discover(raw,country),requested=new Set(ids),returned=new Set(found.ids);
+   event.missing_count=ids.filter(id=>!returned.has(id)).length;
+   if(event.missing_count||found.ids.some(id=>!requested.has(id)))throw Error("schema_recovery_ids");
+   if(found.count>=SATURATION){
+    const i=BATCH_SIZES.indexOf(p.recovery.batchSize);
+    if(i===0)throw Error("upstream_saturated_"+country.toLowerCase());
+    p.recovery={...p.recovery,batchSize:BATCH_SIZES[i-1]};p.dirty=true;event.code="saturated";event.next_batch_size=p.recovery.batchSize;return true;
+   }
+   const snapshot=sanitize(raw,country),candidate={...p.recovery,batchSize:50,entries:[...p.recovery.entries.filter(r=>!requested.has(r.card_type_id)),...snapshot.rates.map(r=>({...r,fetched_at:snapshot.fetched_at}))]};
+   // Expand from 25 to the demonstrated 50; a reduction stays conservative.
+   if(p.recovery.batchSize===12)candidate.batchSize=12;
+   if(p.recovery.batchSize===25&&p.recovery.entries.length)candidate.batchSize=25;
+   const checked=recoveryState(candidate,country,Date.now());if(!checked||checked.entries.length!==candidate.entries.length)throw Error("schema_recovery_collision");
+   p.recovery=checked;p.dirty=true;event.next_batch_size=checked.batchSize;
+  }else{
+   p.next=sanitize(raw,country);p.recovery=null;p.dirty=true;p.blocked=true;
+  }
+  p.error=null;event.code="accepted";
+  return true;
+ }catch(e){
+  p.error=diagnostic(e);p.blocked=true;event.code=p.error;
+  await rememberFailure(keys,p.failure,country,p.error,e?.retryAt||0);
+  return false;
+ }finally{event.duration_ms=Math.min(60000,Math.max(0,Date.now()-start));p.events.push(event)}
 }
 function collisions(a,b){const cards=new Set(a.rates.map(r=>r.card_type_id)),tiers=new Set(a.rates.flatMap(r=>r.tiers.map(t=>t.tier_id)));return b.rates.some(r=>cards.has(r.card_type_id)||r.tiers.some(t=>tiers.has(t.tier_id)))}
+function allCandidateRates(p){return {rates:[...(p.next?.rates||p.old?.rates||[]),...(p.recovery?.entries||[])]}}
 async function loadRates(env,origin){
- const parts=await Promise.all(MARKETS.map(c=>prepareMarket(env,origin,c)));
- // Cross-market identity conflicts are ambiguous: do not cache either candidate.
- if(collisions(parts[0].state,parts[1].state)){
-  for(let i=0;i<parts.length;i++){const p=parts[i];p.next=null;p.state=outcome(p.old&&acceptedCache(p.old,MARKETS[i])?p.old:null,"schema_cross_market_conflict");await rememberFailure(p.keys,p.failure,MARKETS[i],"schema_cross_market_conflict")}
-  if(collisions(parts[0].state,parts[1].state))for(const p of parts)p.state=outcome(null,"schema_cross_market_conflict");
+ const parts=await Promise.all(MARKETS.map(c=>prepareMarket(env,origin,c))),budget={left:3};
+ // First give each market one opportunity, then spend the remaining shared budget.
+ for(const p of parts)await stepMarket(env,p,budget);
+ while(budget.left>0){const before=budget.left;for(const p of parts)if(budget.left>0)await stepMarket(env,p,budget);if(before===budget.left)break}
+ if(collisions(allCandidateRates(parts[0]),allCandidateRates(parts[1]))){
+  for(const p of parts){p.next=null;p.recovery=p.previousRecovery;p.dirty=false;p.error="schema_cross_market_conflict";await rememberFailure(p.keys,p.failure,p.country,p.error)}
+  if(collisions(viewMarket(parts[0]),viewMarket(parts[1])))for(const p of parts){p.old=null;p.recovery=null}
  }
- await Promise.all(parts.map(async p=>{if(p.next){await writeCache(p.keys.snapshot,p.next,RETENTION);await clearCache(p.keys.failure)}}));
- return {schema_version:2,retrieval_version:RETRIEVAL_VERSION,markets:Object.fromEntries(MARKETS.map((c,i)=>[c,parts[i].state]))};
+ await Promise.all(parts.map(async p=>{
+  if(p.next){await writeCache(p.keys.snapshot,p.next,RETENTION);await clearCache(p.keys.recovery)}
+  else if(p.dirty&&p.recovery)await writeCache(p.keys.recovery,p.recovery,Math.max(1,Math.ceil((p.recovery.discoveredAt+RETENTION*1000-Date.now())/1000)));
+  if(p.attempted&&!p.error)await clearCache(p.keys.failure);
+ }));
+ return {schema_version:2,retrieval_version:4,markets:Object.fromEntries(parts.map(p=>[p.country,viewMarket(p)])),retrieval_diagnostics:parts.flatMap(p=>p.events).slice(0,3)};
 }
 const FRESH=300000, RETENTION=86400;
 const BASE={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
