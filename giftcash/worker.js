@@ -31,9 +31,9 @@ function classifyNetwork(e){
  if(e?.name==='TypeError')return 'upstream_fetch_type_error';
  return 'upstream_network';
 }
-async function requestRates(env,country){
+async function requestRates(env,country,ids=null){
  if(!MARKETS.includes(country))throw Error("upstream_invalid_market");
- const url="https://api.giftcash.com/gc-api-rates?country="+country;
+ const url="https://api.giftcash.com/gc-api-rates?country="+country+(ids? "&card_type_ids="+encodeURIComponent(ids.join(",")):"");
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
  try{
   let res;
@@ -120,10 +120,75 @@ async function owner(req,env,ctx){
  if(new URL(req.url).origin!==env.PRIVATE_ORIGIN||!env.OWNER_EMAIL||!ctx?.access)return false;
  try{const identity=await ctx.access.getIdentity();return typeof identity?.email==="string"&&identity.email.toLowerCase()===env.OWNER_EMAIL.toLowerCase()}catch{return false}
 }
+
+ // Temporary, owner-assisted experiment. Never cache rates or identifiers from it.
+const EXPERIMENT_PATH="/diagnostic-v114-once";
+const EXPERIMENT_UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function experimentInspect(raw,country,requested=null){
+ if(!raw||!Array.isArray(raw.countries)||raw.countries.length!==1||raw.countries[0]!==country||!Array.isArray(raw.rates)||!raw.rates.length)throw Error("upstream_invalid_market");
+ const ids=new Set(),seenTiers=new Set();let count=0;
+ for(const r of raw.rates){
+  if(!r||r.country_code!==country||!EXPERIMENT_UUID.test(r.card_type_id||"")||ids.has(r.card_type_id)||!Array.isArray(r.tiers)||!r.tiers.length)throw Error("schema_invalid_retailer");
+  ids.add(r.card_type_id);
+  for(const t of r.tiers){if(!t||!EXPERIMENT_UUID.test(t.tier_id||"")||seenTiers.has(t.tier_id))throw Error("schema_invalid_tier");seenTiers.add(t.tier_id);count++}
+ }
+ if(requested){const wanted=new Set(requested);if([...ids].some(id=>!wanted.has(id))||ids.size!==wanted.size)throw Error("experiment_id_mismatch")}
+ if(count<SATURATION)sanitize(raw,country);
+ return {ids:[...ids].sort(),count,saturated:count>=SATURATION};
+}
+async function experiment(req,env,origin){
+ if(new URL(req.url).search)return json({error:"not_found"},404);
+ if(req.method==="GET")return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><title>GiftCash one-time US experiment</title><h1>GiftCash one-time US experiment</h1><p>Submit once only. Do not refresh or resubmit. At most three read-only API calls. Close other dashboard tabs. Save the JSON result and return it to the release operator for immediate rollback.</p><form method="post" action="/diagnostic-v114-once"><button name="confirm" value="once">Run experiment once</button></form></html>',{headers:{...BASE,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":BASE["Content-Security-Policy"].replace("form-action 'none'","form-action 'self'")}});
+ if(req.method!=="POST")return json({error:"method_not_allowed"},405,{Allow:"GET, POST"});
+ if(req.headers.get("Origin")!==origin||!req.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded")||req.headers.get("Content-Length")!=="12"||await req.text()!=="confirm=once")return json({error:"experiment_invalid_confirmation"},403);
+ if(env.PRIVATE_RATES_ENABLED!=="true"||!env.GIFTCASH_API_KEY||!env.RATE_LIMITER)return json({error:"service_not_enabled"},503);
+ const country="US",keys=marketKeys(origin,country),marker=new Request(origin+"/__giftcash_v114_once"),events=[];
+ let calls=0,filterDemonstrated=false,stop="budget_exhausted",failure=null;
+ const result=(status=200)=>json({diagnostic_version:1,experiment:"v114-us-filter",market:country,requests_attempted:calls,filter_demonstrated:filterDemonstrated,stop,events},status);
+ try{
+  failure=failureState(await readCache(keys.failure),country,Date.now());
+  if(failure&&Date.now()<failure.retryAt){stop="cooldown_active";return result(409)}
+  const running=await readCache(keys.marker);
+  if(running?.until>Date.now()){stop="market_inflight";return result(409)}
+  if(await caches.default.match(marker)){stop="experiment_already_claimed";return result(409)}
+  const claim=crypto.randomUUID();
+  if(!await writeCache(marker,{claim},RETENTION)||(await readCache(marker))?.claim!==claim){stop="experiment_claim_failed";return result(503)}
+ }catch{stop="experiment_claim_failed";return result(503)}
+ const read=async(ids=null)=>{
+  const start=Date.now(),event={type:ids?"filtered":"country",requested_count:ids?.length||0};
+  try{
+   if(calls>=3)throw Error("experiment_budget");
+   if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
+   if(!await writeCache(keys.marker,{version:1,country,until:Date.now()+INFLIGHT_TTL*1000},INFLIGHT_TTL))throw Error("experiment_claim_failed");
+   calls++;
+   const info=experimentInspect(await requestRates(env,country,ids),country,ids);
+   Object.assign(event,{returned_count:info.ids.length,tier_count:info.count,missing_count:0,code:info.saturated?"saturated":"accepted"});
+   return info;
+  }catch(e){
+   event.code=["experiment_id_mismatch","experiment_budget","experiment_claim_failed"].includes(e?.message)?e.message:diagnostic(e);
+   stop=event.code;
+   if(calls>0){await rememberFailure(keys,failure,country,diagnostic(e),e?.retryAt||0)}
+   throw e;
+  }finally{event.duration_ms=Math.max(0,Date.now()-start);events.push(event)}
+ };
+ try{
+  const all=await read();
+  if(!all.saturated){stop="country_not_saturated";return result()}
+  const first=all.ids.slice(0,25);
+  const a=await read(first);
+  if(!a.saturated){filterDemonstrated=true;const next=all.ids.slice(first.length,first.length+50);if(next.length){const b=await read(next);stop=b.saturated?"larger_batch_saturated":"validated_batches"}else stop="known_ids_exhausted"}
+  else if(first.length>12){const b=await read(first.slice(0,12));filterDemonstrated=!b.saturated;stop=b.saturated?"smaller_batch_saturated":"smaller_batch_validated"}
+  else stop="minimum_batch_saturated";
+  await rememberFailure(keys,failure,country,"upstream_saturated_us");
+  return result();
+ }catch{return result(503)}
+}
+
 export default {async fetch(req,env,ctx){
  const u=new URL(req.url);
  // No user-supplied identity headers, no CORS, no public rate mode.
  if(!await owner(req,env,ctx))return json({error:"access_required"},403);
+ if(u.pathname===EXPERIMENT_PATH)return experiment(req,env,u.origin);
  if(req.method!=="GET")return json({error:"method_not_allowed"},405,{Allow:"GET"});
  if(Object.hasOwn(site,u.pathname))return new Response(site[u.pathname].body,{headers:{...BASE,"Content-Type":site[u.pathname].type}});
  if(u.pathname!=="/rates"||u.search)return json({error:"not_found"},404);
