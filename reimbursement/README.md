@@ -1,4 +1,4 @@
-# Reimbursement R2 — Receipt Acquisition Workspace
+# Reimbursement R2.1 — Receipt Acquisition Workspace
 
 Static, browser-local Labs app. No runtime dependencies, analytics, receipt uploads, account automation or private data in GitHub. Import private JSON locally; export workspace backups regularly. Archive PDFs are not stored here. Shared-origin localStorage is not encrypted or isolated.
 
@@ -11,4 +11,7 @@ Schema version 1, stable dataset ID and record IDs. R1 evidence_status, status_o
 Web Locks and a raw-byte comparison protect against stale writes. Storage failures preserve an exportable draft when a valid proposed state exists. No cross-device sync; close stale tabs before editing. On failure use Workspace > Export unsaved draft; do not clear until a backup has been checked.
 
 ## Verification
-Run `python tools/toolkit.py check reimbursement --root .` and `python reimbursement/tests/smoke.py` with maintained development dependencies. The existing Labs CI runs synthetic checks only. Review actual Chromium screenshots before promotion. Release asset revision 20261203-reimbursement-r2c. Merchant URLs are public fixed destinations verified against official help; authenticated receipt retrieval is manual.
+Run `python tools/toolkit.py check reimbursement --root .` and `python reimbursement/tests/smoke.py` with maintained development dependencies. The existing Labs CI runs synthetic checks only. Review actual Chromium screenshots before promotion. Release asset revision 20261203-reimbursement-r21. Merchant URLs are public fixed destinations verified against official help; authenticated receipt retrieval is manual.
+
+## R2.1 identifiers
+Additional types: historical_ticket, folio_window, room, suite, floor, online_booking. Typed values remain strings. The editor supports multiple entries; source and effective values are reconciled, with durable identifier_removals preserving explicit deletions. Export R2.1 backups before rollback; R2 cannot read extended types. Copy & Open never uses room or historical ticket as a generic fallback.

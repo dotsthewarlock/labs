@@ -1,8 +1,8 @@
-import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r2c';
-import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r2c';
-import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r2c';
-import {providerFor,typedIdentifiers} from './merchants.js?v=20261203-reimbursement-r2c';
-import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r2c';
+import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r21';
+import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r21';
+import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r21';
+import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261203-reimbursement-r21';
+import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r21';
 let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null,selected=null,detailOpen=false,mode='collect',undo=null,draft=null,bookingId=null;
 const filters={query:'',sort:'asc',event:'',status:'all'};
 const mobile=()=>matchMedia('(max-width:899px)').matches;
@@ -95,23 +95,29 @@ async function importFile(file){
  if(proposed.conflicts.length){showReview(proposed,data);return;}
  await commit(s=>merge(s,data).state,false,{notify:false});undo=null;render();say('Imported '+data.records.length+' expenses. Local work retained.');
 }
+function kindOptions(select,kind){select.replaceChildren(...ID_KINDS.map(k=>{const o=el('option','',ID_LABELS[k]);o.value=k;return o;}));select.value=kind;}
+function identifierEditorRow(item){
+ const row=el('div','identifier-edit-row'),kind=el('select'),value=el('input'),remove=el('button','','Remove');
+ kindOptions(kind,item.kind);kind.setAttribute('aria-label','Identifier type');value.value=item.value;value.maxLength=120;value.setAttribute('aria-label','Identifier value');remove.type='button';remove.setAttribute('aria-label','Remove identifier');remove.onclick=()=>{row.remove();$('addIdentifier').focus();};row.append(kind,value,remove);$('editIdentifiers').append(row);
+}
+$('addIdentifier').onclick=()=>{const value=$('editIdentifier').value.trim();if(!value){$('editIdentifier').focus();return;}identifierEditorRow({kind:$('editIdentifierKind').value,value});$('editIdentifier').value='';$('editIdentifier').focus();};
 function openBooking(id){enqueue(async()=>{
  const base=state.records.find(x=>x.id===id);if(!base)return;const r=effectiveRecord(base);bookingId=id;
- const values={editMerchant:r.merchant||'',editAgency:r.booking_agency||'',editConfirmation:r.confirmation||'',editIdentifier:'',editIdentifierKind:r.category==='hotel'?'folio':'ticket',editStart:r.travel_start,editEnd:r.travel_end,editPrecision:r.date_precision,editPurchase:r.purchase_date||'',editAmount:r.amount??'',editCurrency:r.currency||'USD',editBasis:r.amount_basis==='documented'?'documented':'estimated'};
+ const values={editMerchant:r.merchant||'',editAgency:r.booking_agency||'',editConfirmation:primaryConfirmation(r.booking_identifiers)||'',editIdentifier:'',editStart:r.travel_start,editEnd:r.travel_end,editPrecision:r.date_precision,editPurchase:r.purchase_date||'',editAmount:r.amount??'',editCurrency:r.currency||'USD',editBasis:r.amount_basis==='documented'?'documented':'estimated'};
  for(const [k,v] of Object.entries(values))$(k).value=v;
+ kindOptions($('editIdentifierKind'),r.category==='hotel'?'folio':'ticket');$('editIdentifiers').replaceChildren();const primary=primaryConfirmation(r.booking_identifiers);let skipped=false;for(const x of r.booking_identifiers){if(!skipped&&x.kind==='confirmation'&&x.value===primary){skipped=true;continue;}identifierEditorRow(x);}
  $('editLocated').checked=effectiveStatus(r)==='missing';$('editLocated').disabled=effectiveStatus(r)!=='missing';$('bookingError').hidden=true;$('bookingDialog').showModal();
 });}
 $('bookingForm').addEventListener('submit',e=>{
  e.preventDefault();
  const id=bookingId,base=state?.records.find(r=>r.id===id);if(!base)return;const r=effectiveRecord(base),value=k=>$(k).value.trim();
  const merchant=value('editMerchant')||null,agency=value('editAgency')||null,confirmation=value('editConfirmation')||null;
- const oldCodes=(r.confirmation||'').split(' / ');
- let identifiers=r.booking_identifiers.filter(x=>!(['confirmation','booking_reference'].includes(x.kind)&&oldCodes.includes(x.value)));
- if(confirmation===r.confirmation&&agency===r.booking_agency)identifiers=[...r.booking_identifiers];
- else identifiers=[...typedIdentifiers(confirmation,[],agency),...identifiers];
- if(value('editIdentifier')){const item={kind:value('editIdentifierKind'),value:value('editIdentifier')};if(!identifiers.some(x=>x.kind===item.kind&&x.value===item.value))identifiers.push(item);}
+ let identifiers=confirmation?[{kind:'confirmation',value:confirmation}]:[];
+ for(const row of $('editIdentifiers').children){const [kind,input]=row.querySelectorAll('select,input');if(input.value.trim())identifiers.push({kind:kind.value,value:input.value.trim()});}
+ if(value('editIdentifier'))identifiers.push({kind:value('editIdentifierKind'),value:value('editIdentifier')});
+ identifiers=identifiers.filter((x,i,all)=>all.findIndex(y=>y.kind===x.kind&&y.value===x.value)===i);
  const amount=value('editAmount')===''?null:Number(value('editAmount'));
- const patch={merchant,provider_id:providerFor(merchant),booking_agency:agency,confirmation,booking_identifiers:identifiers,travel_start:value('editStart'),travel_end:value('editEnd'),date_precision:value('editPrecision'),purchase_date:value('editPurchase')||null,amount,currency:amount===null?null:value('editCurrency'),amount_basis:amount===null?'unknown':value('editBasis')};
+ const patch={merchant,provider_id:providerFor(merchant),booking_agency:agency,confirmation:primaryConfirmation(identifiers),booking_identifiers:identifiers,travel_start:value('editStart'),travel_end:value('editEnd'),date_precision:value('editPrecision'),purchase_date:value('editPurchase')||null,amount,currency:amount===null?null:value('editCurrency'),amount_basis:amount===null?'unknown':value('editBasis')};
  const located=$('editLocated').checked&&!$('editLocated').disabled;
  if(located&&(!merchant||!identifiers.length)){ $('bookingError').textContent='Add a merchant and at least one booking identifier, or uncheck Booking located.';$('bookingError').hidden=false;return;}
  try{resolveBooking(base,patch);}catch(err){$('bookingError').textContent=err.message;$('bookingError').hidden=false;return;}

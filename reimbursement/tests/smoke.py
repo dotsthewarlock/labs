@@ -51,10 +51,10 @@ def run(browser,url):
 
     with context(browser,url,1200,800,'light') as c:
         page=c.new_page();errors=[];record(page,errors,url);page.goto(url+'reimbursement/tests.html')
-        expect(page.locator('#result')).to_contain_text('PASS no provider invented')
+        expect(page.locator('#result')).to_contain_text('PASS R21 conflicting local type is retained')
         lines=page.locator('#result').inner_text().splitlines()
-        check(len(lines)==38 and all(x.startswith('PASS ') for x in lines),str(lines))
-        check(not errors,str(errors));print('PASS 38 browser model tests',flush=True)
+        check(len(lines)==45 and all(x.startswith('PASS ') for x in lines),str(lines))
+        check(not errors,str(errors));print('PASS 45 browser model tests',flush=True)
     for width,height in [(320,740),(390,844),(768,900),(1024,900),(1440,900)]:
       for theme in ['light','dark']:
         with context(browser,url,width,height,theme) as c:
@@ -78,6 +78,9 @@ def run(browser,url):
             verify_width(page)
             expect(page.locator('#detail')).to_contain_text('American Airlines')
             expect(page.locator('#detail').get_by_role('button',name='Receipt acquired')).to_be_visible()
+            page.get_by_role('button',name='Resolve / edit booking').click()
+            shot(page,SHOTS,f'r21-editor-{width}-{theme}')
+            page.get_by_role('button',name='Close booking editor').click()
             back(page);page.locator('#sort').select_option('desc')
             expect(page.locator('.expense').first).to_have_attribute('data-record-id','SYNTH-07')
             page.locator('#filter').select_option('missing');expect(page.locator('.expense')).to_have_count(3)
@@ -108,6 +111,14 @@ def run(browser,url):
         expect(p.locator('#notice')).to_contain_text('Copied Confirmation')
         check(p.evaluate('navigator.clipboard.readText()')=='SYNTH-NEW','Clipboard incorrect')
         check(external and external[0]=='https://www.delta.com/trip-management/receipts' and all('SYNTH-NEW' not in u for u in external),'Unexpected URL or private identifier leak: '+str(external))
+        p.get_by_role('button',name='Resolve / edit booking').click()
+        p.locator('#editIdentifierKind').select_option('online_booking');p.locator('#editIdentifier').fill('000001');p.locator('#addIdentifier').click()
+        p.locator('#editIdentifiers .identifier-edit-row').last.locator('input').fill('000002')
+        p.locator('#editIdentifiers .identifier-edit-row').first.get_by_role('button',name='Remove identifier').click()
+        p.screenshot(path=str(SHOTS/'r21-identifier-editor-desktop.png'),full_page=True)
+        p.get_by_role('button',name='Save booking details').click()
+        expect(p.locator('#bookingDialog')).not_to_be_visible();expect(p.locator('#detail')).to_contain_text('000002')
+        check('0000000000001' not in [x['value'] for x in json.loads(stored(p))['records'][1]['booking_overrides']['booking_identifiers']],'Removed ticket retained')
         p.get_by_label('Working notes TEST-B',exact=True).fill('Synthetic working note')
         p.get_by_label('Claim status TEST-B',exact=True).select_option('submitted')
         expect(p.get_by_label('Claim status TEST-B',exact=True)).to_have_value('submitted')

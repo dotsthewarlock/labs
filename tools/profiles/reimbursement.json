@@ -7,5 +7,5 @@
   "regression": "reimbursement/tests.html",
   "versioned": true,
   "smoke": "reimbursement",
-  "minimumTests": 38
+  "minimumTests": 45
 }

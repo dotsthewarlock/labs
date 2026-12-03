@@ -1,6 +1,6 @@
-import {el,button,field,copy} from '../shared/ui.js?v=20261203-reimbursement-r2c';
-import {DOC,CLAIM,money,travel,purchase,counts,outstandingValues,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261203-reimbursement-r2c';
-import {retrieval,ID_LABELS} from './merchants.js?v=20261203-reimbursement-r2c';
+import {el,button,field,copy} from '../shared/ui.js?v=20261203-reimbursement-r21';
+import {DOC,CLAIM,money,travel,purchase,counts,outstandingValues,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261203-reimbursement-r21';
+import {retrieval,ID_LABELS} from './merchants.js?v=20261203-reimbursement-r21';
 const docLabels={missing:'Locate booking',placeholder:'Receipt needed',available:'Acquired',not_applicable:'Not applicable'};
 const claimLabels={unverified:'Unverified',not_submitted:'Not submitted',submitted:'Submitted',reimbursed:'Reimbursed',not_applicable:'Not applicable'};
 export const documentLabel=s=>docLabels[s]||s;
@@ -56,7 +56,7 @@ export function detail(r,handlers,mode){
   const retrieve=section('Receipt retrieval');
   if(retrievalInfo.agencyRequired)retrieve.append(el('p','hint','Airline excludes agency-issued tickets from its receipt portal; use booking agency for the purchase receipt.'));
   for(const [i,entry] of [retrievalInfo.primary,retrievalInfo.alternate].filter(Boolean).entries()){
-   retrieve.append(actionLink(entry,say,i===0),el('p','hint',entry.hint));
+   retrieve.append(actionLink(entry,say,i===0),el('p','hint',(entry.identifier?'Copies '+ID_LABELS[entry.identifier.kind]+': '+entry.identifier.value+' · ':'')+entry.hint));
    if(entry.help){const a=el('a','',entry.name+' receipt help');a.href=entry.help;a.target='_blank';a.rel='noopener noreferrer';retrieve.append(a);}
   }
   if(!retrievalInfo.primary)retrieve.append(el('p','hint','Locate the merchant in your booking histories, email or statements. Add the details above.'));

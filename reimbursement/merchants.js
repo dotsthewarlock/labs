@@ -13,8 +13,8 @@ export const AGENCIES={
  'Capital One Travel':{name:'Capital One Travel',label:'My Trips',url:'https://travel.capitalone.com/',hint:'Sign in and locate the trip; request official purchase receipt.',preferred:'agency_reference'},
  'Amex Travel':{name:'Amex Travel',label:'Manage My Bookings',url:'https://www.americanexpress.com/en-ca/travel/',hint:'Open Manage My Bookings and locate the receipt or itinerary.',preferred:'booking_reference'}
 };
-export const ID_KINDS=['confirmation','booking_reference','agency_reference','ticket','folio','invoice','receipt'];
-export const ID_LABELS={confirmation:'Confirmation',booking_reference:'Booking reference',agency_reference:'Agency reference',ticket:'Ticket',folio:'Folio',invoice:'Invoice',receipt:'Receipt'};
+export const ID_KINDS=['confirmation','booking_reference','agency_reference','ticket','historical_ticket','folio','folio_window','invoice','receipt','room','suite','floor','online_booking'];
+export const ID_LABELS={confirmation:'Confirmation',booking_reference:'Booking reference',agency_reference:'Agency reference',ticket:'Ticket number',historical_ticket:'Earlier / exchanged ticket',folio:'Folio number',folio_window:'Folio ID / window',invoice:'Invoice',receipt:'Receipt',room:'Room number',suite:'Suite number',floor:'Floor',online_booking:'Online booking number'};
 export function providerFor(merchant){
  const s=(merchant||'').toLowerCase().trim();
  if(s.includes('delta'))return 'delta';if(s.includes('american airlines'))return 'american';
@@ -42,11 +42,17 @@ export function retrieval(r){
  const p=Object.hasOwn(PROVIDERS,r.provider_id)?PROVIDERS[r.provider_id]:null;
  const a=Object.hasOwn(AGENCIES,r.booking_agency)?AGENCIES[r.booking_agency]:null;
  const ids=r.booking_identifiers||[];
- const pick=entry=>ids.find(x=>x.kind===(entry.preferred||'confirmation'))||ids.find(x=>x.kind==='confirmation')||ids[0]||null;
- const make=(entry,role)=>entry?{...entry,role,identifier:pick(entry)}:null;
+ const pick=(entry,role)=>{
+  const kinds=role==='agency'?['agency_reference','online_booking','booking_reference']:r.category==='hotel'?['confirmation','folio','booking_reference','invoice']:entry.preferred==='ticket'?['ticket','confirmation']:['confirmation','ticket'];
+  for(const kind of kinds){const x=ids.find(x=>x.kind===kind);if(x)return x;}return null;
+ };
+ const make=(entry,role)=>entry?{...entry,role,identifier:pick(entry,role)}:null;
  // AA explicitly excludes third-party tickets; prioritize actual issuer for acquisition.
  const agencyRequired=r.provider_id==='american'&&a;
  const primary=agencyRequired?make(a,'agency'):make(p,'provider')||make(a,'agency');
  const alternate=agencyRequired?make(p,'provider'):p&&a?make(a,'agency'):null;
  return {primary,alternate,agencyRequired:!!agencyRequired};
 }
+
+export const identifierKey=x=>['ticket','historical_ticket'].includes(x.kind)?'ticket:'+x.value.replace(/[\s-]/g,''):(['confirmation','booking_reference','agency_reference'].includes(x.kind)?'reference':x.kind)+':'+x.value.trim().toUpperCase();
+export function primaryConfirmation(ids){return ids.find(x=>x.kind==='confirmation')?.value||null;}

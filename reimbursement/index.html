@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r2c"><link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r2c">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r21"><link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r21">
 <title>Reimbursement | Labs</title>
 </head>
 <body><main>
-<header class="topbar"><div><a class="breadcrumb" href="../">Labs</a><h1>Reimbursement</h1></div><div class="header-end"><span class="version">R2</span><button id="workspace" type="button" aria-haspopup="dialog" aria-label="Workspace settings"><span aria-hidden="true">⋮</span> <span class="workspace-label">Workspace</span></button></div></header>
+<header class="topbar"><div><a class="breadcrumb" href="../">Labs</a><h1>Reimbursement</h1></div><div class="header-end"><span class="version">R2.1</span><button id="workspace" type="button" aria-haspopup="dialog" aria-label="Workspace settings"><span aria-hidden="true">⋮</span> <span class="workspace-label">Workspace</span></button></div></header>
 <p id="error" role="alert" hidden></p>
 <section id="empty" class="empty surface"><h2>Start your workspace</h2><p>Import a private reimbursement JSON file or a backup. Records and working notes stay in this browser.</p><button id="firstImport" class="primary" type="button">Import JSON</button></section>
 <section id="dashboard" hidden aria-label="Reimbursement dashboard">
@@ -28,9 +28,8 @@
 <dialog id="bookingDialog"><div class="dialog-heading"><h2>Resolve booking</h2><button data-close type="button" aria-label="Close booking editor">×</button></div><p class="muted">Add details from your own records. This does not mark a receipt acquired.</p><form id="bookingForm"><div class="booking-fields">
 <label class="field"><span>Merchant / property</span><input id="editMerchant" maxlength="240"></label>
 <label class="field"><span>Booking agency (optional)</span><input id="editAgency" maxlength="120" list="agencies"></label><datalist id="agencies"><option value="Capital One Travel"><option value="Amex Travel"></datalist>
-<label class="field"><span>Confirmation</span><input id="editConfirmation" maxlength="120"></label>
-<label class="field"><span>Additional identifier type</span><select id="editIdentifierKind"><option value="ticket">Ticket</option><option value="folio">Folio</option><option value="agency_reference">Agency reference</option><option value="booking_reference">Booking reference</option><option value="invoice">Invoice</option><option value="receipt">Receipt</option></select></label>
-<label class="field"><span>Additional identifier</span><input id="editIdentifier" maxlength="120"></label>
+<label class="field"><span>Primary confirmation</span><input id="editConfirmation" maxlength="120"></label>
+<fieldset class="identifier-editor"><legend>Additional identifiers</legend><div id="editIdentifiers"></div><div class="identifier-edit-row"><label class="field"><span>Identifier type</span><select id="editIdentifierKind"></select></label><label class="field"><span>Identifier value</span><input id="editIdentifier" maxlength="120"></label><button id="addIdentifier" type="button">Add</button></div></fieldset>
 <label class="field"><span>Travel start</span><input id="editStart" type="date" required></label><label class="field"><span>Travel end</span><input id="editEnd" type="date" required></label>
 <label class="field"><span>Date precision</span><select id="editPrecision"><option value="confirmed">Confirmed</option><option value="search_window">Search window</option></select></label>
 <label class="field"><span>Purchase date</span><input id="editPurchase" type="date"></label>
@@ -39,4 +38,4 @@
 <label class="field"><span>Amount basis</span><select id="editBasis"><option value="estimated">Estimated</option><option value="documented">Documented</option></select></label>
 </div><label class="check"><input id="editLocated" type="checkbox"> Booking located; official receipt still needed</label><p id="bookingError" role="alert" hidden></p><button class="primary" type="submit">Save booking details</button></form></dialog>
 <footer>Purchase values are not reimbursement entitlements. Confirm employer eligibility separately.</footer>
-</main><script type="module" src="./app.js?v=20261203-reimbursement-r2c"></script></body></html>
+</main><script type="module" src="./app.js?v=20261203-reimbursement-r21"></script></body></html>
