@@ -1,8 +1,8 @@
 // Shared decision labels, icons and controls; mutation remains in the controller/model.
-import {el,button,icon} from '../shared/ui.js?v=20261201-r12';
-import {allocated} from './model.js?v=20261201-r12';
-import {lineStatus} from './status.js?v=20261201-r12';
-import {visibleStatusKeys} from './dashboard.js?v=20261201-r12';
+import {el,button,icon} from '../shared/ui.js?v=20261202-r13';
+import {allocated} from './model.js?v=20261202-r13';
+import {lineStatus} from './status.js?v=20261202-r13';
+import {visibleStatusKeys} from './dashboard.js?v=20261202-r13';
 const names={review:'Review',keep:'Keep',return:'Return',prepared:'Prepared',received:'Received',returned:'Previously returned'};
 function flag(k,label){const n=el('span','decision-flag flag-'+k);n.append(icon(k,16),el('span','',label));return n}
 export function statusSummary(counts){const n=el('div','decision-status');for(const [k,count] of Object.entries(counts)){if(count)n.append(flag(k,count+' '+names[k]))}return n}
