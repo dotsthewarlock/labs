@@ -140,7 +140,8 @@ async function prepareMarket(env,origin,country){
  return p;
 }
 async function stepMarket(env,p,budget){
- if(p.blocked||budget.left<=0)return false;
+ if(p.blocked||budget.stop||budget.left<=0)return false;
+ if(!p.attempted){const now=Date.now(),f=failureState(await readCache(p.keys.failure),p.country,now),m=await readCache(p.keys.marker);if(f&&now<f.retryAt){p.error=f.error;p.blocked=true;if(f.error==="upstream_http_429")budget.stop=true;return false}if(m?.version===1&&m.country===p.country&&Number.isSafeInteger(m.until)&&m.until>now&&m.until<=now+INFLIGHT_TTL*1000){p.recovery=recoveryState(await readCache(p.keys.recovery),p.country,now)||p.recovery;p.error="upstream_inflight";p.blocked=true;return false}}
  const ids=p.recovery?nextIds(p.recovery,Date.now()):null;
  if(ids&&!ids.length){p.blocked=true;return false}
  const {country,keys}=p,start=Date.now(),event={market:country,type:ids?"filtered":"country",requested_count:ids?.length||0,returned_count:0,tier_count:0,missing_count:0,next_batch_size:p.recovery?.batchSize||25,code:"rates_unavailable",duration_ms:0};
@@ -180,6 +181,7 @@ async function stepMarket(env,p,budget){
   return true;
  }catch(e){
   p.error=diagnostic(e);p.blocked=true;event.code=p.error;
+  if(["upstream_http_429","upstream_http_401","upstream_http_403","upstream_throttled"].includes(p.error))budget.stop=true;
   await rememberFailure(keys,p.failure,country,p.error,e?.retryAt||0);
   return false;
  }finally{event.duration_ms=Math.min(60000,Math.max(0,Date.now()-start));p.events.push(event)}
@@ -187,10 +189,11 @@ async function stepMarket(env,p,budget){
 function collisions(a,b){const cards=new Set(a.rates.map(r=>r.card_type_id)),tiers=new Set(a.rates.flatMap(r=>r.tiers.map(t=>t.tier_id)));return b.rates.some(r=>cards.has(r.card_type_id)||r.tiers.some(t=>tiers.has(t.tier_id)))}
 function allCandidateRates(p){return {rates:[...(p.next?.rates||p.old?.rates||[]),...(p.recovery?.entries||[])]}}
 async function loadRates(env,origin){
- const parts=await Promise.all(MARKETS.map(c=>prepareMarket(env,origin,c))),budget={left:3};
+ const parts=await Promise.all(MARKETS.map(c=>prepareMarket(env,origin,c))),budget={left:3,stop:false};
+ if(parts.some(p=>p.failure?.error==="upstream_http_429"&&Date.now()<p.failure.retryAt))budget.stop=true;
  // First give each market one opportunity, then spend the remaining shared budget.
  for(const p of parts)await stepMarket(env,p,budget);
- while(budget.left>0){const before=budget.left;for(const p of parts)if(budget.left>0)await stepMarket(env,p,budget);if(before===budget.left)break}
+ while(budget.left>0&&!budget.stop){const before=budget.left;for(const p of parts)if(budget.left>0)await stepMarket(env,p,budget);if(before===budget.left)break}
  if(collisions(allCandidateRates(parts[0]),allCandidateRates(parts[1]))){
   for(const p of parts){p.next=null;p.recovery=p.previousRecovery;p.dirty=false;p.error="schema_cross_market_conflict";await rememberFailure(p.keys,p.failure,p.country,p.error)}
   if(collisions(viewMarket(parts[0]),viewMarket(parts[1])))for(const p of parts){p.old=null;p.recovery=null}
