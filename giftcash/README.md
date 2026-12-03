@@ -11,3 +11,6 @@ Owner login and real CA/US data validation required. Test exact boundaries, mobi
 
 ## Integration recovery (v1.0.2)
 Owner screenshot confirms UI loads but rates returned generic HTTP 503. Distinguish fixed upstream status/transport/content/schema error codes (never response body or secret). If combined response omits a market, retry explicitly scoped CA/US reads. Private guard unchanged. Live success remains unverified.
+
+## Transport compatibility recovery (v1.0.3)
+Observed upstream_network from private owner browser. Worker uses manual redirect mode instead of redirect:error (latter requires fetch_redirect_error on this compatibility date). Never follows redirects or forwards credentials. Replaces AbortSignal.timeout with explicit AbortController timeout and exposes only allowlisted transport diagnostic codes. Live acceptance remains pending.

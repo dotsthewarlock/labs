@@ -17,11 +17,20 @@ function sanitize(raw,now=new Date().toISOString()){
 
 import { site } from "./site.js";
 let inflight;
-const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market']);
-function diagnostic(e){const m=e?.message;return safeErrors.has(m)||/^upstream_http_[1-5][0-9]{2}$/.test(m||'')?m:'rates_unavailable'}
+const safeErrors=new Set(['upstream_throttled','upstream_timeout','upstream_network','upstream_dns','upstream_tls','upstream_connection','upstream_fetch_type_error','upstream_non_json','upstream_invalid_json','upstream_invalid_market','schema_incomplete_markets','schema_invalid_retailer','schema_invalid_tier','schema_empty_market']);
+function diagnostic(e){const m=e?.message;return safeErrors.has(m)||/^upstream_(?:http|redirect)_[1-5][0-9]{2}$/.test(m||'')?m:'rates_unavailable'}
+function classifyNetwork(e){
+ const m=String(e?.message||'').toLowerCase();
+ if(m.includes('dns')||m.includes('resolve host')||m.includes('nxdomain'))return 'upstream_dns';
+ if(m.includes('tls')||m.includes('certificate')||m.includes('ssl'))return 'upstream_tls';
+ if(m.includes('connection refused')||m.includes('connection reset')||m.includes('network connection lost'))return 'upstream_connection';
+ if(e?.name==='TypeError')return 'upstream_fetch_type_error';
+ return 'upstream_network';
+}
 async function requestRates(env,country){
- const url='https://api.giftcash.com/gc-api-rates'+(country?'?country='+country:'');let res;
- try{res=await fetch(url,{headers:{Authorization:'Bearer '+env.GIFTCASH_API_KEY,Accept:'application/json'},signal:AbortSignal.timeout(10000),redirect:'error'})}catch(e){throw Error(e?.name==='TimeoutError'||e?.name==='AbortError'?'upstream_timeout':'upstream_network')}
+ const url='https://api.giftcash.com/gc-api-rates'+(country?'?country='+country:'');let res;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),10000);
+ try{res=await fetch(url,{headers:{Authorization:'Bearer '+env.GIFTCASH_API_KEY,Accept:'application/json'},signal:controller.signal,redirect:'manual'})}catch(e){throw Error(e?.name==='TimeoutError'||e?.name==='AbortError'?'upstream_timeout':classifyNetwork(e))}finally{clearTimeout(timer)}
+ if([301,302,303,307,308].includes(res.status))throw Error('upstream_redirect_'+res.status);
  if(!res.ok)throw Error('upstream_http_'+res.status);
  if(!res.headers.get('Content-Type')?.toLowerCase().includes('application/json'))throw Error('upstream_non_json');
  try{return await res.json()}catch{throw Error('upstream_invalid_json')}
