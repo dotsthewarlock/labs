@@ -1,0 +1,42 @@
+name: GiftCash v1.2.0 discovery acceptance
+on:
+  push:
+    branches: [giftcash-v120-validation]
+    paths: ['tools/giftcash-v120-*','.github/workflows/giftcash-v120-validation.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Source and fixture preflight
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check tools/giftcash-v120-runtime.mjs
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          f=json.loads(pathlib.Path('tools/giftcash-v120-fixture.json').read_text())
+          for modules in f.values():
+              for name,source in modules.items():
+                  subprocess.run(['node','--input-type=module','--check'],input=source,text=True,check=True)
+          PY
+      - name: Provision accepted pinned runtime
+        run: |
+          mkdir -p /tmp/giftcash-v120-runtime
+          cd /tmp/giftcash-v120-runtime
+          cat > package.json <<'JSON'
+          {"private":true,"dependencies":{"miniflare":"5.20261123.1-beta"},"overrides":{"sharp":"0.35.5","undici":"7.30.2","ws":"8.23.0"}}
+          JSON
+          npm install --ignore-scripts --no-fund --no-audit --registry=https://registry.npmjs.org
+          npm audit --audit-level=low --registry=https://registry.npmjs.org
+          cp "$GITHUB_WORKSPACE/tools/giftcash-v120-runtime.mjs" acceptance.mjs
+      - name: Actual workerd shared budget and discovery
+        run: timeout 120s node /tmp/giftcash-v120-runtime/acceptance.mjs "$GITHUB_WORKSPACE/tools/giftcash-v120-fixture.json"
