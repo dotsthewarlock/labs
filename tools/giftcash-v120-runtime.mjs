@@ -47,7 +47,7 @@ for(const [mode,code] of [['reject200','http_error'],['saturate200','saturated']
 }
 
 function usTiers(id){const n=Number(id.slice(-12));return n===1000||n===1001?8:n===1002||n===1200?3:4}
-const CK='__giftcash_recovery_v4_US',CAK='__giftcash_snapshot_v4_CA',FK='__giftcash_failure_v113_US';
+const CK='__giftcash_recovery_v4_US',CAK='__giftcash_snapshot_v4_CA',FK='__giftcash_failure_v113_US',MK='__giftcash_attempt_v113_US';
 function cleanRow(c,id,n,at){const r=row(c,id,n);return {...r,retailer_id:null,updated_at:null,fetched_at:at,tiers:r.tiers.map(t=>({...t,effective_rate_percent:t.rate_percent,effective_from:null,effective_to:null}))}}
 function recovery({size=350,known=size,age=360000,batchSize=50,policy,tiers=usTiers}={}){const now=Date.now(),at=new Date(now-age).toISOString(),ids=Array.from({length:size},(_,i)=>uuid(1000+i));return {version:1,country:'US',ids,discoveredAt:now-age-1000,batchSize,...(policy===undefined?{}:{batchPolicy:{version:1,limit:policy}}),entries:ids.slice(0,known).map(id=>cleanRow('US',id,tiers(id),at))}}
 function caSnapshot(age=360000){const at=new Date(Date.now()-age).toISOString();return {schema_version:2,retrieval_version:3,country:'CA',fetched_at:at,rates:Array.from({length:41},(_,i)=>cleanRow('CA',uuid(100+i),i===40?3:4,at))}}
@@ -62,6 +62,7 @@ e=await env('production350');try{
 e=await env('production350',true);try{await e.seed({[CK]:acceptedState,[CAK]:caSnapshot(0)});const r=await e.ok(e.get('/rates'));assert.equal(r.markets.US.validated_count,350);assert.equal(r.markets.US.coverage,'partial_known_ids');assert.equal(e.calls.length,0);pass('actual v1.1.9 rollback reader accepts additive cache and fresh rows')}finally{await e.mf.dispose()}
 e=await env('production350');try{
  const first=await e.ok(e.get('/rates'));assert.deepEqual(counts(e),[['CA',0],['US',0],['US',200]]);assert.equal(first.markets.US.validated_count,200);assert.equal(first.markets.US.known_count,350);assert.equal(first.retrieval_diagnostics[2].unknown_estimate_count,200);
+ const suppressed=await e.ok(e.get('/rates'));assert.equal(suppressed.markets.US.validated_count,200);assert.equal(e.calls.length,3);await e.seed({[MK]:{version:1,country:'US',until:Date.now()-1000}});
  const next=await e.ok(e.get('/rates'));assert.deepEqual(counts(e),[['CA',0],['US',0],['US',200],['US',150]]);assert.equal(next.markets.US.validated_count,350);assert.equal(next.markets.US.rates.reduce((a,x)=>a+x.tiers.length,0),1406);pass('cold discovery staged 200 then 150 without rediscovery');
 }finally{await e.mf.dispose()}
 e=await env('production350');try{
@@ -75,7 +76,7 @@ for(const [mode,code] of [['productionReject','upstream_http_400'],['productionS
  const old=recovery();await e.seed({[CK]:old,[CAK]:caSnapshot(0)});const first=await e.ok(e.get('/rates'));assert.deepEqual(counts(e),[['US',200]]);assert.equal(first.markets.US.status,'stale');assert.equal(first.markets.US.error,code);assert.equal(first.markets.US.validated_count,350);assert.equal(first.markets.US.fetched_at,old.entries[0].fetched_at);
  const state=await e.cache(CK),failure=await e.cache(FK);assert.equal(state.batchPolicy.limit,50);assert.equal(state.entries.length,old.entries.length);for(let i=0;i<old.entries.length;i++){assert.equal(state.entries[i].card_type_id,old.entries[i].card_type_id);assert.equal(state.entries[i].fetched_at,old.entries[i].fetched_at);assert.deepEqual(state.entries[i].tiers.map(t=>[t.tier_id,t.effective_rate_percent]),old.entries[i].tiers.map(t=>[t.tier_id,t.effective_rate_percent]))}
  assert.ok(failure.retryAt>Date.now());await e.get('/rates');assert.equal(e.calls.length,1);
- await e.seed({[FK]:{...failure,at:Date.now()-360000,retryAt:Date.now()-1000}});e.setMode('production350');
+ await e.seed({[FK]:{...failure,at:Date.now()-360000,retryAt:Date.now()-1000},[MK]:{version:1,country:'US',until:Date.now()-1000}});e.setMode('production350');
  await e.get('/rates');assert.deepEqual(counts(e),[['US',200],['US',50],['US',50],['US',50]]);assert.equal((await e.cache(CK)).batchPolicy.limit,50);pass('large '+mode+' preserves rows, stops, cooldown then persistent 50 fallback');
  }finally{await e.mf.dispose()}
 }
