@@ -136,11 +136,22 @@ function experimentInspect(raw,country,requested=null){
  if(count<SATURATION)sanitize(raw,country);
  return {ids:[...ids].sort(),count,saturated:count>=SATURATION};
 }
+async function exactExperimentConfirmation(req){
+ const expected=new TextEncoder().encode("confirm=once");
+ if(!req.body)return false;
+ const reader=req.body.getReader();let pos=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)return pos===expected.length;
+  for(const byte of value){if(pos>=expected.length||byte!==expected[pos++]){await reader.cancel();return false}}
+ }}catch{return false}finally{reader.releaseLock()}
+}
 async function experiment(req,env,origin){
  if(new URL(req.url).search)return json({error:"not_found"},404);
- if(req.method==="GET")return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><title>GiftCash one-time US experiment</title><h1>GiftCash one-time US experiment</h1><p>Submit once only. Do not refresh or resubmit. At most three read-only API calls. Close other dashboard tabs. Save the JSON result and return it to the release operator for immediate rollback.</p><form method="post" action="/diagnostic-v114-once"><button name="confirm" value="once">Run experiment once</button></form></html>',{headers:{...BASE,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":BASE["Content-Security-Policy"].replace("form-action 'none'","form-action 'self'")}});
+ if(req.method==="GET")return new Response('<!doctype html><html lang="en"><meta charset="utf-8"><title>GiftCash one-time US experiment</title><h1>GiftCash one-time US experiment</h1><p>Submit once only. Do not refresh or resubmit. At most three read-only API calls. Close other dashboard tabs. Save the JSON result and return it to the release operator for immediate rollback.</p><form method="post" action="/diagnostic-v114-once"><button name="confirm" value="once">Run experiment once</button></form></html>',{headers:{...BASE,"Content-Type":"text/html; charset=utf-8","Referrer-Policy":"same-origin","Content-Security-Policy":BASE["Content-Security-Policy"].replace("form-action 'none'","form-action 'self'")}});
  if(req.method!=="POST")return json({error:"method_not_allowed"},405,{Allow:"GET, POST"});
- if(req.headers.get("Origin")!==origin||!req.headers.get("Content-Type")?.startsWith("application/x-www-form-urlencoded")||req.headers.get("Content-Length")!=="12"||await req.text()!=="confirm=once")return json({error:"experiment_invalid_confirmation"},403);
+ // Browser forms may omit Content-Length; require exact origin, type and bounded body.
+ if(req.headers.get("Origin")!==origin)return json({error:"experiment_invalid_confirmation",reason:"origin"},403);
+ if(req.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase()!=="application/x-www-form-urlencoded")return json({error:"experiment_invalid_confirmation",reason:"content_type"},403);
+ if(!await exactExperimentConfirmation(req))return json({error:"experiment_invalid_confirmation",reason:"body"},403);
  if(env.PRIVATE_RATES_ENABLED!=="true"||!env.GIFTCASH_API_KEY||!env.RATE_LIMITER)return json({error:"service_not_enabled"},503);
  const country="US",keys=marketKeys(origin,country),marker=new Request(origin+"/__giftcash_v114_once"),events=[];
  let calls=0,filterDemonstrated=false,stop="budget_exhausted",failure=null;

@@ -11,7 +11,7 @@ const big=raw(Array.from({length:100},(_,i)=>row(i,10)));
 const response=x=>new Response(JSON.stringify(x),{headers:{"Content-Type":"application/json"}});
 const env={PRIVATE_ORIGIN:origin,OWNER_EMAIL:"fixture@example.invalid",PRIVATE_RATES_ENABLED:"true",GIFTCASH_API_KEY:"synthetic",RATE_LIMITER:{limit:async()=>({success:true})}};
 const ctx={access:{getIdentity:async()=>({email:env.OWNER_EMAIL})}};
-const post=()=>new Request(origin+path,{method:"POST",headers:{Origin:origin,"Content-Type":"application/x-www-form-urlencoded","Content-Length":"12"},body:"confirm=once"});
+const post=()=>new Request(origin+path,{method:"POST",headers:{Origin:origin,"Content-Type":"application/x-www-form-urlencoded" },body:"confirm=once"});
 let calls=[],cache=new Map(),mode="success";
 globalThis.caches={default:{match:async k=>cache.get(k.url)?.clone(),put:async(k,v)=>{cache.set(k.url,v.clone())},delete:async k=>cache.delete(k.url)}};
 globalThis.fetch=async url=>{const u=new URL(url);calls.push(u);const ids=u.searchParams.get("card_type_ids")?.split(",");if(!ids)return response(big);
@@ -22,6 +22,10 @@ const run=async()=>{const r=await worker.fetch(post(),env,ctx);return {status:r.
 assert.equal((await worker.fetch(new Request(origin+path),env,{})).status,403);assert.equal(calls.length,0);
 assert.equal((await worker.fetch(new Request(origin+path),env,ctx)).status,200);assert.equal(calls.length,0);
 assert.equal(await (await worker.fetch(new Request(origin+"/"),env,ctx)).text(),"unchanged");
+for(const [headers,body,reason] of [[{Origin:"null","Content-Type":"application/x-www-form-urlencoded"},"confirm=once","origin"],[{Origin:"https://other.example","Content-Type":"application/x-www-form-urlencoded"},"confirm=once","origin"],[{Origin:origin,"Content-Type":"text/plain"},"confirm=once","content_type"],[{Origin:origin,"Content-Type":"application/x-www-form-urlencoded"},"confirm=once&extra=1","body"]]){
+ const rejected=await worker.fetch(new Request(origin+path,{method:"POST",headers,body}),env,ctx);assert.equal(rejected.status,403);assert.equal((await rejected.json()).reason,reason)
+}
+assert.equal(calls.length,0);
 let r=await run();assert.equal(r.status,200);assert.equal(r.body.requests_attempted,3);assert.equal(r.body.filter_demonstrated,true);assert.equal(r.body.stop,"validated_batches");assert.equal(calls[1].searchParams.get("card_type_ids").split(",").length,25);assert.equal(calls[2].searchParams.get("card_type_ids").split(",").length,50);assert.ok(!JSON.stringify(r.body).includes(id(0)));assert.ok(!JSON.stringify(r.body).includes("synthetic"));
 cache.delete(origin+"/__giftcash_failure_v113_US");cache.delete(origin+"/__giftcash_attempt_v113_US");r=await run();assert.equal(r.body.stop,"experiment_already_claimed");assert.equal(calls.length,3);
 cache.clear();calls=[];mode="ignored";r=await run();assert.equal(r.body.stop,"experiment_id_mismatch");assert.equal(r.body.requests_attempted,2);assert.equal(r.body.filter_demonstrated,false);
