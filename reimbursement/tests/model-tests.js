@@ -1,0 +1,25 @@
+import {validate,parse,merge,visible,counts,money,MAX_BYTES} from '../model.js?v=20261203-reimbursement-r1';
+const row=(id='TEST-A',date='2025-01-02')=>({id,confirmation:'TEST123',merchant:'Example Airline',event:'Example Event',location:'Example City',category:'airfare',route:'AAA-BBB',purchase_date:'2025-01-01',travel_start:date,travel_end:date,date_precision:'confirmed',amount:100,currency:'USD',amount_basis:'documented',document_status:'available',claim_status:'unverified',references:['example.pdf'],identifiers:['Example ticket'],details:'Synthetic only',notes:''});
+const ws=(...records)=>({schema_version:1,dataset_id:'synthetic-test',records});
+const result=document.getElementById('result');
+function test(name,fn){try{if(!fn())throw new Error('assertion');result.textContent+='PASS '+name+'\n';}catch(e){result.textContent+='FAIL '+name+' '+e.message+'\n';}}
+const rejects=f=>{try{f();return false}catch{return true}};
+test('valid input',()=>validate(ws(row())).records.length===1);
+test('invalid JSON',()=>rejects(()=>parse('{')));
+test('oversized JSON',()=>rejects(()=>parse('x'.repeat(MAX_BYTES+1))));
+test('wrong schema',()=>rejects(()=>validate({...ws(row()),schema_version:2})));
+test('unknown sensitive field rejected',()=>rejects(()=>validate(ws({...row(),passenger_name:'Synthetic'}))));
+test('duplicate id',()=>rejects(()=>validate(ws(row(),row()))));
+test('invalid amount',()=>rejects(()=>validate(ws({...row(),amount:-1})))&&rejects(()=>validate(ws({...row(),amount:Infinity}))));
+test('currency mismatch',()=>rejects(()=>validate(ws({...row(),currency:null}))));
+test('invalid date',()=>rejects(()=>validate(ws(row('TEST-B','2025-02-30')))));
+test('date range',()=>rejects(()=>validate(ws({...row(),travel_end:'2025-01-01'}))));
+test('missing amount',()=>money(validate(ws({...row(),amount:null,currency:null,amount_basis:'unknown'})).records[0])==='TBD');
+test('currency display',()=>money({...row(),currency:'CAD'})==='CAD 100.00');
+test('filter and order',()=>visible([row('TEST-C','2025-02-01'),{...row(),document_status:'missing'}]).map(x=>x.id).join()==='TEST-A');
+test('ascending dates',()=>visible([row('TEST-B','2025-02-01'),row()],{outstanding:false})[0].id==='TEST-A');
+test('search identifiers',()=>visible([row()],{outstanding:false,query:'example ticket'}).length===1);
+test('merge preservation and review',()=>{const old=ws({...row(),notes:'kept',document_status:'missing',claim_status:'submitted'},row('TEST-RETAIN'));const n=ws({...row(),amount:120},row('TEST-NEW'));const m=merge(old,n);return m.conflicts.some(x=>x.key==='amount')&&m.state.records.length===3&&m.state.records[0].notes==='kept'&&m.state.records[0].claim_status==='submitted'&&m.state.records[0].document_status==='missing'&&m.state.records[0].amount===120;});
+test('dataset mismatch rejected',()=>rejects(()=>merge(ws(row()),{...ws(row()),dataset_id:'different'})));
+test('status independence',()=>counts([{...row(),document_status:'missing',claim_status:'reimbursed'}]).missing===1);
+test('round trip',()=>JSON.stringify(parse(JSON.stringify(validate(ws(row())))))===JSON.stringify(validate(ws(row()))));

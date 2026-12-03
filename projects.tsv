@@ -1,2 +1,3 @@
 title	path	description	status
 Decathlon Return Manager	decathlon/	Review purchases, organize returns and estimate refunds.	ready
+Reimbursement Dashboard	reimbursement/	Collect receipts and track reimbursement locally from private JSON.	ready

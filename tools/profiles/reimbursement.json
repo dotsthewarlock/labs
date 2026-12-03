@@ -1,0 +1,11 @@
+{
+  "paths": [
+    "reimbursement",
+    "shared"
+  ],
+  "entry": "reimbursement/index.html",
+  "regression": "reimbursement/tests.html",
+  "versioned": true,
+  "smoke": "reimbursement",
+  "minimumTests": 19
+}

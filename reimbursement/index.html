@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r1">
+<link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r1">
+<title>Reimbursement | Labs</title>
+</head>
+<body>
+<main>
+<header class="bar"><div><a href="../">Labs</a><h1>Reimbursement</h1><p class="muted">Receipt collection and claim tracking</p></div><span class="chip">R1</span></header>
+<section class="card workspace" aria-label="Local workspace">
+<div class="row"><label class="file primary import-label">Import JSON<input id="importFile" type="file" accept=".json,application/json" aria-label="Import private JSON"></label><button id="export" type="button" disabled>Export backup</button><button id="clear" type="button" disabled>Clear local data</button></div>
+<p class="muted privacy">Files are read on this device, not uploaded. Browser storage is not encrypted or shared between devices. Export backups before clearing or changing browsers.</p>
+<p id="notice" role="status" aria-live="polite"></p><p id="error" role="alert" hidden></p>
+</section>
+<section id="empty" class="card empty"><h2>Start with a private JSON file</h2><p>Import a version 1 reimbursement dataset or workspace backup. No sample records or personal data are loaded automatically.</p></section>
+<section id="dashboard" hidden aria-label="Reimbursement dashboard">
+<div id="summary" class="summary" aria-label="Summary"></div>
+<div class="card controls">
+<div class="row"><div class="toggle" aria-label="Document filter"><button id="outstanding" type="button" aria-pressed="true">Outstanding</button><button id="all" type="button" aria-pressed="false">All records</button></div><label class="field search"><span class="muted">Search records</span><input id="search" type="search" placeholder="Confirmation, event, merchant..."></label><label class="field"><span class="muted">Sort</span><select id="sort"><option value="asc">Oldest first</option><option value="desc">Newest first</option></select></label></div>
+<p id="count" class="muted" aria-live="polite"></p>
+</div>
+<div id="records" aria-label="Expense records"></div>
+</section>
+<dialog id="review"><h2>Review incoming changes</h2><p class="muted">Only source fields will be replaced. Local working notes and statuses will remain. Existing records absent from the import are retained.</p><pre id="changes"></pre><div class="row"><button id="cancelMerge" type="button">Cancel</button><button id="applyMerge" class="primary" type="button">Apply reviewed changes</button></div></dialog>
+<footer class="muted">Document availability does not establish eligibility. Ticket values are not necessarily cash paid. No combined currency totals.</footer>
+</main>
+<script type="module" src="./app.js?v=20261203-reimbursement-r1"></script>
+</body></html>
