@@ -38,7 +38,23 @@ jobs:
           npm ls --all
           # The pinned local runtime is dated November 23; preserve production compatibility settings.
           # Only the test harness uses its supported compatibility date, not deployed code.
-          sed "s/compatibilityDate:'2026-12-02'/compatibilityDate:'2026-11-23'/" "$GITHUB_WORKSPACE/tools/giftcash-v113-runtime.mjs" > acceptance.mjs
+          # Miniflare 5 provides its documented v4-to-v5 options converter.
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          source=(Path(os.environ["GITHUB_WORKSPACE"])/"tools/giftcash-v113-runtime.mjs").read_text()
+          replacements=[
+              ("import { Miniflare }", "import { Miniflare, convertV4MiniflareOptions }"),
+              ("compatibilityDate:'2026-12-02'", "compatibilityDate:'2026-11-23'"),
+              ("new Miniflare({", "new Miniflare(convertV4MiniflareOptions({"),
+              ("}});\nconst get=", "}}));\nconst get=")
+          ]
+          for old,new in replacements:
+              assert source.count(old)==1,old
+              source=source.replace(old,new)
+          Path("acceptance.mjs").write_text(source)
+          PY
+          node --check acceptance.mjs
           grep -F "compatibilityDate:'2026-11-23'" acceptance.mjs
       - name: Execute exact Worker in local workerd runtime
         run: timeout 60s node /tmp/giftcash-runtime/acceptance.mjs "$GITHUB_WORKSPACE/giftcash/worker.js"
