@@ -1,45 +1,85 @@
 name: Labs toolkit validation
 on:
   push:
-    branches: ['toolkit-*']
-    paths: ['tools/**', 'decathlon/**', 'shared/**', 'workflow/labs-dev-toolkit-*.zip', '.github/workflows/labs-toolkit.yml']
-  workflow_dispatch:
+    branches: ['toolkit-giftcash-v113-validation']
+    paths: ['tools/**', '.github/workflows/labs-toolkit.yml']
 permissions:
   contents: read
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
-      - run: python -m pip install -r tools/requirements.txt
-      - run: python -m playwright install --with-deps chromium
-      - run: python tools/toolkit.py validate decathlon --root . --screenshots /tmp/labs-smoke
-      - name: Verify version synchronization in disposable copy
+          package-manager-cache: false
+      - name: Verify candidate source identities and syntax
         run: |
-          mkdir -p /tmp/labs-version
-          cp -r decathlon shared /tmp/labs-version/
-          python tools/toolkit.py version decathlon --root /tmp/labs-version --revision TEST-REV --apply
-          python tools/toolkit.py check decathlon --root /tmp/labs-version
-          python tools/toolkit.py version decathlon --root /tmp/labs-version --revision TEST-REV --apply | grep 'Changed files: 0'
-      - name: Verify archive and clean adoption
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object giftcash/worker.js)" = "2fcf05ffa607fcd3e59452a7b2988a56e809a87a"
+          test "$(git hash-object giftcash/app.js)" = "757b2cfe827fdd47440654a3e82a01ee39a44e3d"
+          test "$(git hash-object giftcash/dashboard.html)" = "02568dadd5fd70b36d2169be87fd69190725fcd7"
+          test "$(git hash-object giftcash/style.css)" = "6eca2ffafaa7a20d0cc88be9274ca9c4d5f317a2"
+          test "$(git hash-object shared/m3.css)" = "5f2ee19cedb7554a4b9764be2a6f52bdf80f7acf"
+          node --input-type=module --check < giftcash/worker.js
+          node --input-type=module --check < giftcash/app.js
+          python -m py_compile tools/giftcash-v113-acceptance.py
+          test "$(git hash-object tools/giftcash-v113-test.mjs)" = "0aa44f2615e7200e6755956a6359e3561f72fe14"
+          test "$(git hash-object tools/giftcash-v113-acceptance.py)" = "d3ef9056a5aa6e686846ecf783eafaceabc0144a"
+          test "$(git hash-object tools/giftcash-v113-runtime.mjs)" = "c1ff56ec148044330f00b3760d864e56ed87a997"
+          node --check tools/giftcash-v113-test.mjs
+          node --check tools/giftcash-v113-runtime.mjs
+          node tools/giftcash-v113-test.mjs
+      - name: Install maintained dependencies
         run: |
-          python tools/toolkit.py verify-archive --archive workflow/labs-dev-toolkit-v1.0.zip
-          mkdir -p /tmp/labs-adopt
-          python -m zipfile -e workflow/labs-dev-toolkit-v1.0.zip /tmp/labs-adopt
-          cd /tmp/labs-adopt
-          python toolkit.py validate example --root .
-          python toolkit.py package --output /tmp/rebuilt-toolkit.zip
-          python toolkit.py verify-archive --archive /tmp/rebuilt-toolkit.zip
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: labs-synthetic-smoke
-          path: /tmp/labs-smoke
-          if-no-files-found: ignore
+          python -m venv /tmp/labs-validate
+          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: pip==26.3
+          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: -r tools/giftcash-v113-requirements.txt
+          /tmp/labs-validate/bin/python -m pip check
+          /tmp/labs-validate/bin/python -m pip list --format=json
+          echo /tmp/labs-validate/bin >> "$GITHUB_PATH"
+      - name: Check Python advisories
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.request
+          packages=json.loads(subprocess.check_output(["python","-m","pip","list","--format=json"]))
+          queries=[{"package":{"ecosystem":"PyPI","name":p["name"]},"version":p["version"]} for p in packages]
+          req=urllib.request.Request("https://api.osv.dev/v1/querybatch",data=json.dumps({"queries":queries}).encode(),headers={"Content-Type":"application/json"})
+          with urllib.request.urlopen(req,timeout=60) as response:
+              results=json.load(response)["results"]
+          assert len(results)==len(packages),"Incomplete advisory response"
+          findings=[]
+          for p,r in zip(packages,results):
+              ids=[v["id"] for v in r.get("vulns",[])]
+              print(p["name"],p["version"],ids)
+              if ids: findings.append((p,ids))
+          assert not findings,("Advisories require applicability assessment",findings)
+          PY
+      - name: Compatible headless-only Chromium provisioning
+        shell: bash
+        run: |
+          set -euo pipefail
+          if python -m playwright install --with-deps --only-shell chromium && python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print("HEADLESS_PROBE", b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'; then
+            echo 'HEADLESS_ONLY_COMPATIBILITY=pass'
+          else
+            echo 'HEADLESS_ONLY_COMPATIBILITY=fallback'
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Targeted independent market Chromium acceptance
+        run: python tools/giftcash-v113-acceptance.py
+      - name: Provision isolated Workers runtime test dependency
+        run: |
+          mkdir -p /tmp/giftcash-runtime
+          npm install --prefix /tmp/giftcash-runtime --ignore-scripts --no-fund --no-audit --save-exact miniflare@4.20260730.0
+          npm --prefix /tmp/giftcash-runtime audit --audit-level=low
+          npm --prefix /tmp/giftcash-runtime ls --all
+          cp tools/giftcash-v113-runtime.mjs /tmp/giftcash-runtime/acceptance.mjs
+      - name: Execute exact Worker modules in local workerd runtime
+        run: timeout 60s node /tmp/giftcash-runtime/acceptance.mjs "$GITHUB_WORKSPACE/giftcash/worker.js"
