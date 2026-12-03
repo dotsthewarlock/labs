@@ -1,10 +1,10 @@
 
-import {$,el,button,link,metric,progress,field,checkbox,money,icon} from '../shared/ui.js?v=20261201-r12';
-import * as M from './model.js?v=20261201-r12';
-import {decisionControls,statusSummary,itemStatus,statusFilters} from './decisions.js?v=20261201-r12';
-import {visibleOrders,requestPhase,deadlineCompare,overviewMetrics,defaultItemView,visibleItems,ITEM_STATUS_KEYS} from './dashboard.js?v=20261201-r12';
+import {$,el,button,link,metric,progress,field,checkbox,money,icon} from '../shared/ui.js?v=20261202-r13';
+import * as M from './model.js?v=20261202-r13';
+import {decisionControls,statusSummary,itemStatus,statusFilters} from './decisions.js?v=20261202-r13';
+import {visibleOrders,requestPhase,deadlineCompare,overviewMetrics,defaultItemView,visibleItems,ITEM_STATUS_KEYS} from './dashboard.js?v=20261202-r13';
 export {visibleOrders};
-import {orderStatus} from './status.js?v=20261201-r12';
+import {orderStatus} from './status.js?v=20261202-r13';
 const SUPPORT='https://decathloncanada.zendesk.com/hc/en-ca/requests/new',ACCOUNT='https://www.decathlon.ca/en/my-account/purchase-history',POLICY='https://decathloncanada.zendesk.com/hc/en-ca/articles/45651747657741--How-to-return-a-standard-product';
 const labels={prepared:'Prepared locally',declared:'Declared',label:'Label obtained',handoff:'Handed off',received:'Received',validated:'Refund validated',credit:'Credit recorded',cancelled:'Cancelled',support:'Support response'};
 const dayLabel=d=>d<0?Math.abs(d)+'d overdue':d===0?'Due today':d+'d left', cad=c=>money(M.dollars(c)), txt=(v,cls='')=>el('small',cls,v), row=(...nodes)=>{const n=el('div','row');n.append(...nodes);return n}, stack=(...nodes)=>{const n=el('div','stack');n.append(...nodes);return n}, note=(v,cls='')=>el('p','notice '+cls,v), divider=()=>el('hr','divider');
