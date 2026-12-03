@@ -1,0 +1,45 @@
+name: Nexus standalone capture lab acceptance
+on:
+  push:
+    branches: ['validate-nexus-capture-lab-023']
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - name: Exact artifact and syntax
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git hash-object nexus-capture-lab/index.html
+          python - <<'PY'
+          from pathlib import Path
+          s=Path('nexus-capture-lab/index.html').read_text()
+          assert "connect-src 'self'" in s and "credentials:'omit'" in s and "redirect:'error'" in s
+          Path('/tmp/capture-lab.js').write_text(s.split('<script>',1)[1].split('</script>',1)[0])
+          PY
+          node --check /tmp/capture-lab.js
+      - name: Maintained pinned browser environment
+        run: |
+          python -m venv /tmp/labs-validate
+          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: pip==26.3
+          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: -r tools/requirements.txt
+          /tmp/labs-validate/bin/python -m pip check
+          echo /tmp/labs-validate/bin >> "$GITHUB_PATH"
+      - name: Bounded headless-only Chromium
+        run: |
+          if python -m playwright install --with-deps --only-shell chromium && python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); assert b.version=="159.0.8154.6"; b.close(); p.stop()'; then
+            echo HEADLESS_ONLY_COMPATIBILITY=pass
+          else
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Standalone actual-origin acceptance
+        run: python tools/nexus-capture-lab-qa.py
