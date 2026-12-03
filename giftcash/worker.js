@@ -1,0 +1,45 @@
+function sanitize(raw,now=new Date().toISOString()){
+ if(!raw||!Array.isArray(raw.rates)||!Array.isArray(raw.countries)||!["CA","US"].every(c=>raw.countries.includes(c)))throw Error("Incomplete markets");
+ const seen=new Set(),tierSeen=new Set();const finite=n=>typeof n==="number"&&Number.isFinite(n);const pct=n=>finite(n)&&n>=0&&n<=100;
+ const rates=raw.rates.map(r=>{
+  if(!r||typeof r.card_type_id!=="string"||seen.has(r.card_type_id)||typeof r.name!=="string"||!r.name.trim()||!["CA","US"].includes(r.country_code)||!["CAD","USD"].includes(r.currency)||typeof r.require_physical!=="boolean"||!Array.isArray(r.tiers)||!r.tiers.length||!(r.estimated_payout_days===null||finite(r.estimated_payout_days)&&r.estimated_payout_days>=0))throw Error("Invalid retailer");
+  seen.add(r.card_type_id);
+  const tiers=r.tiers.map(t=>{
+   if(!t||typeof t.tier_id!=="string"||tierSeen.has(t.tier_id)||!finite(t.min_amount)||!finite(t.max_amount)||t.min_amount<=0||t.max_amount<t.min_amount||!pct(t.standard_rate_percent)||!pct(t.rate_percent)||!(t.bulk_rate_percent===null||pct(t.bulk_rate_percent)))throw Error("Invalid tier");
+   tierSeen.add(t.tier_id);
+   return {tier_id:t.tier_id,min_amount:t.min_amount,max_amount:t.max_amount,standard_rate_percent:t.standard_rate_percent,bulk_rate_percent:t.bulk_rate_percent,effective_rate_percent:t.rate_percent,effective_from:typeof t.effective_from==="string"?t.effective_from:null,effective_to:typeof t.effective_to==="string"?t.effective_to:null};
+  }).sort((a,b)=>a.min_amount-b.min_amount||a.max_amount-b.max_amount);
+  return {card_type_id:r.card_type_id,retailer_id:typeof r.retailer_id==="string"?r.retailer_id:null,name:r.name,country_code:r.country_code,currency:r.currency,require_physical:r.require_physical,estimated_payout_days:r.estimated_payout_days,tiers,updated_at:typeof r.updated_at==="string"?r.updated_at:null};
+ });
+ if(!["CA","US"].every(c=>rates.some(r=>r.country_code===c)))throw Error("Empty market");
+ return {schema_version:1,fetched_at:now,countries:["CA","US"],rates};
+}
+let inflight;
+const FRESH=300000, RETENTION=86400;
+function json(data,status,headers){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...headers}})}
+export default {async fetch(req,env,ctx){
+ const u=new URL(req.url),origin=req.headers.get("Origin"),allow=env.ALLOWED_ORIGIN;
+ const cors=origin===allow?{"Access-Control-Allow-Origin":allow,"Access-Control-Expose-Headers":"X-Rates-Stale, Retry-After","Vary":"Origin"}:{};
+ if(u.pathname!=="/rates"||u.search)return json({error:"not_found"},404,cors);
+ if(!["GET","OPTIONS"].includes(req.method))return json({error:"method_not_allowed"},405,{...cors,Allow:"GET, OPTIONS"});
+ // Fail closed; set the flag only after redistribution permission is established.
+ if(env.PUBLIC_RATES_ENABLED!=="true"||!env.GIFTCASH_API_KEY||!env.RATE_LIMITER||!allow)return json({error:"service_not_enabled"},503,cors);
+ if(origin&&origin!==allow)return json({error:"origin_not_allowed"},403,cors);
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers:{...cors,"Access-Control-Allow-Methods":"GET, OPTIONS"}});
+ const ip=req.headers.get("CF-Connecting-IP")||"unknown";
+ if(!(await env.RATE_LIMITER.limit({key:"client:"+ip})).success)return json({error:"rate_limited"},429,{...cors,"Retry-After":"60"});
+ const cache=caches.default,key=new Request(u.origin+"/__giftcash_snapshot_v1");
+ let old=null;try{const hit=await cache.match(key);if(hit)old=await hit.json()}catch{}
+ if(old&&Date.now()-Date.parse(old.fetched_at)<FRESH)return json(old,200,cors);
+ try{
+  if(!inflight)inflight=(async()=>{
+   if(!(await env.RATE_LIMITER.limit({key:"upstream"})).success)throw Error("upstream_throttled");
+   const res=await fetch("https://api.giftcash.com/gc-api-rates",{headers:{Authorization:"Bearer "+env.GIFTCASH_API_KEY,Accept:"application/json"},signal:AbortSignal.timeout(10000),redirect:"error"});
+   if(!res.ok||!res.headers.get("Content-Type")?.includes("application/json"))throw Error("upstream_unavailable");
+   const s=sanitize(await res.json());
+   try{await cache.put(key,new Response(JSON.stringify(s),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age="+RETENTION}}))}catch{}
+   return s;
+  })().finally(()=>{inflight=undefined});
+  return json(await inflight,200,cors);
+ }catch{return old?json(old,200,{...cors,"X-Rates-Stale":"1"}):json({error:"rates_unavailable"},503,{...cors,"Retry-After":"60"})}
+}};
