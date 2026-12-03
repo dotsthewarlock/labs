@@ -34,7 +34,7 @@ function makeHead(){
 function detailRow(r,n){const tr=el("tr",undefined,"detail"),td=el("td"),t=el("table",undefined,"tiers"),thead=el("thead"),hr=el("tr"),tb=el("tbody");tr.id="detail-"+r.card_type_id;td.colSpan=n;t.setAttribute("aria-label","Denomination tiers for "+r.name);for(const h of ["Face value ("+r.currency+")","Standard","Bulk"]){const th=el("th",h);th.scope="col";hr.append(th)}thead.append(hr);for(const tier of r.tiers){const row=el("tr");cell(row,tier.min_amount+"–"+tier.max_amount);cell(row,tier.standard_rate_percent+"%");cell(row,tier.bulk_rate_percent===null?"N/A":tier.bulk_rate_percent+"%",undefined,tier.bulk_rate_percent===null?"Bulk rate unavailable":"");tb.append(row)}t.append(thead,tb);td.append(t,el("p","Estimated payout: "+(r.estimated_payout_days===null?"Unknown":r.estimated_payout_days+" days"),"body-small muted"));tr.append(td);return tr}
 function render(){
  document.body.dataset.view=view;
- for(const [key,value] of [["market",market],["profile",profile],["view",view]])document.querySelectorAll("[data-"+key+"]").forEach(b=>b.setAttribute("aria-pressed",b.dataset[key]===value));
+ for(const [key,value] of [["market",market],["profile",profile],["view",view]])document.querySelectorAll("button[data-"+key+"]").forEach(b=>b.setAttribute("aria-pressed",b.dataset[key]===value));
  $("lookup-controls").hidden=view!=="lookup";$("results").className=view;
  if(lastView!==view){makeHead();lastView=view}
  const {key,dir}=sorts[view];$("sort").value=key+":"+dir;
@@ -67,7 +67,7 @@ async function refresh(){if(busy||Date.now()-lastAttempt<15000)return;lastAttemp
  }catch(e){problem=e instanceof Error?e.message:"Refresh failed."}finally{busy=false;render();setTimeout(()=>$("refresh").disabled=false,15000)}
 }
 for(const a of PRESETS){const b=el("button","$"+a);b.dataset.amount=a;b.onclick=()=>{$("amount").value=a;render()};$("presets").append(b)}
-document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{market=b.dataset.market;expanded.clear();render()});document.querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>{profile=b.dataset.profile;render()});document.querySelectorAll("[data-view]").forEach(b=>b.onclick=()=>{chosenView=view=b.dataset.view;render()});
+document.querySelectorAll("[data-market]").forEach(b=>b.onclick=()=>{market=b.dataset.market;expanded.clear();render()});document.querySelectorAll("[data-profile]").forEach(b=>b.onclick=()=>{profile=b.dataset.profile;render()});document.querySelectorAll("button[data-view]").forEach(b=>b.onclick=()=>{chosenView=view=b.dataset.view;render()});
 wide.addEventListener("change",()=>{if(!chosenView){view=wide.matches?"compare":"lookup";render()}});
 $("sort").onchange=()=>{const [key,dir]=$("sort").value.split(":");selectSort(key,Number(dir))};$("search").oninput=render;$("amount").oninput=render;$("refresh").onclick=refresh;
 $("export").onclick=()=>{if(!snapshot)return;const u=URL.createObjectURL(new Blob([JSON.stringify(snapshot,null,2)],{type:"application/json"})),a=el("a");a.href=u;a.download="giftcash-rates-"+snapshot.fetched_at.slice(0,10)+".json";a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
