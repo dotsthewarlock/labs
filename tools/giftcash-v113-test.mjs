@@ -1,0 +1,53 @@
+// Deterministic synthetic fixtures. Never contact upstream.
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const worker=readFileSync('giftcash/worker.js','utf8'),app=readFileSync('giftcash/app.js','utf8');
+const tests=[];const check=(name,fn)=>{assert.ok(fn,name);tests.push(name);console.log('PASS',name)};
+const epoch=Date.parse('2026-12-03T00:00:00Z');
+let clock=epoch,mode={},calls=[],limits=[],cache=new Map(),failRead=false,failWrite=false,budget=100,hold=null;
+class Clock extends Date{constructor(...args){super(...(args.length?args:[clock]))}static now(){return clock}}
+const tier=(id)=>({tier_id:id,min_amount:5,max_amount:100,standard_rate_percent:70,bulk_rate_percent:null,rate_percent:70});
+const part=c=>({countries:[c],rates:[{card_type_id:c+'card',name:'Synthetic '+c,country_code:c,currency:c==='CA'?'CAD':'USD',require_physical:false,estimated_payout_days:null,min_amount:5,max_amount:100,best_rate_percent:70,tiers:[tier(c+'tier')]}]});
+const upstream=async(url,opts)=>{assert.equal(opts.redirect,'manual');assert.equal(opts.headers.Authorization,'Bearer synthetic');const c=new URL(url).searchParams.get('country');assert.ok(['CA','US'].includes(c));calls.push(c);if(hold&&c===hold.country)await hold.promise;const m=mode[c];if(m==='429')return new Response('{}',{status:429,headers:{'Retry-After':'600'}});if(m==='503')return new Response('{}',{status:503});if(m==='redirect')return new Response(null,{status:302,headers:{Location:'https://invalid.example'}});let p=part(c);if(m==='saturation')p.rates[0].tiers=Array.from({length:1000},(_,i)=>tier(c+i));if(m==='collision')p.rates[0].card_type_id=(c==='CA'?'US':'CA')+'card';if(m==='bounds')p.rates[0].max_amount=200;if(m==='invalid')p.rates[0].tiers[0].min_amount=-1;return Response.json(p)};
+const caches={default:{async match(key){if(failRead)throw Error('cache read');const v=cache.get(key.url);return v&&v.expiry>clock?new Response(v.body):null},async put(key,res){if(failWrite)throw Error('cache write');cache.set(key.url,{body:await res.text(),expiry:clock+1000*Number(res.headers.get('Cache-Control').split('=')[1])})},async delete(key){return cache.delete(key.url)}}};
+const origin='https://synthetic.example',env={PRIVATE_ORIGIN:origin,OWNER_EMAIL:'owner@example.invalid',PRIVATE_RATES_ENABLED:'true',GIFTCASH_API_KEY:'synthetic',RATE_LIMITER:{async limit({key}){limits.push(key);return {success:key!=='upstream'||budget-->0}}}},ctx={access:{getIdentity:async()=>({email:env.OWNER_EMAIL})}};
+const src=worker.replace('import { site } from "./site.js";','').replace('export default','const handler=');
+const {handler,marketKeys,retryDeadline}=new Function('site','fetch','caches','Date',src+'\nreturn {handler,marketKeys,retryDeadline}')(Object.create(null),upstream,caches,Clock);
+const request=async(context=ctx,path='/rates')=>{const r=await handler.fetch(new Request(origin+path),env,context);return {status:r.status,body:await r.json()}};
+const reset=()=>{clock=epoch;mode={};calls=[];limits=[];cache.clear();budget=100;failRead=false;failWrite=false;hold=null};
+const count=c=>calls.filter(x=>x===c).length;
+const getFailure=c=>JSON.parse(cache.get(marketKeys(origin,c).failure.url).body);
+for(const c of ['CA','US']){
+ const other=c==='CA'?'US':'CA';
+ reset();mode[c]='503';let r=await request();check(c+' first failure independent',r.status===200&&r.body.markets[c].error==='upstream_http_503'&&r.body.markets[other].status==='available'&&count(c)===1&&count(other)===1);
+ check(c+' first deadline',getFailure(c).retryAt-clock===60000);clock+=59999;await request();check(c+' no calls inside cooldown',calls.length===2);
+ clock+=1;await request();check(c+' second deadline',count(c)===2&&getFailure(c).retryAt-clock===120000);
+ clock+=120000;await request();check(c+' third deadline',count(c)===3&&getFailure(c).retryAt-clock===300000);
+ mode[c]=undefined;clock+=300000;r=await request();check(c+' demand recovery resets failure',r.body.markets[c].status==='available'&&!cache.has(marketKeys(origin,c).failure.url));
+ const prior=r.body.markets[c].fetched_at;clock+=300000;mode[c]='saturation';r=await request();check(c+' saturation retains stale original',r.body.markets[c].status==='stale'&&r.body.markets[c].fetched_at===prior&&getFailure(c).retryAt-clock===300000);const old=cache.get(marketKeys(origin,c).snapshot.url);clock+=100000;await request();check(c+' stale write unchanged',cache.get(marketKeys(origin,c).snapshot.url)===old);
+ clock=Date.parse(prior)+86400000;mode[c]='saturation';r=await request();check(c+' 24h expires',r.body.markets[c].status==='unavailable'&&r.body.markets[c].rates.length===0);
+ reset();mode[c]='429';r=await request();check(c+' Retry-After honored',getFailure(c).retryAt-clock===600000);clock+=599999;await request();check(c+' Retry-After no early request',count(c)===1);
+ reset();mode[c]='bounds';r=await request();check(c+' bounds guard',r.body.markets[c].error==='schema_inconsistent_bounds'&&getFailure(c).retryAt-clock===300000);
+ reset();mode[c]='invalid';r=await request();check(c+' invalid tier guard',r.body.markets[c].error==='schema_invalid_tier');
+ reset();mode[c]='redirect';r=await request();check(c+' no redirect follow',r.body.markets[c].error==='upstream_redirect_302');
+}
+reset();mode.US='collision';let r=await request();check('cross-market collision never cached',r.status===503&&!cache.has(marketKeys(origin,'CA').snapshot.url)&&!cache.has(marketKeys(origin,'US').snapshot.url));
+reset();budget=0;r=await request();check('shared limiter denies calls',r.status===503&&calls.length===0&&limits.filter(x=>x==='upstream').length===2);
+reset();failRead=failWrite=true;r=await request();check('cache failure degrades safely',r.status===200&&calls.length===2&&limits.filter(x=>x==='upstream').length===2);
+reset();await request();cache.clear();await request();check('eviction recovers on demand',calls.length===4);
+reset();const marker=marketKeys(origin,'CA').marker;cache.set(marker.url,{body:JSON.stringify({version:1,country:'CA',until:clock+15000}),expiry:clock+15000});r=await request();check('advisory marker suppresses only CA',r.body.markets.CA.error==='upstream_inflight'&&r.body.markets.US.status==='available'&&calls.join()==='US');clock+=15000;r=await request();check('abandoned marker expires',r.body.markets.CA.status==='available'&&count('CA')===1);
+reset();r=await request({});check('anonymous guard before upstream',r.status===403&&calls.length===0);r=await request(ctx,'/__giftcash_snapshot_v3_CA');check('internal cache key not routable',r.status===404&&calls.length===0);
+check('retry seconds/date parsing',retryDeadline('600',epoch)===epoch+600000&&retryDeadline(new Date(epoch+600000).toUTCString(),epoch)===epoch+600000&&retryDeadline('bad',epoch)===0);
+reset();r=await request();const good=r.body;
+const prefix=app.slice(0,app.indexOf('const p=read(PREF)'));
+const client=new Function('document','localStorage','Date',prefix+'\nlet problem="";return {validationIssue,valid,age,noteDiagnostic,diagnostics,marketState,exportSnapshot,setSnapshot:s=>snapshot=s}')( {querySelector:()=>({content:'/rates'})},{getItem:()=>null,setItem:()=>{}},Clock);
+const withTime=delta=>{const s=structuredClone(good);s.markets.CA.fetched_at=new Clock(clock+delta).toISOString();return s};
+check('old strict age rejection reproduced',clock-Date.parse(withTime(1).markets.CA.fetched_at)<0);
+for(const delta of [0,1,60000,-300000])check('accepted timestamp '+delta,client.valid(withTime(delta)));
+check('future age clamped',client.age(withTime(60000).markets.CA)===0);
+check('excessive skew rejected',client.validationIssue(withTime(60001))==='ca_timestamp_future');
+const bad=withTime(0);bad.markets.CA.fetched_at='invalid';check('invalid date rejected',client.validationIssue(bad)==='ca_timestamp_invalid');
+client.setSnapshot(withTime(-86400000));check('expiry unchanged',client.marketState('CA').error==='snapshot_expired');
+const duplicate=structuredClone(good);duplicate.markets.US.rates[0].tiers[0].tier_id=duplicate.markets.CA.rates[0].tiers[0].tier_id;check('duplicate tier rejected',client.validationIssue(duplicate)==='us_duplicate_tier');
+for(let i=0;i<30;i++)client.noteDiagnostic('accepted',200,'refresh',good);check('diagnostics bounded and sanitized',client.diagnostics.length===20&&!JSON.stringify(client.diagnostics).includes('Synthetic')&&client.diagnostics.every(e=>Object.keys(e).sort().join()==='at,code,snapshot_age_ms,source,status'));
+console.log(tests.length+' deterministic checks passed');
