@@ -1,6 +1,6 @@
-import {el,button,field,copy} from '../shared/ui.js?v=20261203-reimbursement-r2b';
-import {DOC,CLAIM,money,travel,purchase,counts,outstandingValues,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261203-reimbursement-r2b';
-import {retrieval,ID_LABELS} from './merchants.js?v=20261203-reimbursement-r2b';
+import {el,button,field,copy} from '../shared/ui.js?v=20261203-reimbursement-r2c';
+import {DOC,CLAIM,money,travel,purchase,counts,outstandingValues,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261203-reimbursement-r2c';
+import {retrieval,ID_LABELS} from './merchants.js?v=20261203-reimbursement-r2c';
 const docLabels={missing:'Locate booking',placeholder:'Receipt needed',available:'Acquired',not_applicable:'Not applicable'};
 const claimLabels={unverified:'Unverified',not_submitted:'Not submitted',submitted:'Submitted',reimbursed:'Reimbursed',not_applicable:'Not applicable'};
 export const documentLabel=s=>docLabels[s]||s;

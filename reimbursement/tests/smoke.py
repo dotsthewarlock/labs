@@ -64,7 +64,9 @@ def run(browser,url):
             expect(page.locator('.expense')).to_have_count(8)
             expect(page.locator('#summary')).to_contain_text('12 of 20 acquired')
             expect(page.locator('#summary')).to_contain_text('5 receipts needed · 3 to locate')
-            if page.locator('#feedback').is_visible():page.locator('#dismissFeedback').click()
+            if page.locator('#feedback').is_visible():
+                page.locator('#dismissFeedback').click()
+                check(page.evaluate("document.activeElement.matches('.expense')"),'Notification dismissal did not restore task focus')
             shot(page,SHOTS,f'r2-list-{width}-{theme}')
             verify_width(page);contrast(page)
             check(page.locator('.expense').first.bounding_box()['height']>=48,'Small touch target')

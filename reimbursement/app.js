@@ -1,13 +1,18 @@
-import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r2b';
-import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r2b';
-import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r2b';
-import {providerFor,typedIdentifiers} from './merchants.js?v=20261203-reimbursement-r2b';
-import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r2b';
+import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r2c';
+import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r2c';
+import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r2c';
+import {providerFor,typedIdentifiers} from './merchants.js?v=20261203-reimbursement-r2c';
+import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r2c';
 let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null,selected=null,detailOpen=false,mode='collect',undo=null,draft=null,bookingId=null;
 const filters={query:'',sort:'asc',event:'',status:'all'};
 const mobile=()=>matchMedia('(max-width:899px)').matches;
 let feedbackTimer=null;
-function say(m){clearTimeout(feedbackTimer);$('notice').textContent=m;$('feedback').hidden=false;$('undo').hidden=!undo;if(!undo)feedbackTimer=setTimeout(()=>{$('feedback').hidden=true;},4500);}
+function hideFeedback({restore=false}={}){
+ const inside=$('feedback').contains(document.activeElement);
+ $('feedback').hidden=true;
+ if(restore||inside){if(state){if(mobile()&&detailOpen)$('back').focus();else {rowFocus();if(document.activeElement===document.body)$('search').focus();}}else $('workspace').focus();}
+}
+function say(m){clearTimeout(feedbackTimer);$('notice').textContent=m;$('feedback').hidden=false;$('undo').hidden=!undo;if(!undo)feedbackTimer=setTimeout(()=>{hideFeedback();},4500);}
 function error(m){$('error').textContent=m;$('error').hidden=false;}
 function clearError(){$('error').textContent='';$('error').hidden=true;}
 function stop(m){blocked=true;error(m+' Export a backup if available, then reload before editing.');}
@@ -74,7 +79,7 @@ $('undo').onclick=()=>enqueue(async()=>{
  await commit(s=>change(s,u.id,u.previous),false,{notify:false});
  undo=null;mode='collect';filters.status='all';filters.event='';filters.query='';$('search').value='';selected=u.id;detailOpen=false;render({focus:true});say('Receipt acquisition undone.');
 });
-$('dismissFeedback').onclick=()=>{$('feedback').hidden=true;undo=null;};
+$('dismissFeedback').onclick=()=>{clearTimeout(feedbackTimer);undo=null;hideFeedback({restore:true});};
 function diffText(conflicts){return conflicts.map(c=>c.id+' / '+c.key+'\n  Existing: '+JSON.stringify(c.before)+'\n  Incoming: '+JSON.stringify(c.after)+(c.preserveLocal?' (local value retained)':'')).join('\n\n');}
 function showReview(proposed,data,migrate=false){
  pending={data,raw,migrate};$('changes').textContent=diffText(proposed.conflicts);$('legacyChoices').replaceChildren();
