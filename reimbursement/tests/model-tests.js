@@ -1,5 +1,5 @@
-import {retrieval,providerFor,typedIdentifiers} from '../merchants.js?v=20261203-reimbursement-r21';
-import {validate,parse,merge,visible,counts,money,MAX_BYTES,resolveBooking,effectiveRecord,outstandingValues,reconcileIdentifiers} from '../model.js?v=20261203-reimbursement-r21';
+import {retrieval,providerFor,typedIdentifiers} from '../merchants.js?v=20261203-reimbursement-r22';
+import {validate,parse,merge,visible,counts,money,MAX_BYTES,resolveBooking,effectiveRecord,outstandingValues,reconcileIdentifiers} from '../model.js?v=20261203-reimbursement-r22';
 const row=(id='TEST-A',date='2025-01-02')=>({id,confirmation:'TEST123',merchant:'Example Airline',event:'Example Event',location:'Example City',category:'airfare',route:'AAA-BBB',purchase_date:'2025-01-01',travel_start:date,travel_end:date,date_precision:'confirmed',amount:100,currency:'USD',amount_basis:'documented',document_status:'available',claim_status:'unverified',references:['example.pdf'],identifiers:['Example ticket'],details:'Synthetic only',notes:''});
 const ws=(...records)=>({schema_version:1,dataset_id:'synthetic-test',records});
 const result=document.getElementById('result');

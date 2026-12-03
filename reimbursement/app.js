@@ -1,8 +1,8 @@
-import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r21';
-import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r21';
-import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r21';
-import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261203-reimbursement-r21';
-import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r21';
+import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r22';
+import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r22';
+import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r22';
+import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261203-reimbursement-r22';
+import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r22';
 let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null,selected=null,detailOpen=false,mode='collect',undo=null,draft=null,bookingId=null;
 const filters={query:'',sort:'asc',event:'',status:'all'};
 const mobile=()=>matchMedia('(max-width:899px)').matches;
@@ -16,7 +16,60 @@ function say(m){clearTimeout(feedbackTimer);$('notice').textContent=m;$('feedbac
 function error(m){$('error').textContent=m;$('error').hidden=false;}
 function clearError(){$('error').textContent='';$('error').hidden=true;}
 function stop(m){blocked=true;error(m+' Export a backup if available, then reload before editing.');}
-function rowFocus(){const b=Array.from($('records').querySelectorAll('[data-record-id]')).find(x=>x.dataset.recordId===selected);b?.focus();}
+function rowFocus(preventScroll=false){const b=Array.from($('records').querySelectorAll('[data-record-id]')).find(x=>x.dataset.recordId===selected);b?.focus({preventScroll});return !!b;}
+// Browser history stores only a generic route marker. Record and filter context
+// is deliberately confined to this document's memory, never URLs or history.state.
+const NAV_KEY='labs.reimbursement.navigation';
+const route=()=>history.state?.[NAV_KEY];
+let listRoute=null,detailRoute=null,historyReturn=null;
+function captureList(id){return {mode,filters:{...filters},selected:id,scrollY:window.scrollY};}
+function restoreList(snapshot){
+ if(!snapshot)return;
+ mode=snapshot.mode;Object.assign(filters,snapshot.filters);selected=snapshot.selected;
+ $('search').value=filters.query;$('sort').value=filters.sort;
+}
+function showList({restore=false,focus=false,scroll=false}={}){
+ if(restore)restoreList(listRoute);
+ detailOpen=false;render();
+ if(focus){if(state){if(!rowFocus(true))$('search').focus({preventScroll:true});}else $('workspace').focus({preventScroll:true});}
+ if(scroll&&listRoute)window.scrollTo(0,listRoute.scrollY);
+}
+async function leaveDetail({restore=false,focus=false,scroll=true}={}){
+ const wasDetail=detailOpen||route()==='detail';
+ // Consume exactly the entry this app pushed; never push a replacement list.
+ if(route()==='detail')await new Promise(resolve=>{historyReturn=resolve;history.back();});
+ showList({restore,focus,scroll:scroll&&wasDetail});
+}
+async function refreshView({focus=false}={}){
+ if(route()==='detail'&&(!state||!activeRows().some(r=>r.id===selected)))await leaveDetail({focus:true});
+ else render({focus});
+}
+function showRecord(id){
+ if(!state||!activeRows().some(r=>r.id===id))return;
+ if(mobile()||route()==='detail'){
+  if(route()!=='detail'){
+   listRoute=captureList(id);
+   history.pushState({[NAV_KEY]:'detail'},'');
+  }
+  detailRoute={id};detailOpen=true;selected=id;
+  render({focus:true});if(mobile())window.scrollTo(0,0);
+ }else{selected=id;detailOpen=false;render({focus:true});}
+}
+window.addEventListener('popstate',event=>{
+ if(historyReturn){const resolve=historyReturn;historyReturn=null;resolve();return;}
+ const target=event.state?.[NAV_KEY];
+ enqueue(async()=>{
+  // A queued navigation may have been superseded by another browser traversal.
+  if(route()!==target)return;
+  if(target==='detail'){
+   restoreList(listRoute);
+   if(detailRoute&&activeRows().some(r=>r.id===detailRoute.id)){
+    selected=detailRoute.id;detailOpen=true;render({focus:true});if(mobile())window.scrollTo(0,0);
+   }else await leaveDetail({focus:true});
+  }else if(detailOpen)showList({restore:true,focus:true,scroll:true});
+ });
+});
+
 function activeRows(){
  if(!state)return [];
  return visible(state.records,{outstanding:mode==='collect',query:filters.query,sort:filters.sort}).filter(r=>(!filters.event||r.event+' · '+r.location===filters.event)&&(filters.status==='all'||(mode==='claims'?r.claim_status:effectiveStatus(r))===filters.status));
@@ -53,7 +106,7 @@ async function commit(make,redraw=true,{notify=true,focus=false}={}){
   catch(e){if(checked)draft=checked;stop('Workspace write failed.');$('draftExport').hidden=!draft;throw e;}
   raw=localStorage.getItem(KEY);state=next===null?null:checked;
  });
- clearError();if(redraw)render({focus});if(notify)say('Saved locally.');
+ clearError();if(redraw)await refreshView({focus});if(notify)say('Saved locally.');
 }
 function enqueue(fn){queue=queue.then(fn).catch(e=>{error('Not saved: '+e.message+(draft?' An unsaved draft can be exported in Workspace.':' Existing saved data was not replaced.'));});return queue;}
 function change(s,id,patch){return {...s,records:s.records.map(r=>r.id===id?{...r,...patch}:r)};}
@@ -65,19 +118,19 @@ function edit(id,key,value,redraw){
   await commit(s=>change(s,id,patch),redraw,{notify:key!=='notes'});
  });
 }
-function select(id){enqueue(async()=>{if(!undo)$('feedback').hidden=true;selected=id;detailOpen=true;render({focus:true});});}
-function nav(next){enqueue(async()=>{mode=next;filters.status='all';selected=null;detailOpen=false;render();});}
+function select(id){enqueue(async()=>{if(!undo)$('feedback').hidden=true;showRecord(id);});}
+function nav(next){enqueue(async()=>{mode=next;filters.status='all';selected=null;await leaveDetail({scroll:false});});}
 function acquire(id){enqueue(async()=>{
  const r=state.records.find(x=>x.id===id);if(!r||!isOutstanding(r))return;
  const previous={document_status:r.document_status,status_origin:r.status_origin};
  await commit(s=>change(s,id,{document_status:'available',status_origin:'user'}),false,{notify:false});
- undo={id,previous};detailOpen=false;render({focus:true});say('Receipt acquired. Progress updated.');
+ undo={id,previous};await leaveDetail({focus:true});say('Receipt acquired. Progress updated.');
 });}
 $('undo').onclick=()=>enqueue(async()=>{
  if(!undo)return;const u=undo,r=state?.records.find(x=>x.id===u.id);
  if(!r||r.document_status!=='available'||r.status_origin!=='user'){undo=null;say('Receipt status changed; undo no longer applies.');return;}
  await commit(s=>change(s,u.id,u.previous),false,{notify:false});
- undo=null;mode='collect';filters.status='all';filters.event='';filters.query='';$('search').value='';selected=u.id;detailOpen=false;render({focus:true});say('Receipt acquisition undone.');
+ undo=null;mode='collect';filters.status='all';filters.event='';filters.query='';$('search').value='';selected=u.id;await leaveDetail({focus:true});say('Receipt acquisition undone.');
 });
 $('dismissFeedback').onclick=()=>{clearTimeout(feedbackTimer);undo=null;hideFeedback({restore:true});};
 function diffText(conflicts){return conflicts.map(c=>c.id+' / '+c.key+'\n  Existing: '+JSON.stringify(c.before)+'\n  Incoming: '+JSON.stringify(c.after)+(c.preserveLocal?' (local value retained)':'')).join('\n\n');}
@@ -93,7 +146,7 @@ async function importFile(file){
  if(!file)return;if(file.size>MAX_BYTES)throw new Error('File exceeds 1 MB limit');
  const data=parse(await file.text()),proposed=merge(state,data);
  if(proposed.conflicts.length){showReview(proposed,data);return;}
- await commit(s=>merge(s,data).state,false,{notify:false});undo=null;render();say('Imported '+data.records.length+' expenses. Local work retained.');
+ await commit(s=>merge(s,data).state,false,{notify:false});undo=null;await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');
 }
 function kindOptions(select,kind){select.replaceChildren(...ID_KINDS.map(k=>{const o=el('option','',ID_LABELS[k]);o.value=k;return o;}));select.value=kind;}
 function identifierEditorRow(item){
@@ -123,7 +176,7 @@ $('bookingForm').addEventListener('submit',e=>{
  try{resolveBooking(base,patch);}catch(err){$('bookingError').textContent=err.message;$('bookingError').hidden=false;return;}
  enqueue(async()=>{
   await commit(s=>({...s,records:s.records.map(x=>x.id!==id?x:{...resolveBooking(x,patch),...(located&&effectiveStatus(x)==='missing'?{document_status:'placeholder',status_origin:'user'}:{})})}),false,{notify:false});
-  $('bookingDialog').close();render();say('Booking details saved. Receipt status remains separate.');
+  $('bookingDialog').close();await refreshView();say('Booking details saved. Receipt status remains separate.');
  });
 });
 try{raw=localStorage.getItem(KEY);state=raw===null?null:validate(readLocal(KEY));}catch(e){blocked=true;error('Stored workspace cannot be read: '+e.message+'. Existing data was not overwritten.');}
@@ -137,13 +190,16 @@ $('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyC
 $('cancelMerge').onclick=()=>{pending=null;$('review').close();say('Import cancelled; existing records unchanged.');};
 $('review').addEventListener('cancel',()=>{pending=null;say('Import cancelled; existing records unchanged.');});
 $('outstanding').onclick=()=>nav('collect');$('all').onclick=()=>nav('all');$('claims').onclick=()=>nav('claims');
-$('back').onclick=()=>enqueue(async()=>{detailOpen=false;render({focus:true});});
-$('search').addEventListener('input',e=>{const v=e.target.value;enqueue(async()=>{filters.query=v;detailOpen=false;render();});});
-$('sort').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.sort=v;render();});};
-$('filter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.status=v;detailOpen=false;render();});};
-$('eventFilter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.event=v;detailOpen=false;render();});};
+$('back').onclick=()=>enqueue(()=>leaveDetail({restore:true,focus:true}));
+$('search').addEventListener('input',e=>{const v=e.target.value;enqueue(async()=>{filters.query=v;await leaveDetail({scroll:false});});});
+$('sort').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.sort=v;await refreshView();});};
+$('filter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.status=v;await leaveDetail({scroll:false});});};
+$('eventFilter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.event=v;await leaveDetail({scroll:false});});};
 $('export').onclick=()=>enqueue(async()=>{if(state){const m=await backup('reimbursement-backup.json',state,true);say(m||'Export cancelled.');}});
 $('draftExport').onclick=()=>enqueue(async()=>{if(draft){const m=await backup('reimbursement-unsaved-draft.json',draft,true);say(m||'Export cancelled.');}});
-$('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? Export a backup first.'))enqueue(async()=>{await commit(()=>null,false,{notify:false});$('workspaceDialog').close();undo=null;selected=null;detailOpen=false;render();say('Local workspace cleared.');});};
-render();
+$('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? Export a backup first.'))enqueue(async()=>{await commit(()=>null,false,{notify:false});$('workspaceDialog').close();undo=null;selected=null;await leaveDetail({scroll:false});detailRoute=null;listRoute=null;say('Local workspace cleared.');});};
+// A full reload has no in-memory record context. Return to the preceding
+// owned list entry instead of accumulating duplicate history entries.
+if(route()==='detail'){render();history.back();}
+else{history.replaceState({[NAV_KEY]:'list'},'');render();}
 if(state&&!blocked&&state.records.some(needsLegacyReview)){const proposed=merge(null,state);showReview(proposed,state,true);}

@@ -1,4 +1,4 @@
-import {PROVIDERS,ID_KINDS,providerFor,normalizeProvider,typedIdentifiers,identifierKey,primaryConfirmation} from './merchants.js?v=20261203-reimbursement-r21';
+import {PROVIDERS,ID_KINDS,providerFor,normalizeProvider,typedIdentifiers,identifierKey,primaryConfirmation} from './merchants.js?v=20261203-reimbursement-r22';
 export const KEY='labs.reimbursement.v1';
 export const MAX_BYTES=1024*1024;
 export const DOC=['missing','placeholder','available','not_applicable'];
