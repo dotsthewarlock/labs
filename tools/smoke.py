@@ -34,7 +34,7 @@ def import_fixture(page):
     page.locator("#pasteImport").click()
     expect(page.locator("#app")).to_be_visible()
 def confirmed_clear(page):
-    page.locator("#workspaceDialog summary").get_by_text("Clear local data",exact=True).click()
+    page.locator("#workspaceDialog").get_by_text("Clear local data",exact=True).click()
     prompts=[]
     def confirm(d):
         prompts.append((d.type,d.message))
@@ -53,7 +53,7 @@ def integrity(browser,url,p):
         expect(b.locator("#app")).to_be_visible()
         expect(b.locator("#writeNotice")).to_contain_text("Another tab owns writes")
         b.locator("#workspace").click()
-        b.locator("#showImages").set_checked(not json.loads(original)["prefs"]["images"])
+        b.locator("#showImages").click()
         expect(b.locator("#error")).to_contain_text("Another tab owns writes")
         check(stored(a)==original,"Read-only preference changed saved data")
         proposed=json.loads(original);proposed["decisions"]["TEST-L00-0"]=1
@@ -87,14 +87,14 @@ def integrity(browser,url,p):
         expect(other.locator("#writeNotice")).to_contain_text("Another tab owns writes")
         other.evaluate("""()=>{const k='labs.decathlon.v2',s=JSON.parse(localStorage.getItem(k));s.prefs.images=!s.prefs.images;localStorage.setItem(k,JSON.stringify(s))}""")
         expect(b.locator("#writeNotice")).to_contain_text("changed outside this tab")
-        changed=stored(b);b.locator("#workspace").click();b.locator("#showImages").set_checked(not b.locator("#showImages").is_checked())
+        changed=stored(b);b.locator("#workspace").click();b.locator("#showImages").click()
         check(stored(b)==changed,"Stale writer replaced external data")
         check(not errors,str(errors));print("PASS actual Chromium exclusive writer, read-only operations, stale clear/backup, invalid restore, takeover and unexpected writer",flush=True)
     with context(browser,url,1280,900,"light") as c:
         page=c.new_page();errors=[];record(page,errors,url);page.goto(url+p["entry"]);expect(page.locator("#empty")).to_be_visible();import_fixture(page)
         original=stored(page);page.locator("#workspace").click()
         page.evaluate("""()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='labs.decathlon.v2')throw new DOMException('Synthetic quota','QuotaExceededError');return set.call(this,key,value)}}""")
-        page.locator("#showImages").set_checked(not json.loads(original)["prefs"]["images"])
+        page.locator("#showImages").click()
         expect(page.locator("#error")).to_contain_text("Workspace write failed")
         check(stored(page)==original,"Failed write modified stored bytes")
         page.locator("#workspaceDialog [data-close]").click()
