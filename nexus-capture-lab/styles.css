@@ -24,3 +24,5 @@ body{max-width:1280px}h1{font-weight:550}h2{font-size:var(--type-title);font-wei
 @media(max-width:800px){.logLayout{grid-template-columns:minmax(0,1fr)}#logDetail{border-inline-start:0;border-top:1px solid var(--edge);padding-inline-start:0;padding-top:12px}.logList{max-height:18rem}}
 @media(max-width:550px){.workspaceNav{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+.actionIcon{width:20px;height:20px;vertical-align:-4px;margin-inline-end:3px}.workspaceNav button:focus-visible{outline-offset:1px}.logList:focus-within{scroll-padding:4px}button:hover:not(:disabled){background-color:var(--container)}button.primary:hover:not(:disabled){background-color:var(--accent);filter:brightness(.95)}

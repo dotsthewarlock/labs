@@ -1,5 +1,5 @@
 import {S,P,$,O,N,I,E,id,rev,T,gap,sum,round,fmt,pct,stats,states,changes,outcomes,cats,LIMIT,BYTES,FEED_BYTES,FEED_CAP,FEED_PATH} from './evidence.mjs?v=030';
-export function node(tag,t){const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e}export function table(target,head,rows){const el=$(target);el.replaceChildren();const t=node('table'),h=node('thead'),tr=node('tr');for(const a of head){const c=node('th',a);c.scope='col';tr.append(c)}h.append(tr);t.append(h);const b=node('tbody');for(const row of rows){const r=node('tr');for(const v of row)r.append(node('td',fmt(v)));b.append(r)}t.append(b);el.append(t)}function metric(label,v){const e=node('div');e.className='metric';e.append(node('small',label),node('strong',fmt(v)));return e}
+export function node(tag,t){const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e}export function table(target,head,rows){const el=$(target);el.replaceChildren();if(!rows.length){el.append(node('p','No evidence available.'));return}const t=node('table'),h=node('thead'),tr=node('tr');for(const a of head){const c=node('th',a);c.scope='col';tr.append(c)}h.append(tr);t.append(h);const b=node('tbody');for(const row of rows){const r=node('tr');for(const v of row)r.append(node('td',fmt(v)));b.append(r)}t.append(b);el.append(t)}function metric(label,v){const e=node('div');e.className='metric';e.append(node('small',label),node('strong',fmt(v)));return e}
 
 const SOURCE_LABEL={cbp:'CBP · US inspection',cbsa:'CBSA · Canada inspection',dwt:'DWT · operator',ontario511:'Ontario 511',ontario511_alerts:'511 alerts',ontario511_road_conditions:'511 road conditions',ontario511_construction:'511 construction',cbsa_hours:'CBSA hours'};
 function summaryCard(label,value,detail){const e=metric(label,value);e.append(node('small',detail));return e}
@@ -56,7 +56,7 @@ export function presentSources(a){
 }
 export function presentScope(a,rows){
  const start=$('from').value,end=$('to').value,revision=$('revision').value,trigger=$('trigger').value,source=$('source').value;
- $('scopeReadout').textContent=(start||end?(start||'Earliest')+' to '+(end||'Latest')+' UTC':'All loaded dates')+' · '+(source?SOURCE_LABEL[source]||source:'All sources')+' · '+(revision?'Revision '+revision.slice(0,12):'All revisions (partitioned)')+' · '+(trigger||'All triggers')+' · '+rows.length+' selected captures';
+ $('scopeReadout').textContent=(start||end?(start||'Earliest')+' to '+(end||'Latest')+' UTC':'All loaded dates')+' · '+(source?SOURCE_LABEL[source]||source:'All sources')+' · '+(revision?'Revision '+revision.slice(0,12):'All revisions (partitioned)')+' · '+(trigger||'All triggers')+' · '+($('outcome').value||'All outcomes')+' · '+rows.length+' selected captures';
 }
 export function presentCadenceTarget(a,rows){
  const targets=[...new Set(rows.map(r=>r.target).filter(v=>v!==null))].sort((x,y)=>x-y);
@@ -101,7 +101,7 @@ export function presentTiming(a){
  table('detectionStats',['Source / measure','n','Min','P10','Median','P90','P95','Max','Mode'],rows.flatMap(([s,x])=>[['Detection intervals',x.detection_intervals],['Update window width',x.window_widths],['Elapsed lower bound',x.elapsed_lower_bounds],['Elapsed upper bound',x.elapsed_upper_bounds]].map(([label,v])=>[s.toUpperCase()+' · '+label,v.n,v.min,v.p10,v.median,v.p90,v.p95,v.max,v.mode])));
  table('phaseEvidence',['Source','UTC minute bin','Advanced / eligible','Rate','Excluded rows'],rows.flatMap(([s,x])=>x.phase.map(b=>[s.toUpperCase(),String(b.minute).padStart(2,'0')+'–'+String(b.minute+9).padStart(2,'0'),ratio(b.advanced,b.eligible),b.eligible?pct(b.advanced,b.eligible)+'%':'—',x.excluded])));
  table('updateWindows',['Source','Old report check UTC','New report check UTC','Width min','Run / attempt'],rows.flatMap(([s,x])=>x.windows.slice(-100).reverse().map(w=>[s.toUpperCase(),w.from,w.through,w.width,w.run+' / '+fmt(w.attempt)])));
- const observation=[],forecast=[],availability=[];
+ $('timingNote').textContent=rows.length?'Exclusions include initial checks and incompatible evidence; cached rows do not count as new checks.':'No primary source selected.';const observation=[],forecast=[],availability=[];
  for(const [i,r] of a.imported_reports.entries()){
  const label='Report '+(i+1);
  for(const [s,x] of Object.entries(r.details?.sources||{})){
