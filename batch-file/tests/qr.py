@@ -1,5 +1,6 @@
 """Synthetic-only screenshot regression, real fallback decoding and native adapter contract."""
 from smoke import *
+import subprocess
 def main():
     with server(functools.partial(Quiet,directory=str(ROOT))) as origin,sync_playwright() as p:
         opts={'headless':True}
@@ -34,6 +35,16 @@ def main():
                     check(images==[f['payload'] for f in FIXTURES],'PDF crops independently decoded in source order')
                 expect(page.locator('#qrFiles li')).to_have_count(10)
                 expect(page.locator('#decoderStatus')).to_contain_text('Native' if native else 'jsQR')
+                with page.expect_download(timeout=30000) as event:page.locator('#vectorQr').click()
+                with tempfile.TemporaryDirectory() as d:
+                    target=pathlib.Path(d)/'vector.pdf';event.value.save_as(target);raw=target.read_bytes()
+                    check(b'/Count 10 /Kids' in raw and b'/Subtype /Image' not in raw,'true ten-page vector PDF')
+                    subprocess.run(['pdftoppm','-r','144','-png',str(target),str(pathlib.Path(d)/'page')],check=True,timeout=60)
+                    pages=sorted(pathlib.Path(d).glob('page-*.png'));check(len(pages)==10,'independent PDF renderer page count')
+                    decoded=[]
+                    for image in pages:
+                        decoded.append(page.evaluate("""async b=>{const im=new Image();im.src='data:image/png;base64,'+b;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const ctx=c.getContext('2d');ctx.drawImage(im,0,0);return jsQR(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height)?.data}""",base64.b64encode(image.read_bytes()).decode()))
+                    check(decoded==[f['payload'] for f in FIXTURES],'rendered vector PDF pages decode in order')
                 check(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'responsive QR workspace')
                 downloads=[];page.on('download',lambda d:downloads.append(d))
                 page.locator('#screens').set_input_files(upload);expect(page.locator('#screens')).to_be_enabled(timeout=120000);expect(page.locator('#qrFiles li')).to_have_count(10);check(not downloads,'duplicate screenshot does not auto-export again')

@@ -343,6 +343,7 @@ function scan(matrix) {
                 data: decoded.text,
                 chunks: decoded.chunks,
                 version: decoded.version,
+                errorCorrectionLevel: decoded.errorCorrectionLevel,
                 location: {
                     topRightCorner: extracted.mappingFunction(location_1.dimension, 0),
                     topLeftCorner: extracted.mappingFunction(0, 0),
@@ -788,7 +789,9 @@ function decodeMatrix(matrix) {
         }
     }
     try {
-        return decodeData_1.decode(resultBytes, version.versionNumber);
+        var result = decodeData_1.decode(resultBytes, version.versionNumber);
+        if (result) result.errorCorrectionLevel = formatInfo.errorCorrectionLevel;
+        return result;
     }
     catch (_a) {
         return null;
@@ -1028,6 +1031,10 @@ function decode(data, version) {
                 bytes: kanjiResult.bytes,
                 text: kanjiResult.text,
             });
+        }
+        else {
+            // Labs vector export rejects modes not represented by this decoder.
+            result.chunks.push({type: "unsupported", mode: mode});
         }
     }
     // If there is no data left, or the remaining bits are all 0, then that counts as a termination marker

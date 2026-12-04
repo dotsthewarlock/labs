@@ -33,6 +33,8 @@ jobs:
           node --input-type=module --check < batch-file/app.js
           node --input-type=module --check < batch-file/qr.js
           node --input-type=module --check < batch-file/qr-app.js
+          node --input-type=module --check < batch-file/vector.js
+          node --experimental-default-type=module batch-file/tests/vector.mjs
           python -m py_compile batch-file/tests/smoke.py batch-file/tests/qr.py
       - name: Install maintained dependencies in clean environment
         run: |
