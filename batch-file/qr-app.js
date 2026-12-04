@@ -1,7 +1,7 @@
 import {$,el,button} from '../shared/ui.js?v=20261204-bfc-r14';
 import {pdf,MAX_FILES,MAX_BYTES} from './core.js?v=20261204-bfc-r13';
 import {detector,extract} from './qr.js?v=20261204-bfc-r13';
-import {toast} from './snackbar.js?v=20261204-bfc-r14';
+import {toast} from './snackbar.js?v=20261204-bfc-r14b';
 import {buildVectorPdf} from './vector.js?v=20261204-bfc-r14b';
 let files=[],issues=[],active=null,busy=false,saveURL=null,exported=new Set(),sourceBytes=0,sourceCount=0;
 const status=t=>{$('qrStatus').textContent=t};

@@ -1,6 +1,6 @@
 import {$,el,button} from '../shared/ui.js?v=20261204-bfc-r14';
 import {inspect,validate,pdf,MAX_FILES,MAX_BYTES} from './core.js?v=20261204-bfc-r13';
-import {toast} from './snackbar.js?v=20261204-bfc-r14';
+import {toast} from './snackbar.js?v=20261204-bfc-r14b';
 let files=[],busy=false,issues=[],exportURL=null,autoExported=new Set();
 const notice=t=>{$('notice').textContent=t};
 const signature=()=>JSON.stringify(files.map(f=>f.sha256));
