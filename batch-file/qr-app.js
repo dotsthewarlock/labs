@@ -1,6 +1,6 @@
-import {$,el,button} from '../shared/ui.js?v=20261204-bfc-r12b';
-import {pdf,MAX_FILES,MAX_BYTES} from './core.js?v=20261203-bfc-r11';
-import {detector,extract} from './qr.js?v=20261204-bfc-r12b';
+import {$,el,button} from '../shared/ui.js?v=20261204-bfc-r13';
+import {pdf,MAX_FILES,MAX_BYTES} from './core.js?v=20261204-bfc-r13';
+import {detector,extract} from './qr.js?v=20261204-bfc-r13';
 let files=[],issues=[],active=null,busy=false,saveURL=null,exported=new Set(),sourceBytes=0,sourceCount=0;
 const status=t=>{$('qrStatus').textContent=t};
 const expected=()=>{const n=Number($('expected').value);return Number.isInteger(n)&&n>=1&&n<=MAX_FILES?n:0};

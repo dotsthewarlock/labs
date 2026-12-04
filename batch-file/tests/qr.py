@@ -15,7 +15,7 @@ def main():
                 ctx.route('**/*',route)
                 if not native:ctx.add_init_script("Object.defineProperty(window,'BarcodeDetector',{value:undefined,configurable:true})")
                 else:ctx.add_init_script("""window.BarcodeDetector=class{static async getSupportedFormats(){return ['qr_code']}async detect(c){const a=c.getContext('2d').getImageData(0,0,c.width,c.height),r=jsQR(a.data,a.width,a.height);if(!r)return [];const l=r.location;return [{rawValue:r.data,cornerPoints:[l.topLeftCorner,l.topRightCorner,l.bottomRightCorner,l.bottomLeftCorner]}]}}""")
-                page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/batch-file/')
+                page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/batch-file/screenshots.html')
                 # 1080 x 7706, ten QR fixtures near the right edge, source order.
                 raw=page.evaluate("""async fixtures=>{const c=document.createElement('canvas');c.width=1080;c.height=7706;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingEnabled=false;for(let i=0;i<fixtures.length;i++){const im=new Image();im.src='data:image/png;base64,'+fixtures[i].png;await im.decode();x.drawImage(im,700,300+i*735,290,290);if(i===4){x.fillStyle='#1474b8';x.fillRect(840,440+i*735,10,10)}x.fillStyle='#183b78';x.font='32px sans-serif';x.fillText('SYNTHETIC TEST PASS',35,390+i*735);x.fillStyle='#fff'}return c.toDataURL().split(',')[1]}""",FIXTURES)
                 upload={'name':'synthetic-scroll.png','mimeType':'image/png','buffer':base64.b64decode(raw)}

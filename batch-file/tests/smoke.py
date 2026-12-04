@@ -1,8 +1,4 @@
-"""R1 regression: real isolated Chromium, synthetic attachments, no external services.
-Run: python batch-file/tests/smoke.py (optional CHROMIUM_EXECUTABLE, BFC_QA_DIR).
-Only Playwright is required beyond the standard library. QR source fixtures are
-synthetic; PDF image pixel hashes verify lossless transfer of the known codes.
-"""
+"""Local-only image import and PDF fidelity regression; synthetic fixtures."""
 import base64, contextlib, functools, hashlib, http.server, json, os, pathlib, re, tempfile, threading, urllib.parse, zlib
 from playwright.sync_api import sync_playwright, expect
 ROOT=pathlib.Path(__file__).resolve().parents[2]
@@ -34,52 +30,56 @@ def check_pdf(raw,order):
         w,h,x,y=map(float,m.groups());assert x>=35.99 and y>=35.99 and x+w<=576.01 and y+h<=756.01 and abs(w/h-f['width']/f['height'])<0.001
     print('PASS centered, aspect-preserving pages and no clipping',flush=True)
 def main():
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp=pathlib.Path(tmp); png=[]
-        for f in FIXTURES:
-            p=tmp/f['name'];p.write_bytes(base64.b64decode(f['png']));png.append(p)
-        bad=tmp/'corrupt.png';bad.write_bytes(b'\x89PNG\r\n\x1a\ninvalid'); unsupported=tmp/'not-image.txt';unsupported.write_text('synthetic')
-        requests=[]
-        class Download(http.server.BaseHTTPRequestHandler):
-            def log_message(self,*args):pass
-            def do_GET(self):
-                if not self.path.startswith('/qr?'):self.send_error(404);return
-                i=int(urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)['id'][0]);requests.append((i,self.headers.get('Referer')));data=png[i].read_bytes();self.send_response(200);self.send_header('Content-Type','image/png');self.send_header('Content-Disposition',f'attachment; filename="qr-{i:02}.png"');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
-        with server(functools.partial(Quiet,directory=str(ROOT))) as origin,server(Download) as source,sync_playwright() as p:
-            opts={'headless':True};exe=os.environ.get('CHROMIUM_EXECUTABLE')
-            if exe:opts['executable_path']=exe
-            b=p.chromium.launch(**opts)
-            try:
-                print('Chromium',b.version,flush=True)
-                for width,height,theme in [(393,852,'dark'),(1366,768,'light')]:
-                    ctx=b.new_context(viewport={'width':width,'height':height},color_scheme=theme,has_touch=theme=='dark',is_mobile=theme=='dark',accept_downloads=True)
-                    external=[];errors=[]
-                    def route(r):
-                        if r.request.url.startswith((origin+'/',source+'/', 'blob:','data:')):r.continue_()
-                        else:external.append(r.request.url);r.abort()
-                    ctx.route('**/*',route);page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
-                    page.goto(origin+'/');expect(page.locator('#projects')).to_be_visible();check(page.locator('#projects .project').count()>=3,'root manifest retains existing apps');expect(page.get_by_role('link',name='Decathlon Return Manager — open project')).to_be_visible();expect(page.get_by_role('link',name='Reimbursement Dashboard — open project')).to_be_visible();page.get_by_role('link',name='Batch File Companion — open project').click();page.get_by_role('link',name='Download links').click();expect(page.locator('#batch')).to_be_disabled()
-                    urls=[source+f'/qr?id={i}&token=TEST%2B{i}#fragment' for i in range(10)]
-                    text='Synthetic email.\n'+'\n\n'.join('QR Code Link: '+u for u in urls)+'\n'+urls[0]
-                    count_before=len(requests);page.locator('#paste').fill(text);expect(page.locator('#stats .metric strong')).to_have_text(['11','10','0/10','0/10']);page.locator('#details summary').click();expect(page.locator('#links li')).to_have_count(10);check('TEST%2B' not in page.locator('#links').inner_text(),'masked previews');page.locator('#links button').first.click();expect(page.locator('#links li').first).to_contain_text(urls[0]);page.locator('#links button').first.click();check(len(requests)==count_before,'no prefetch on paste/reveal')
-                    parsed=page.evaluate("async t => (await import('./core.js?v=20261203-bfc-r11')).parse(t)",text);check(parsed['urls']==urls,'exact URL fidelity, order and deduplication');check(page.evaluate("async t => (await import('./core.js?v=20261203-bfc-r11')).parse(t).urls",'('+urls[0]+') '+urls[1]+')')==[urls[0],urls[1]+')'],'wrapped punctuation and literal query/fragment fidelity')
-                    check(page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'responsive layout '+theme)
-                    downloads=[];page.on('download',lambda d:downloads.append(d));page.locator('#batch').click();expect(page.locator('#stats .metric strong').nth(2)).to_have_text('10/10',timeout=15000);expect(page.locator('#stop')).to_be_hidden(timeout=15000)
-                    # Downloads are verified by the test, not by the production app.
-                    page.wait_for_timeout(1000);check([i for i,_ in requests[count_before:]]==list(range(10)),'ordered ten native cross-origin requests');check(all(ref is None for _,ref in requests[count_before:]),'no referrer to download origin');check(len(downloads)==10,'ten actual attachment downloads');check(page.locator('#batch').is_disabled(),'no duplicate batch execution')
-                    actual=[]
-                    for d in downloads:
-                        dest=tmp/(theme+'-'+d.suggested_filename);d.save_as(dest);actual.append(dest)
-                    actual.sort();page.locator('#details summary').click();page.locator('#pick').set_input_files([str(x) for x in actual]);expect(page.locator('#files li')).to_have_count(10);expect(page.locator('#validation')).to_contain_text('Count matched');expect(page.locator('#export')).to_be_enabled()
-                    page.get_by_role('button',name='Remove image 10',exact=True).click();expect(page.locator('#validation')).to_contain_text('Count mismatch');expect(page.locator('#export')).to_be_disabled();page.locator('#partial').check();expect(page.locator('#export')).to_be_enabled()
-                    page.locator('#pick').set_input_files([str(bad),str(unsupported),str(actual[9]),str(actual[0])]);expect(page.locator('#files li')).to_have_count(11);expect(page.locator('#importStatus')).to_contain_text('corrupt.png');expect(page.locator('#importStatus')).to_contain_text('not-image.txt');expect(page.locator('#validation')).to_contain_text('1 duplicate');expect(page.locator('#export')).to_be_disabled();page.get_by_role('button',name='Remove image 11',exact=True).click();expect(page.locator('#validation')).to_contain_text('Count matched');expect(page.locator('#export')).to_be_enabled()
-                    page.get_by_role('button',name='Move image 1 down',exact=True).click();expect(page.locator('#files li').first).to_contain_text(theme+'-qr-01.png');check(page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'imported thumbnail layout '+theme)
-                    ctx.set_offline(True)
-                    with page.expect_download(timeout=30000) as event:page.locator('#export').click()
-                    out=tmp/f'{theme}-export.pdf';event.value.save_as(out);check_pdf(out.read_bytes(),[FIXTURES[1],FIXTURES[0],*FIXTURES[2:]])
-                    check(page.evaluate('localStorage.length===0 && sessionStorage.length===0'),'no browser storage');check(not external,'no unauthorized external requests');check(not errors,'no uncaught browser errors')
-                    qa=pathlib.Path(os.environ.get('BFC_QA_DIR',str(tmp)));qa.mkdir(parents=True,exist_ok=True);page.screenshot(path=str(qa/f'bfc-{theme}.png'),full_page=True);(qa/f'bfc-{theme}.pdf').write_bytes(out.read_bytes())
-                    page.once('dialog',lambda d:d.accept());page.locator('#reset').click();expect(page.locator('#paste')).to_have_value('');expect(page.locator('#files li')).to_have_count(0);expect(page.locator('#frames iframe')).to_have_count(0);ctx.close()
-                ctx=b.new_context(accept_downloads=True);pg=ctx.new_page();pg.goto(origin+'/batch-file/links.html');pg.locator('#paste').fill(source+'/qr?id=0');pg.locator('#details summary').click();count=len(requests);pg.get_by_role('button',name='Download',exact=True).click();pg.wait_for_timeout(1000);check(len(requests)==count+1 and requests[-1]==(0,None),'individual native request fallback');expect(pg.locator('#links li').first).to_contain_text('initiated');ctx.close()
-            finally:b.close()
+    with tempfile.TemporaryDirectory() as tmp,server(functools.partial(Quiet,directory=str(ROOT))) as origin,sync_playwright() as p:
+        tmp=pathlib.Path(tmp);opts={'headless':True}
+        if os.environ.get('CHROMIUM_EXECUTABLE'):opts['executable_path']=os.environ['CHROMIUM_EXECUTABLE']
+        b=p.chromium.launch(**opts)
+        try:
+            for width,height,theme in [(393,852,'dark'),(1366,768,'light')]:
+                ctx=b.new_context(viewport={'width':width,'height':height},color_scheme=theme,has_touch=theme=='dark',is_mobile=theme=='dark',accept_downloads=True)
+                external=[];errors=[];requests=[]
+                def route(r):
+                    requests.append(r.request.url)
+                    if r.request.url.startswith((origin+'/', 'blob:','data:')):r.continue_()
+                    else:external.append(r.request.url);r.abort()
+                ctx.route('**/*',route);page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
+                page.goto(origin+'/');expect(page.locator('#projects')).to_be_visible()
+                expect(page.get_by_role('link',name='Decathlon Return Manager — open project')).to_be_visible()
+                expect(page.get_by_role('link',name='Reimbursement Dashboard — open project')).to_be_visible()
+                page.get_by_role('link',name='Batch File Companion — open project').click()
+                expect(page.locator('#pick')).to_be_enabled();expect(page.locator('#export')).to_be_disabled()
+                check(page.locator('#paste,#direct,#batch,iframe').count()==0,'obsolete acquisition UI absent')
+                check(page.evaluate("""async()=>{const m=await import('./core.js?v=20261204-bfc-r13');return !('parse'in m)&&!('mask'in m)}"""),'URL parsing removed')
+                csp=page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute('content')
+                check("connect-src 'none'" in csp and 'frame-src' not in csp,'network and frame permission removed')
+                check(page.evaluate('document.documentElement.scrollWidth <= innerWidth+1'),'responsive layout '+theme)
+                def upload(i):
+                    f=FIXTURES[i];return {'name':f['name'],'mimeType':'image/png','buffer':base64.b64decode(f['png'])}
+                def reset():
+                    page.once('dialog',lambda d:d.accept());page.locator('#reset').click();expect(page.locator('#files li')).to_have_count(0)
+                # Local images can be exported without an expected count, even offline.
+                ctx.set_offline(True)
+                page.locator('#pick').set_input_files([upload(i) for i in range(10)]);expect(page.locator('#files li')).to_have_count(10)
+                page.get_by_role('button',name='Move image 1 down',exact=True).click()
+                with page.expect_download(timeout=30000) as event:page.locator('#export').click()
+                out=tmp/f'{theme}-export.pdf';event.value.save_as(out);check_pdf(out.read_bytes(),[FIXTURES[1],FIXTURES[0],*FIXTURES[2:]])
+                expect(page.locator('#saveImages')).to_be_visible()
+                qa=pathlib.Path(os.environ.get('BFC_QA_DIR',str(tmp)));qa.mkdir(parents=True,exist_ok=True);page.screenshot(path=str(qa/f'bfc-r13-{theme}.png'),full_page=True)
+                reset();downloads=[];page.on('download',lambda d:downloads.append(d))
+                page.locator('#expectedImages').fill('2');page.locator('#auto').check()
+                page.locator('#pick').set_input_files(upload(0));expect(page.locator('#files li')).to_have_count(1);expect(page.locator('#export')).to_be_disabled()
+                page.locator('#pick').set_input_files({'name':'invalid.png','mimeType':'image/png','buffer':b'bad'});expect(page.locator('#importStatus')).to_contain_text('invalid.png')
+                page.locator('#pick').set_input_files(upload(1));expect(page.locator('#files li')).to_have_count(2);page.wait_for_timeout(250);check(not downloads,'invalid import blocks automatic export');expect(page.locator('#export')).to_be_disabled()
+                page.locator('#partial').check();expect(page.locator('#export')).to_be_enabled()
+                reset();page.locator('#expectedImages').fill('2');page.locator('#auto').check()
+                page.locator('#pick').set_input_files([upload(0),upload(0)]);expect(page.locator('#validation')).to_contain_text('duplicate');expect(page.locator('#export')).to_be_disabled();check(not downloads,'duplicate blocks auto export')
+                reset();page.locator('#expectedImages').fill('2');page.locator('#auto').check()
+                with page.expect_download(timeout=30000) as event:page.locator('#pick').set_input_files([upload(1),upload(0)])
+                out=tmp/f'{theme}-auto.pdf';event.value.save_as(out);check_pdf(out.read_bytes(),[FIXTURES[1],FIXTURES[0]])
+                page.get_by_role('button',name='Remove image 2',exact=True).click();expect(page.locator('#saveImages')).to_be_hidden()
+                page.locator('#pick').set_input_files(upload(0));expect(page.locator('#files li')).to_have_count(2);page.wait_for_timeout(300);check(len(downloads)==1,'same ordered set auto-exported once')
+                check(page.evaluate('localStorage.length===0 && sessionStorage.length===0'),'session only')
+                check(not external and not errors,'no external traffic or runtime errors')
+                ctx.close()
+        finally:b.close()
 if __name__=='__main__':main()

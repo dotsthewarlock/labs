@@ -1,14 +1,4 @@
 export const MAX_FILES=100, MAX_BYTES=100*1024*1024, MAX_FILE=25*1024*1024, MAX_PIXELS=16000000;
-export function parse(text){
- const found=[...text.matchAll(/https?:\/\/[^\s<>"'`]+/gi)], seen=new Set(), urls=[];let invalid=0;
- for(const match of found){let raw=match[0];
-  // Remove a wrapping closing delimiter only when the opening delimiter is outside the URL.
-  const closing={'(':')','[':']','{':'}'}[text[match.index-1]];if(closing&&raw.endsWith(closing))raw=raw.slice(0,-1);
-  try{const u=new URL(raw);if(!['http:','https:'].includes(u.protocol)||!u.hostname||u.username||u.password)throw Error();if(!seen.has(raw)){seen.add(raw);urls.push(raw)}}catch{invalid++}
- }
- return {detected:found.length,invalid,urls};
-}
-export function mask(raw){return new URL(raw).host+' / …'}
 export function typeOf(a){
  if(a.length>=8&&[137,80,78,71,13,10,26,10].every((v,i)=>a[i]===v))return 'image/png';
  if(a.length>=3&&a[0]===255&&a[1]===216&&a[2]===255)return 'image/jpeg';

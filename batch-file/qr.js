@@ -1,5 +1,5 @@
 // Local deterministic QR detection. Never logs or transmits decoded values.
-import {inspect,MAX_FILES,MAX_BYTES} from './core.js?v=20261203-bfc-r11';
+import {inspect,MAX_FILES,MAX_BYTES} from './core.js?v=20261204-bfc-r13';
 const pause=()=>new Promise(r=>setTimeout(r,0));
 // Edge-aligned 50% overlap avoids splitting codes across the original sparse grid.
 const TILE=768, STEP=384, LIMIT=120000;

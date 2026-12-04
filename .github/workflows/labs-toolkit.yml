@@ -31,10 +31,9 @@ jobs:
           python tools/toolkit.py check reimbursement --root .
           node --input-type=module --check < batch-file/core.js
           node --input-type=module --check < batch-file/app.js
-          node --input-type=module --check < batch-file/acquire.js
           node --input-type=module --check < batch-file/qr.js
           node --input-type=module --check < batch-file/qr-app.js
-          python -m py_compile batch-file/tests/smoke.py batch-file/tests/direct.py batch-file/tests/qr.py
+          python -m py_compile batch-file/tests/smoke.py batch-file/tests/qr.py
       - name: Install maintained dependencies in clean environment
         run: |
           python -m venv /tmp/labs-validate
@@ -82,10 +81,9 @@ jobs:
           PY
       - run: python tools/toolkit.py browser decathlon --root . --screenshots /tmp/labs-smoke
       - run: python reimbursement/tests/smoke.py
-      - name: Batch File Companion synthetic download and PDF smoke
+      - name: Batch File Companion local image and QR PDF smoke
         run: |
           BFC_QA_DIR=/tmp/labs-smoke python batch-file/tests/smoke.py
-          BFC_QA_DIR=/tmp/labs-smoke python batch-file/tests/direct.py
           BFC_QA_DIR=/tmp/labs-smoke python batch-file/tests/qr.py
       - name: Verify version synchronization in disposable copy
         run: |
