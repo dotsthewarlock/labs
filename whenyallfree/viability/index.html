@@ -1,0 +1,862 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>When Y’all Free · Viability review V1.1</title><style>
+:root{color-scheme:light;--bg:#f9faf7;--surface:#fff;--container:#edf2ec;--high:#e2ebe2;--ink:#19231c;--muted:#48584d;--primary:#28654d;--on-primary:#fff;--accent:#c9e9d4;--line:#b6c4b9;--warn:#8c5012;--warn-bg:#fff0d8;--shadow:0 1px 4px #112b1814;--nav:286px} :root[data-theme=dark]{color-scheme:dark;--bg:#141b16;--surface:#1d2720;--container:#26352b;--high:#324638;--ink:#e6eee7;--muted:#bccdbf;--primary:#a6dcbf;--on-primary:#153b29;--accent:#335d45;--line:#5b7160;--warn:#ffcb90;--warn-bg:#433020;--shadow:none}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:84px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--primary);text-underline-offset:3px;overflow-wrap:anywhere}button,input,select{font:inherit}button,a,input,select,summary{touch-action:manipulation}button{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:100px;padding:10px 16px;cursor:pointer;min-height:44px}button:hover{background:var(--high)}:focus-visible{outline:3px solid var(--primary);outline-offset:3px}button.primary{background:var(--primary);color:var(--on-primary);border-color:transparent}header{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--line);height:68px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:12px;font-weight:730;letter-spacing:-.025em}.brandmark{width:36px;height:36px;display:grid;place-items:center;background:var(--accent);border-radius:12px;color:var(--ink)}.header-actions{display:flex;gap:8px;align-items:center}.header-actions button{white-space:nowrap}.tag{font-size:12px;font-weight:650;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}.shell{display:grid;grid-template-columns:var(--nav) minmax(0,1fr);max-width:1600px;margin:auto;align-items:start}aside{position:sticky;top:68px;max-height:calc(100vh - 68px);overflow:auto;padding:20px 14px 24px 20px}nav a{display:block;text-decoration:none;color:var(--muted);font-size:13px;line-height:1.4;padding:9px 13px;border-radius:22px;margin:2px 0;min-height:40px}nav a:hover,nav a.active{background:var(--accent);color:var(--ink)}.nav-heading{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:15px 13px 6px;font-weight:700}main{min-width:0;padding:32px clamp(18px,4vw,58px) 80px;max-width:1160px}section{margin-bottom:36px;scroll-margin-top:78px}.hero{padding:clamp(22px,4vw,44px);background:var(--container);border-radius:28px}.hero h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.05em;line-height:1.04;margin:12px 0 15px}.hero .subtitle{font-size:clamp(18px,2.2vw,24px);color:var(--muted);line-height:1.4;margin:0 0 22px}.hero .lead{font-size:18px;max-width:75ch}.actions{display:flex;flex-wrap:wrap;gap:10px}.action{display:inline-block;border-radius:100px;background:var(--primary);color:var(--on-primary);text-decoration:none;padding:11px 18px;font-weight:650}.action.alt{background:transparent;color:var(--primary);border:1px solid var(--line)}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0 30px}.metric,.panel{border:1px solid var(--line);border-radius:20px;padding:20px;background:var(--surface);box-shadow:var(--shadow)}.metric{padding:16px}.metric span{display:block;color:var(--muted);font-size:13px;line-height:1.3}.metric strong{display:block;font-size:clamp(20px,2.3vw,30px);line-height:1.2;margin:8px 0;letter-spacing:-.025em}.metric small{display:block;color:var(--muted);font-size:12px}h2{font-size:clamp(23px,3vw,32px);line-height:1.22;letter-spacing:-.025em;margin:24px 0 14px}h3{font-size:20px;line-height:1.35;margin:26px 0 8px}p{margin:10px 0 16px}li{margin:5px 0}ul,ol{padding-left:24px}.section-card{border-radius:24px;background:var(--surface);border:1px solid var(--line);padding:clamp(16px,3vw,30px);box-shadow:var(--shadow)}.section-card>h2:first-child{margin-top:0}.note{background:var(--warn-bg);color:var(--warn);padding:12px 16px;border-radius:14px;font-size:14px}.table-scroll{overflow:auto;border:1px solid var(--line);border-radius:14px;margin:16px 0 20px}table{width:100%;border-collapse:collapse;font-size:14px;text-align:left;line-height:1.5}th,td{padding:12px 14px;vertical-align:top;border-bottom:1px solid var(--line);min-width:120px}th{background:var(--container);font-weight:700}tr:last-child td{border-bottom:0}td:first-child{font-weight:600}td{overflow-wrap:anywhere}.caption{color:var(--muted);font-size:13px;line-height:1.5}.visual{margin:18px 0 24px;padding:18px;border-radius:20px;background:var(--container)}svg{width:100%;height:auto;display:block;overflow:visible}svg text{font-family:system-ui,sans-serif;fill:var(--ink)}svg .node{fill:var(--surface);stroke:var(--line);stroke-width:1.3}svg .emph{fill:var(--accent);stroke:var(--primary);stroke-width:1.4}svg .line{stroke:var(--muted);stroke-width:1.5;fill:none}svg .label{font-weight:700}.models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.model h3{margin:0 0 8px}.model .wide{grid-column:1/-1}.model .field{display:flex;flex-direction:column;gap:4px;margin:13px 0}.model label{font-size:14px;font-weight:600}.model input[type=number],.model select{width:100%;max-width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);min-height:44px}.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.results{background:var(--container);padding:15px;border-radius:16px;margin:14px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.results strong{display:block;font-size:24px;line-height:1.2;overflow-wrap:anywhere}.results span{font-size:12px;color:var(--muted);display:block}.bar-row{margin:10px 0}.bar-head{display:flex;justify-content:space-between;gap:8px;font-size:13px}.track{height:12px;background:var(--high);border-radius:20px;overflow:hidden}.fill{background:var(--primary);height:100%;border-radius:20px}.search-wrap{margin:12px 0}.search-wrap input{width:100%;border-radius:12px;padding:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink)}#search-results{font-size:13px}.mobile-only{display:none}.skip{position:absolute;left:10px;top:-100px;background:var(--surface);padding:10px;z-index:50}.skip:focus{top:10px}footer{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:20px;overflow-wrap:anywhere}details{border:1px solid var(--line);border-radius:14px;margin:12px 0;padding:12px 16px}summary{cursor:pointer;font-weight:650;min-height:32px}#nav-toggle{display:none}.review-label{color:var(--primary);font-weight:700;letter-spacing:.05em;text-transform:uppercase;font-size:12px}
+@media(max-width:1050px){:root{--nav:238px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.models{grid-template-columns:1fr}.model .wide{grid-column:auto}}
+@media(max-width:760px){header{height:60px;padding:0 12px}.brand{font-size:15px}.brandmark{width:31px;height:31px}.header-actions button{padding:7px 11px;font-size:13px}.tag.desktop{display:none}.shell{display:block}aside{display:none;position:fixed;top:60px;bottom:0;left:0;width:min(88vw,330px);background:var(--surface);z-index:25;box-shadow:5px 0 30px #0003;max-height:calc(100dvh - 60px)}aside.open{display:block}#nav-toggle{display:block}main{padding:18px 14px 55px}html{scroll-padding-top:73px}.hero{padding:24px}.hero .lead{font-size:16px}.section-card{padding:16px}.metric{padding:13px}.metrics{gap:8px}.visual{padding:12px}table{font-size:13px}th,td{padding:10px;min-width:118px}.fields{gap:0 10px}.panel{padding:16px}}
+@media(max-width:380px){.brandmark{display:none}.fields,.results{grid-template-columns:1fr}.header-actions{gap:4px}.hero h1{font-size:32px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}@media print{header,aside,.actions,.search-wrap,button{display:none!important}.shell{display:block}main{max-width:none;padding:0}.section-card,.panel,.hero{border:0;box-shadow:none;background:white;color:black}.table-scroll{overflow:visible}table{font-size:10pt}section{break-inside:auto}h2,h3{break-after:avoid}tr{break-inside:avoid}.models{display:block}.model{margin-bottom:16px}.note{color:black;background:#eee}a{color:black}}
+.caption{overflow-wrap:anywhere}.mobile-visual{display:none}@media(max-width:760px){.desktop-visual{display:none}.mobile-visual{display:block}.model,.panel,.section-card{min-width:0}}
+</style></head><body><a class="skip" href="#main">Skip to report</a><header><div class="brand"><span class="brandmark" aria-hidden="true">W</span><span>When Y’all Free</span></div><div class="header-actions"><span class="tag desktop">EVAL · V1.1</span><button id="nav-toggle" aria-expanded="false" aria-controls="contents">Contents</button><button id="theme" type="button" aria-pressed="false">Dark</button></div></header><div class="shell"><aside id="contents" aria-label="Report navigation"><div class="search-wrap"><label class="caption" for="search">Find in report</label><input type="search" id="search" placeholder="e.g. recovery, Rallly"><div id="search-results" aria-live="polite"></div></div><nav><div class="nav-heading">Critical review</div><a href="#overview">Overview</a><a href="#review">Findings & decision</a><a href="#models">Scenario lab</a><div class="nav-heading">V1.0 source report</div><a href="#s1">1. Executive decision</a><a href="#s2">2. Research provenance and scope</a><a href="#s3">3. Problem discovery and target segments</a><a href="#s4">4. Competitive landscape</a><a href="#s5">5. Recommended initial product scope</a><a href="#s6">6. Distribution and adoption</a><a href="#s7">7. Privacy, trust and security feasibility</a><a href="#s8">8. Technical feasibility and modularity</a><a href="#s9">9. Actual infrastructure evidence and financial feasibility</a><a href="#s10">10. Revenue and maintenance sustainability</a><a href="#s11">11. Repository and release feasibility</a><a href="#s12">12. Optional opportunity portfolio — not an authoritative roadmap</a><a href="#s13">13. Prospective viability study</a><a href="#s14">14. Risk register and residual gaps</a><a href="#s15">15. Consolidated disposition</a><a href="#evidence">Evidence register</a></nav></aside><main id="main"><section id="overview" class="hero"><div class="tag">Viability study · Critical review · 04 Dec 2026</div><h1>When Y’all Free</h1><p class="subtitle">Event coordination, without mandatory accounts.</p><p class="lead"><strong>Conditional proceed.</strong> A bounded community utility is technically plausible and financially accessible, but comparative utility, demand, safe anonymous access and operational capacity remain unvalidated.</p><div class="actions"><a class="action" href="#review">Read critical findings</a><a class="action alt" href="#models">Explore scenarios</a><a class="action alt" href="#s1">Full source report</a></div></section><div class="metrics"><div class="metric"><span>Initial product</span><strong>Event-first</strong><small>Fixed-time loop, then bounded poll</small></div><div class="metric"><span>Founder ceiling</span><strong>$50/yr</strong><small>Currency unconfirmed</small></div><div class="metric"><span>Inventory observed</span><strong>7 / 3</strong><small>Workers / D1 databases</small></div><div class="metric"><span>Adoption evidence</span><strong>Unvalidated</strong><small>No real-user pilot</small></div></div><div class="visual"><svg class="desktop-visual" viewBox="0 0 620 245" role="img" aria-labelledby="vtitle vdesc"><title id="vtitle">Event-first MVP versus optional opportunities</title><desc id="vdesc">Create, share, respond and confirm form the initial independently useful lifecycle. Persistent identity, private introductions, calendar connectors and external API are optional, gated by evidence.</desc><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0 L7 3.5 L0 7Z" fill="var(--muted)"/></marker></defs><rect x="5" y="5" width="610" height="105" rx="18" class="emph"/><text x="23" y="29" font-size="15" class="label">Initial core · account-free</text><rect x="18" y="45" width="132" height="47" rx="12" class="node"/><text x="84" y="73" text-anchor="middle" font-size="15" class="label">Create</text><path d="M151 68 H165" class="line" marker-end="url(#arrow)"/><rect x="169" y="45" width="132" height="47" rx="12" class="node"/><text x="235" y="73" text-anchor="middle" font-size="15" class="label">Share</text><path d="M302 68 H316" class="line" marker-end="url(#arrow)"/><rect x="320" y="45" width="132" height="47" rx="12" class="node"/><text x="386" y="73" text-anchor="middle" font-size="15" class="label">Respond</text><path d="M453 68 H467" class="line" marker-end="url(#arrow)"/><rect x="471" y="45" width="132" height="47" rx="12" class="node"/><text x="537" y="73" text-anchor="middle" font-size="15" class="label">Confirm / cancel</text><path d="M310 111 V142" class="line" stroke-dasharray="4 4" marker-end="url(#arrow)"/><text x="310" y="132" text-anchor="middle" font-size="12" dy="-4" style="paint-order:stroke;stroke:var(--container);stroke-width:6px">Evidence gate</text><rect x="5" y="148" width="610" height="89" rx="18" class="node" stroke-dasharray="5 4"/><text x="23" y="172" font-size="15" class="label">Optional opportunity portfolio · no committed roadmap</text><rect x="18" y="184" width="132" height="38" rx="11" fill="var(--container)"/><text x="84" y="207" text-anchor="middle" font-size="13">Identity / claim</text><rect x="169" y="184" width="132" height="38" rx="11" fill="var(--container)"/><text x="235" y="207" text-anchor="middle" font-size="13">Introductions</text><rect x="320" y="184" width="132" height="38" rx="11" fill="var(--container)"/><text x="386" y="207" text-anchor="middle" font-size="13">Connectors</text><rect x="471" y="184" width="132" height="38" rx="11" fill="var(--container)"/><text x="537" y="207" text-anchor="middle" font-size="13">External API</text></svg><svg class="mobile-visual" viewBox="0 0 330 285" role="img" aria-label="Create, share, respond, confirm or cancel. Future features require evidence."><rect x="5" y="5" width="320" height="150" rx="15" class="emph"/><text x="19" y="29" font-size="15" class="label">Initial core · account-free</text><g font-size="14" text-anchor="middle"><rect x="18" y="43" width="137" height="39" rx="10" class="node"/><text x="86.5" y="67">Create</text><rect x="175" y="43" width="137" height="39" rx="10" class="node"/><text x="243.5" y="67">Share</text><path d="M155 62 H171" class="line" marker-end="url(#arrow)"/><rect x="175" y="100" width="137" height="39" rx="10" class="node"/><text x="243.5" y="124">Respond</text><rect x="18" y="100" width="137" height="39" rx="10" class="node"/><text x="86.5" y="124">Confirm / cancel</text><path d="M243 82 V96 M175 119 H159" class="line" marker-end="url(#arrow)"/></g><path d="M165 155 V184" class="line" stroke-dasharray="4 4" marker-end="url(#arrow)"/><rect x="5" y="188" width="320" height="92" rx="15" class="node" stroke-dasharray="5 4"/><text x="19" y="211" class="label" font-size="15">Optional · evidence-gated</text><text x="19" y="235" font-size="13">Identity / claim · private introductions</text><text x="19" y="255" font-size="13">Connectors · external API</text><text x="19" y="270" font-size="10">Not a committed roadmap</text></svg><p class="caption">The initial event lifecycle must stand on its own. Expansion depends on demonstrated benefit, safety, cost and capacity.</p></div><section id="review" class="section-card"><div class="review-label">V1.1 · targeted critical review</div><h2>Review disposition</h2>
+<p><strong>Conditional proceed to a bounded comparative experiment; no public launch commitment.</strong> Event-first reduces the initial identity and notification burden but also removes the strongest original differentiation. This is a feasible community utility, not a validated market opportunity. A working prototype can establish engineering viability, not preference over existing tools. Preserve the $50 annual founder contribution as a ceiling for incremental costs, with currency still unspecified. Treat all future features as opportunities, not commitments.</p>
+<div aria-label="Review table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Material issue</th>
+<th scope="col">Critical finding</th>
+<th scope="col">Recommended disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Competitive substitution</td>
+<td>Rallly already supports anonymous poll creation and optional account association [R1]. Doodle deliberately requires organizer accounts while keeping guest voting account-free [R2–R3]. Event-first moves directly into a mature category.</td>
+<td>Compare against ordinary messaging for fixed events, Rallly/Doodle for date polls, Partiful for RSVP. Stop or reuse if no meaningful advantage.</td>
+</tr>
+<tr>
+<td>Problem evidence</td>
+<td>The Mott parent poll establishes parent friendship-support behavior, not demand for a general event platform. QR research concerns product labels, not invitations.</td>
+<td>Keep parent-first as a recruitment hypothesis; assess actual recent coordination jobs before coding the full flow.</td>
+</tr>
+<tr>
+<td>No-login privacy</td>
+<td>Invitees remain unverified, aliases can be misleading, and bearer links can be forwarded. No account is not anonymity, confidentiality, verified parenthood or protection from abuse.</td>
+<td>Invitation-only, low-sensitivity adult workflows; minimize event detail, distinguish unverified responses, test preview/caching/log leaks and authorization.</td>
+</tr>
+<tr>
+<td>Owner recovery</td>
+<td>A secret link is equivalent to a scoped password; losing it can permanently remove access. Rallly itself reports guest access loss and complexity [R1].</td>
+<td>Make save/copy and warning part of creation. No manual identity guessing. Optional claiming only after evidence; no persistent identity infrastructure for MVP.</td>
+</tr>
+<tr>
+<td>Event state and updates</td>
+<td>An RSVP is not attendance; a confirmed time is not a completed gathering. Guests without contact details may never see updates.</td>
+<td>Explicit status and change warnings; share updates externally. Material changes require reconfirmation; measure missed updates as a failure outcome, not just friction.</td>
+</tr>
+<tr>
+<td>Quota protection</td>
+<td>Cloudflare Worker rate limiting runs inside the Worker, is approximate and is local to each location; WAF rate rules can also admit bursts [R4–R5].</td>
+<td>Do not claim per-project cost caps. Test bounded writes, edge admission and a shutdown path; separate eligible account or restricted pilot if shared risk is unacceptable.</td>
+</tr>
+<tr>
+<td>Financial evidence</td>
+<td>Seven Workers and three D1 databases were observed, but billing read returned 403. Slot counts do not establish runtime capacity.</td>
+<td>No repeated blocked billing calls. Obtain dashboard evidence before infrastructure commitment. No automatic paid upgrades.</td>
+</tr>
+<tr>
+<td>Maintenance</td>
+<td>Zero monetary hosting cost does not mean zero operating cost. Lost links, content reports, dependency issues and privacy requests can dominate.</td>
+<td>Record actual monthly effort, incident counts and cost; test a provisional two-hour maintenance target, not a promise. Pause or simplify if unacceptable.</td>
+</tr>
+<tr>
+<td>Funding</td>
+<td>Payment processing can be external; fundraising is not necessary to deliver the MVP.</td>
+<td>No payment module, billing SDK, webhook, donor data or entitlement infrastructure. External support link only if justified; operator obligations remain.</td>
+</tr>
+<tr>
+<td>Evidence quality</td>
+<td>Competitor documentation proves advertised flows, not reliability, tap counts, security or actual adoption. App store ratings are not active users.</td>
+<td>Do not rank product quality numerically. Mark all proposed targets, distinguish source claims from observation, and report pilot counts and missing data.</td>
+</tr>
+</tbody>
+</table></div>
+<h2>Narrowed validation sequence</h2>
+<p>Start with a fixed-time event end-to-end, then add bounded date options if justified by comparative tasks. This is a sequencing recommendation, not a scope authorization. Keep the original V1.0 event-first direction; do not reinstate an introduction-first mandate. Use a single event lifecycle and retain the option to stop after the smallest useful loop. Avoid an account dashboard, calendar integration, email delivery, public API, media, or payment collection in this initial experiment.</p>
+<div aria-label="Review table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Gate</th>
+<th scope="col">Required evidence</th>
+<th scope="col">Outcome if unmet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>G0 — Need</td>
+<td>Recent genuine coordination examples, existing substitute satisfaction, clear task hypothesis</td>
+<td>Stop or narrow rather than build features</td>
+</tr>
+<tr>
+<td>G1 — Concept</td>
+<td>Matched synthetic task walkthrough, hosts distinguish owner vs share links, guests understand status and lack of alerts</td>
+<td>Fix comprehension; do not use real data</td>
+</tr>
+<tr>
+<td>G2 — Engineering</td>
+<td>Exact candidate: authorization, replay, concurrent writes, duplicate responses, expiry, stale confirmation, DST, mobile/keyboard tests; restore/delete policy tested</td>
+<td>Block real-data pilot</td>
+</tr>
+<tr>
+<td>G3 — Operational readiness</td>
+<td>Actual subscription/headroom, edge limits and project shutdown, jurisdiction/privacy/safeguarding review, license/release authority</td>
+<td>Restricted synthetic testing only</td>
+</tr>
+<tr>
+<td>G4 — Restricted pilot</td>
+<td>Raw counts of real events, active effort for both host and guests, missed changes, voluntary repeat use, incident/support and incremental cost</td>
+<td>Stop, pivot or retain small utility; no automatic expansion</td>
+</tr>
+</tbody>
+</table></div>
+<p>The earlier thresholds are <strong>directional</strong>. For matched tasks, predefine comparability and record both host and guest active time, success/failure and external-channel effort. Do not infer a 25% improvement solely from shorter form completion while shifting burden to repeated manual updates. Report eligible repeat-use denominator separately. Even zero observed security failures in a small cohort is not proof of safety; mandatory adversarial checks remain independent gates.</p>
+<div class="visual"><svg style="max-width:540px;margin:auto" viewBox="0 0 340 260" role="img" aria-label="Three separate credentials access a single event. The public invitation can view and respond, a response credential edits its own response, and the management credential edits or cancels the event. No cross-privilege access."><rect x="5" y="5" width="330" height="53" rx="12" class="node"/><text x="20" y="26" class="label" font-size="13">Invitation credential</text><text x="20" y="44" font-size="11">View permitted information · submit response</text><rect x="5" y="72" width="330" height="53" rx="12" class="node"/><text x="20" y="93" class="label" font-size="13">Participant credential</text><text x="20" y="111" font-size="11">Edit or delete own response only</text><rect x="5" y="139" width="330" height="53" rx="12" class="emph"/><text x="20" y="160" class="label" font-size="13">Management credential</text><text x="20" y="178" font-size="11">Edit · confirm · cancel · delete event</text><path d="M165 192 V210" class="line" marker-end="url(#arrow)"/><rect x="5" y="213" width="330" height="42" rx="12" class="node"/><text x="170" y="231" text-anchor="middle" font-size="12" class="label">Server-side event authorization</text><text x="170" y="245" text-anchor="middle" font-size="10">Deny by default · validate every request</text></svg><p class="caption">Capability boundaries, not authentication claims. The invitation cannot confer owner authority; a future ownership claim would require both existing authority and verified identity.</p></div><h2>Residual risk and decision</h2>
+<p>The largest uncertainty is product substitution, followed by trustworthy anonymous ownership and update reliability. These are not resolved by another broad market survey or by adding connectors. Domain availability, licensing, actual account headroom, legal review and release authorization remain prerequisites at the relevant boundaries. Maintain a single independent repository and deployment only after explicit authorization; public source does not imply public data. No billing, provider, repository or product changes were made.</p>
+<h3>Targeted review references</h3>
+<ul>
+<li><a href="https://rallly.co/blog/introducing-quick-create">R1 — Rallly Quick Create, January 21, 2025</a>: no-login creation, prior guest access loss/complexity, optional account association.</li>
+<li><a href="https://help.doodle.com/en/articles/12086821-how-can-i-create-a-group-poll-without-an-account">R2 — Doodle anonymous organizer deprecation FAQ</a>: account needed to finalize organizer creation; security rationale is operator stated.</li>
+<li><a href="https://help.doodle.com/en/articles/9457227-do-i-need-a-doodle-account-to-participate-in-a-group-poll">R3 — Doodle guest participation</a>: name/email and confirmation workflow, no account required.</li>
+<li><a href="https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/">R4 — Cloudflare Worker rate limiting</a>: approximate location-scoped enforcement after invocation.</li>
+<li><a href="https://developers.cloudflare.com/waf/rate-limiting-rules/">R5 — Cloudflare WAF rate rules</a>: mitigation delay, plan-specific capabilities.</li>
+<li><a href="https://developers.cloudflare.com/workers/platform/limits/">R6 — Cloudflare Worker limits</a>: free account request quota and account-wide spending control.</li>
+<li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">R7 — OWASP authorization</a>: deny by default and check each request.</li>
+<li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html">R8 — OWASP sensitive URL-token guidance</a>: relevant token protection principles, not a complete event capability design.</li>
+<li><a href="https://m3.material.io/">R9 — Material Design 3</a>: design reference for responsive hierarchy, color and controls; this report uses custom CSS, not an official component library.</li>
+</ul>
+</section><section id="models" class="section-card"><div class="review-label">Scenario lab · illustrative only</div><h2>Interactive viability models</h2><p>Change assumptions to explore sensitivity. These are arithmetic models, not traffic tests or revenue forecasts. Values are held in this page only; no analytics or network requests.</p><div class="models">
+<div class="panel model"><h3>01 · Invitation funnel</h3><p class="caption">Expected progression, not observed participants. Host conversion uses responders as denominator.</p><div class="fields"><div class="field"><label for="inv">Delivered invitations</label><input type="number" id="inv" min="1" max="100000" step="1" value="50"></div><div class="field"><label for="opened">Open rate (%)</label><input type="number" id="opened" min="0" max="100" step="1" value="50"></div><div class="field"><label for="respond">Response among opens (%)</label><input type="number" id="respond" min="0" max="100" step="1" value="50"></div><div class="field"><label for="host">New hosts among responders (%)</label><input type="number" id="host" min="0" max="100" step="1" value="10"></div></div><div id="funnel" aria-live="polite"></div><p class="caption">Repeat invitations may reach the same person. New host estimates are not a viral coefficient.</p></div>
+<div class="panel model"><h3>02 · Annual cost &amp; support</h3><p class="caption">Enter every amount in the same currency. Convert provider USD charges before entry. No automatic FX, tax or checkout assumptions.</p><div class="fields"><div class="field"><label for="budget">Founder budget</label><input type="number" id="budget" min="0" max="100000" step="0.01" value="50"></div><div class="field"><label for="domain">Domain renewal</label><input type="number" id="domain" min="0" max="100000" step="0.01" value="20"></div><div class="field"><label for="hosting">Incremental hosting</label><input type="number" id="hosting" min="0" max="100000" step="0.01" value="0"></div><div class="field"><label for="other">Other annual costs</label><input type="number" id="other" min="0" max="100000" step="0.01" value="0"></div><div class="field"><label for="tip">Average contribution</label><input type="number" id="tip" min="0" max="100000" step="0.01" value="5"></div><div class="field"><label for="fee">Processing fee (%)</label><input type="number" id="fee" min="0" max="100" step="0.1" value="2.9"></div><div class="field"><label for="fixed">Fixed fee per contribution</label><input type="number" id="fixed" min="0" max="100000" step="0.01" value="0.3"></div><div class="field"><label for="supporters">Annual supporters</label><input type="number" id="supporters" min="0" max="100000" step="1" value="0"></div></div><div class="results" aria-live="polite"><div><span>Annual expense</span><strong id="cost">—</strong></div><div><span>Net funding incl. founder</span><strong id="fund">—</strong></div><div><span>Surplus / shortfall</span><strong id="balance">—</strong></div><div><span>Supporters needed beyond founder</span><strong id="need">—</strong></div></div><p class="caption">Existing shared subscription should enter as zero incremental hosting if there is verified headroom; allocated shared cost may be recorded separately. Illustrative fee defaults; not a provider quote.</p></div>
+<div class="panel model wide"><h3>03 · Shared-account load stress</h3><p class="caption">Model project peak-day load plus other applications. Defaults are deliberately hypothetical; actual account headroom is unknown.</p><div class="fields"><div class="field"><label for="events">Events per month</label><input type="number" id="events" min="0" max="1000000" step="1" value="500"></div><div class="field"><label for="guests">Participants per event</label><input type="number" id="guests" min="0" max="500" step="1" value="6"></div><div class="field"><label for="hreq">Host requests per event</label><input type="number" id="hreq" min="0" max="10000" step="1" value="12"></div><div class="field"><label for="greq">Requests per participant</label><input type="number" id="greq" min="0" max="10000" step="1" value="5"></div><div class="field"><label for="peak">Peak-day factor</label><input type="number" id="peak" min="1" max="100" step="0.1" value="5"></div><div class="field"><label for="over">Additional retry/abuse load (%)</label><input type="number" id="over" min="0" max="10000" step="1" value="20"></div><div class="field"><label for="existing">Other projects peak-day requests</label><input type="number" id="existing" min="0" max="10000000" step="1" value="50000"></div><div class="field"><label for="quota">Scenario daily request allowance</label><input type="number" id="quota" min="1" max="10000000" step="1" value="100000"></div></div><div class="results" aria-live="polite"><div><span>Project baseline requests/month</span><strong id="monthly">—</strong></div><div><span>Project stressed requests/day</span><strong id="peakout">—</strong></div><div><span>Combined peak-day requests</span><strong id="combined">—</strong></div><div><span>Remaining scenario requests/day</span><strong id="headroom">—</strong></div></div><div class="bar-row"><div class="bar-head"><span>Combined scenario quota utilization</span><strong id="util">—</strong></div><div class="track"><div class="fill" id="loadbar"></div></div></div><p id="loadwarn" class="note" role="status"></p><p class="caption">Formula: events × (host requests + participants × participant requests) ÷ 30 × peak factor × (1 + added load). Request count only: CPU, row reads/writes, storage, abuse, actual plan and provider-edge behavior remain separate gates. Never use this model as a spending cap.</p></div></div><button id="reset" type="button">Reset scenario assumptions</button></section><section id="baseline-intro" class="section-card"><h2>Complete V1.0 research baseline</h2><p>The following 15 sections and evidence register reproduce the supplied Markdown source without changing its substantive text. The V1.1 review above qualifies it; proposed directions remain read-only. The review uses the exact source file, not a prior summary. Earlier research claims have not all been independently reverified.</p><p class="caption">Source: whenyallfree-viability-v1.0.md · SHA-256: 42e930a5ecee996330fcfa51d34409a3d058b67b93adfc8f7798f30933bf300d</p></section><section id="s1" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>1. Executive decision</h2><p>When Y’all Free is a proposed lightweight, privacy-conscious event coordination platform, originating in the practical difficulty of arranging playdates between families. The product is now intended to have a more broadly useful initial core: adults create an event or poll, share a link, collect responses and confirm arrangements without requiring conventional accounts. The parent-first research remains an initial use-case and distribution hypothesis, not a restriction on the underlying product architecture.</p>
+<p><strong>The first MVP is an event coordination platform, not a parent social network.</strong> Its value must be independently demonstrable. Private introductions, persistent accounts, advanced scheduling, birthday-specific presentation, integrations with complementary platforms and an external API are optional opportunities. They do not form an authorized roadmap or imply that every extension will be implemented.</p>
+<p>The accumulated evidence supports the existence of coordination problems and the technical feasibility of a small web utility. It also establishes considerable competitive overlap. The strongest case for proceeding is affordable experimentation and personal/community utility, rather than an assumption of commercial differentiation. A $50 annual founder contribution, shared eligible infrastructure, no mandatory payments and an external-only voluntary support mechanism are compatible with that objective.</p>
+<div aria-label="1. Executive decision table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Dimension</th>
+<th scope="col">Disposition</th>
+<th scope="col">Confidence / basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Problem relevance</td>
+<td>Credible</td>
+<td>Published parent research; anecdotal coordination evidence</td>
+</tr>
+<tr>
+<td>Standalone event utility</td>
+<td>Plausible</td>
+<td>Existing products demonstrate the category, not demand for this specific product</td>
+</tr>
+<tr>
+<td>Engineering feasibility</td>
+<td>High in principle</td>
+<td>Established web, relational storage and capability-link patterns; no implementation tested</td>
+</tr>
+<tr>
+<td>Differentiation</td>
+<td>Limited</td>
+<td>Rallly, Doodle, Partiful and other tools cover much of the workflow</td>
+</tr>
+<tr>
+<td>Adoption</td>
+<td>Unvalidated</td>
+<td>No first-party interviews, live pilots or repeat-use observations</td>
+</tr>
+<tr>
+<td>$50/year feasibility</td>
+<td>Plausible, conditional</td>
+<td>Published free tiers and prior resource inventory; actual account billing unavailable</td>
+</tr>
+<tr>
+<td>Sustainability</td>
+<td>Conditional</td>
+<td>Shared costs help; maintenance and abuse burden remain unknown</td>
+</tr>
+<tr>
+<td>Commercial growth</td>
+<td>Unproven</td>
+<td>No defensible revenue, retention, willingness-to-pay or market-size estimates</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Investment thesis:</strong> a bounded, independently useful service can justify a small annual operating contribution even without commercial scale. Build only enough to test whether real users prefer it to existing methods; let usage, safety and maintenance evidence determine expansion.</p>
+</section><section id="s2" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>2. Research provenance and scope</h2><p>This is a synthesis of the prior discovery, competitive workflow benchmarks, sustainability discussions, security evaluation and infrastructure inventory contained in the development conversation. It is not a second full market survey. A small set of consequential primary sources was rechecked: the Mott parent poll, Impact Canada QR research, Rallly Quick Create, Doodle account requirements, Partiful's date polling and RSVP workflow, Cloudflare pricing/limits and GitHub Actions billing. Other earlier findings remain historical desk-research observations and should not be interpreted as freshly verified current product claims.</p>
+<p>Evidence classes used here:</p>
+<ul>
+<li><strong>Observed:</strong> prior live connector results, including repository and resource counts and billing permission errors.</li>
+<li><strong>Documented:</strong> published source material, with links in the evidence register. Product documentation is evidence of stated behavior, not proof of independently tested functionality or security.</li>
+<li><strong>Reported earlier:</strong> prior discovery notes not independently rechecked here; directional only.</li>
+<li><strong>Proposed:</strong> design choices, budgets, example workloads and acceptance targets awaiting approval and testing.</li>
+</ul>
+<p>The prior standalone playdate report was not located in the available file search; this synthesis relies on the research contained in the conversation. No private user data, competitor accounts, live participants, provider provisioning, permission changes, billing changes, repository changes or deployment were involved. No inaccessible billing queries were repeated in this compilation.</p>
+</section><section id="s3" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>3. Problem discovery and target segments</h2><h3>3.1 Underlying needs</h3>
+<p>Social arrangements commonly require several separate tasks: establishing a communication channel, proposing times, collecting responses, confirming a plan and communicating changes. Existing workflows frequently rely on known contacts, shared messaging services or an existing social relationship. In the original parent use case, those assumptions may fail: school contact information may not be available, pickup arrangements may limit conversation and children may lose handwritten invitations.</p>
+<p>The event-first MVP addresses the more general coordination task. Its initial users already have some way to deliver an invitation (SMS, email, a printed card, a group message or an in-person exchange). The product does not initially solve identity verification between strangers, school directory access or social discovery.</p>
+<h3>3.2 Primary research</h3>
+<p>The University of Michigan C.S. Mott Children's Hospital National Poll on Children's Health, published September 16, 2024, found that 71% of surveyed parents of children aged 6–12 had taken steps to help their child make friends; 41% had arranged playdates or outings, 24% had tried befriending other parents, and 52% reported at least one barrier to their child's making friends. Among parents of younger children, 45% arranged playdates, compared with 37% of parents of older children. [1]</p>
+<p>This validates a practical parent use case, not demand for When Y’all Free or even a preference for digital event coordination. Earlier qualitative research and parenting discussions indicated social awkwardness, access restrictions, unreliable physical invitation delivery and last-minute changes. They also documented successful low-tech alternatives. These observations are useful for interview design but are not representative statistics. Earlier small qualitative UK study findings are not relied upon as quantified evidence here because the exact study was not reopened.</p>
+<h3>3.3 Segments</h3>
+<div aria-label="3. Problem discovery and target segments table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Segment</th>
+<th scope="col">Relevant job</th>
+<th scope="col">Initial priority</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Parents arranging casual playdates with known families</td>
+<td>Agree on time, communicate changes</td>
+<td>Initial pilot</td>
+</tr>
+<tr>
+<td>Families and friends planning informal outings</td>
+<td>Find a time and confirm attendance</td>
+<td>Initial pilot</td>
+</tr>
+<tr>
+<td>Small community groups</td>
+<td>Collect responses without compulsory membership</td>
+<td>Initial pilot if low-sensitivity</td>
+</tr>
+<tr>
+<td>Birthday hosts</td>
+<td>Invitations and RSVP</td>
+<td>Test simple events; specialized features optional</td>
+</tr>
+<tr>
+<td>Previously unconnected parents</td>
+<td>Private introduction and mutual consent</td>
+<td>Future differentiated hypothesis</td>
+</tr>
+<tr>
+<td>Larger organizers, schools, commercial events</td>
+<td>Registration, safety, compliance, scale</td>
+<td>Out of initial scope</td>
+</tr>
+</tbody>
+</table></div>
+<p>No defensible TAM, SAM or SOM has been established. Broad population figures would not account for actual coordination frequency, existing-tool satisfaction, trust or switching costs. Use observed invitation opportunities, completed arrangements and voluntary reuse rather than a speculative market size.</p>
+</section><section id="s4" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>4. Competitive landscape</h2><p>The market is mature for event invitations and availability polling, and less established for child-mediated private parent introductions. Neither is a vacant category. The shift to event-first lowers engineering and identity friction but increases direct substitution by mainstream scheduling products.</p>
+<div aria-label="4. Competitive landscape table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Contender</th>
+<th scope="col">Strength</th>
+<th scope="col">Relevance to initial MVP</th>
+<th scope="col">Evidence status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rallly</td>
+<td>No-login polling and optional account association</td>
+<td>Direct benchmark for account-free scheduling and ownership claims</td>
+<td>Rechecked [2,3]</td>
+</tr>
+<tr>
+<td>Doodle</td>
+<td>Familiar group polling; organizer registration, account-free participants</td>
+<td>Guest flow and trade-off between account-free creation and recovery</td>
+<td>Rechecked [4,5]</td>
+</tr>
+<tr>
+<td>Partiful</td>
+<td>Rich event creation, date polling, RSVP, updates</td>
+<td>Direct benchmark for event-to-confirmation workflow</td>
+<td>Rechecked [6–8]</td>
+</tr>
+<tr>
+<td>Framadate</td>
+<td>Free/donation-supported polling, management links, expiring records</td>
+<td>Lightweight operating philosophy</td>
+<td>Earlier discovery [9]</td>
+</tr>
+<tr>
+<td>WhatsApp Events</td>
+<td>Existing communication habits and event invitations</td>
+<td>Major substitute; share through it rather than compete for messaging</td>
+<td>Earlier discovery [10]; rollout not confirmed</td>
+</tr>
+<tr>
+<td>Howbout</td>
+<td>Social calendars and shared availability</td>
+<td>Strong persistent social scheduling competitor</td>
+<td>Earlier discovery [11]</td>
+</tr>
+<tr>
+<td>Apple Invites</td>
+<td>Consumer invitations within a familiar ecosystem</td>
+<td>Event substitution</td>
+<td>Earlier discovery [12]</td>
+</tr>
+<tr>
+<td>Calendly / whenyoufree?</td>
+<td>Booking or group availability</td>
+<td>Existing scheduling alternatives</td>
+<td>Earlier discovery [13,14]</td>
+</tr>
+<tr>
+<td>Playdate.io</td>
+<td>Parent QR connections, mutual approval, contact exchange</td>
+<td>Future Connect benchmark</td>
+<td>Earlier discovery [15]</td>
+</tr>
+<tr>
+<td>Playly</td>
+<td>Family availability and scheduling</td>
+<td>Future reusable availability benchmark</td>
+<td>Earlier discovery [16]</td>
+</tr>
+<tr>
+<td>Playdate – Kids Social</td>
+<td>Printed QR child-mediated handoff</td>
+<td>Future physical introduction benchmark</td>
+<td>Earlier discovery [17]</td>
+</tr>
+<tr>
+<td>ComeAlong</td>
+<td>Family gatherings and broader social planning</td>
+<td>Future product-vision overlap</td>
+<td>Earlier discovery [18]</td>
+</tr>
+<tr>
+<td>Handwritten cards, SMS and group chats</td>
+<td>Familiar, no new tool</td>
+<td>Essential control; often sufficient</td>
+<td>Earlier qualitative observations</td>
+</tr>
+</tbody>
+</table></div>
+<h3>4.1 Direct workflow evidence</h3>
+<p>Rallly explicitly supports creating a group poll without signing in, then linking it to an account later. Its operator describes the earlier full guest-access model as creating session-loss and engineering complexity. The lesson is to isolate anonymous functionality around bounded event operations, not build a parallel version of every future feature. [2,3]</p>
+<p>Doodle requires an account to finalize new organizer polls; guests can vote without an account but provide name and email. Doodle cites security in explaining its organizer requirement. [4,5] Partiful combines date polling with conversion of responses into RSVPs after the organizer selects a date. Its documented RSVP asks for a name, phone number and verification code. [6–8] These are concrete benchmarks against which a no-login event workflow can be tested. An RSVP from an unverified guest is not equivalent to a verified RSVP; the proposed lighter flow sacrifices identity assurance and automatic notification.</p>
+<h3>4.2 Adoption and failure evidence</h3>
+<p>Earlier discovery recorded approximately 289,000 US App Store ratings for Partiful, 52,000 for Howbout and two for Playdate – Kids Social, alongside Howbout's operator-reported 10 million downloads. These are historical snapshots and operator claims, not current audited users, revenue, retention or comparable market shares. They support category maturity only. Playdate Central's reported closure due to insufficient community support is an instructive earlier finding but is not freshly verified here.</p>
+<h3>4.3 Differentiation thesis</h3>
+<p>There is no proven technology moat. The MVP competes on a combination of qualities: rapid creation, account-free host and guest participation, minimal data, predictable management access, ad-free presentation, browser portability and a complete simple event lifecycle. Rallly and Framadate already overlap much of this. Partiful is stronger in event polish and communication, and WhatsApp or ordinary messaging may be easier for existing groups. Therefore, the combined workflow is a hypothesis, not a unique feature claim.</p>
+<p>For a community utility, defensibility is less important than independently measurable utility and low cost. For any later commercial ambition, distribution, loyalty and actual willingness to support the service would require much stronger evidence.</p>
+</section><section id="s5" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>5. Recommended initial product scope</h2><p><strong>MVP objective:</strong> enable an adult to create, share, coordinate and manage a simple invitation-only event or date poll without registering or giving contact details, while preserving participant control and predictable event state.</p>
+<div aria-label="5. Recommended initial product scope table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Included in initial MVP candidate</th>
+<th scope="col">Not included</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mobile-first responsive browser experience</td>
+<td>Native apps, public social feed or discovery</td>
+</tr>
+<tr>
+<td>Create fixed-time event or bounded set of candidate times</td>
+<td>Full calendar replacement, recurring availability engine</td>
+</tr>
+<tr>
+<td>Share invitation URL; optional QR only if useful</td>
+<td>School directory, child profiles or accounts</td>
+</tr>
+<tr>
+<td>Guest RSVP or availability response without login</td>
+<td>Private first-contact requests between unknown parents</td>
+</tr>
+<tr>
+<td>Host response summary and final time selection</td>
+<td>Messaging, automated email/SMS, push notifications</td>
+</tr>
+<tr>
+<td>Manage, edit, cancel, delete and expire event</td>
+<td>Payments, ticketing, subscriptions, donor accounts</td>
+</tr>
+<tr>
+<td>Independent participant response editing</td>
+<td>Public API, external OAuth connectors, webhook infrastructure</td>
+</tr>
+<tr>
+<td>Clear current event status and safe updates</td>
+<td>Complex recurring events, cohosts, media uploads</td>
+</tr>
+<tr>
+<td>Save/copy private management and response credentials</td>
+<td>Mandatory registration, cross-device account dashboard</td>
+</tr>
+<tr>
+<td>Bounded abuse controls and privacy policy</td>
+<td>Speculative infrastructure or generalized adapter framework</td>
+</tr>
+</tbody>
+</table></div>
+<p>A fixed-time event and a poll should share one underlying event lifecycle. If implementing both at once significantly increases effort, first prove the simpler fixed-time loop, then add bounded time selection. Avoid building separate applications. Proposed essential states: draft (local), open for responses, confirmed, cancelled, expired/deleted. Explicitly define how confirmation changes earlier responses and how material edits invalidate stale confirmations. A cancelled event should remain visibly cancelled for a limited period rather than misleading returning guests.</p>
+<h3>5.1 User journeys</h3>
+<p>Host: open site → enter short event context and time/options → create → copy/share invitation → save private management link → review responses → confirm time or cancel. Guest: open invitation → understand purpose and status → choose availability/RSVP and minimal alias → submit → retain own response link → revisit for latest status. The host shares updates through the same external channel; no automatic delivery is promised in the anonymous MVP. A guest who never revisits the link may miss a change. This limitation must be clear and tested against user expectations.</p>
+<p>Account claiming should be designed as a possible future transition, not an MVP dependency. A creator can be anonymous to the application in the sense of no account/email; the secret is still an authorization credential. Do not present this as browser incognito or guaranteed anonymity. A local-only demonstration can use synthetic records, but multi-device collaboration requires a shared server.</p>
+<h3>5.2 Experience targets (proposed)</h3>
+<div aria-label="5. Recommended initial product scope table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Measure</th>
+<th scope="col">Initial target</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>First host creation</td>
+<td>&lt;=60–90 seconds active time</td>
+</tr>
+<tr>
+<td>Guest response</td>
+<td>&lt;=30–45 seconds active time; &lt;=4 major actions after opening</td>
+</tr>
+<tr>
+<td>Mandatory host/guest contact fields</td>
+<td>Zero</td>
+</tr>
+<tr>
+<td>Mandatory app install or calendar permission</td>
+<td>Zero</td>
+</tr>
+<tr>
+<td>Host can distinguish public invite from private management link</td>
+<td>All tested hosts before sharing</td>
+</tr>
+<tr>
+<td>Accessible keyboard and mobile completion</td>
+<td>All supported test journeys</td>
+</tr>
+<tr>
+<td>Unauthorized cross-event or cross-guest mutations</td>
+<td>Zero</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are candidate acceptance goals, not measured competitor action counts. Count major actions and elapsed active time consistently; report failures and external waiting separately. Default to Material Design 3 in line with Labs policy without requiring a component library or framework.</p>
+</section><section id="s6" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>6. Distribution and adoption</h2><p>The service should be useful with one creator and a small set of recipients; no local membership threshold or network effects are required to complete an event. A shared link provides distribution through services people already use. Guest-to-host conversion is optional, never forced. If an event is successful, participants can use another platform for continued communication.</p>
+<p>Compare the three potential acquisition routes:</p>
+<div aria-label="6. Distribution and adoption table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Entry route</th>
+<th scope="col">Value</th>
+<th scope="col">Main risk</th>
+<th scope="col">Disposition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Event-first</td>
+<td>Immediate utility, multiple guest exposures, simple no-login start</td>
+<td>Crowded category, weak differentiation</td>
+<td>Initial MVP</td>
+</tr>
+<tr>
+<td>Availability-first</td>
+<td>Resolves repeated scheduling friction</td>
+<td>Rallly and other mature alternatives</td>
+<td>Include only bounded per-event polling</td>
+</tr>
+<tr>
+<td>Introduction-first</td>
+<td>Original privacy-oriented parent proposition</td>
+<td>Higher trust, child-mediated delivery and verified identity needs</td>
+<td>Preserve as optional future hypothesis</td>
+</tr>
+</tbody>
+</table></div>
+<p>Impact Canada's QR research found 90% familiarity, but only 22% frequent or consistent scanning; 33% cited lack of interest and 31% security concerns among reported barriers. This was research on digital product labels, not playdate invitations. [19] Do not treat QR familiarity as predicted conversion. In the initial event-first product, ordinary shareable links should be primary. For later printed invitations, include recognizable destination and context, plus a manual access alternative if it can be safely bounded. No short predictable code should confer management authority.</p>
+<p>Illustrative acquisition funnel only: 50 delivered invitations × 50% opened × 50% responding × 10% of responders voluntarily creating another event yields 1.25 expected new hosts. This is not a forecast or an established viral coefficient. It shows that easy guest access does not guarantee self-propagating adoption. Report observed cohorts, distinguish unique recipients from invitations and measure repeat use only when a real new coordination need occurs.</p>
+</section><section id="s7" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>7. Privacy, trust and security feasibility</h2><p>Account-free is not privacy-free. Network metadata, aliases, event descriptions and availability can still identify people. Forwarded invitation links may disclose content. A management link is a bearer credential and anyone possessing it can potentially act as owner. Never rely on obscurity of source code or URL paths. Apply risk-proportional controls before exposure to real participants.</p>
+<div aria-label="7. Privacy, trust and security feasibility table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Capability</th>
+<th scope="col">Boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Invitation</td>
+<td>High-entropy event-scoped read/respond authority; cannot edit event or claim ownership</td>
+</tr>
+<tr>
+<td>Management</td>
+<td>Independent high-entropy secret; event-scoped management; store hash server-side</td>
+</tr>
+<tr>
+<td>Response</td>
+<td>Individual response credential; only its own response can be edited/deleted</td>
+</tr>
+<tr>
+<td>Session</td>
+<td>Scoped, revocable and secure if introduced; avoid repeating secrets in URLs</td>
+</tr>
+<tr>
+<td>Claim (future)</td>
+<td>Valid management authority plus verified identity; atomic assignment; revoke old management credentials and sessions</td>
+</tr>
+<tr>
+<td>Recovery</td>
+<td>Lost management credential and session means possible permanent loss until account recovery exists; disclose this clearly</td>
+</tr>
+</tbody>
+</table></div>
+<p>Recommended safeguards: use at least 128 bits of cryptographic randomness for bearer credentials; HTTPS; prevent token leakage through referrers, logs, previews and external resources; avoid sensitive URLs in analytics; no shared production secrets in CI; authorize each mutation server-side; validate payload lengths and render text safely; use atomic or conditional mutations; enforce bounded creation, response and storage limits; expire and delete data, with transparent backup retention. Apply CSRF protections if cookie sessions are used. A link-preview crawler must not mutate event state or consume a one-time token. Security guidance: OWASP authorization and token-handling guidance [20]. These are requirements for later specification/testing, not implemented controls.</p>
+<p>Use adult-directed flows, minimal event context and aliases. No child profiles, public event directories, unrestricted uploads, live chat or sensitive home-address/child-detail fields in anonymous mode. Explain that free-text fields must not contain sensitive information and apply moderation/reporting appropriate to the pilot. Hide participant contact information and other participants' detailed responses by default; host sees only the information necessary to coordinate. Explicitly distinguish link access from verified identity. No claim that email verification proves parental status. Before real-data public operation, evaluate applicable jurisdiction, age/access likelihood, privacy notice, deletion rights, abuse response and safeguarding obligations. Earlier research identified potential UK Children's Code and Canadian privacy applicability; do not assume the free or adult-directed nature of the service makes it exempt. [21,22]</p>
+<p>Proposed anonymous retention baseline: 30 days after completion/cancellation or inactivity, with a clearly communicated maximum active lifetime (e.g., 180 days); finalize based on actual event use and legal needs. Provide delete/cancel semantics and a safe expiry notice. Do not silently purge active plans before a promised event date. Backup retention and irreversible deletion policy must be reconciled.</p>
+</section><section id="s8" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>8. Technical feasibility and modularity</h2><p>One responsive static frontend, one small API Worker and one dedicated relational database are a credible candidate architecture. Use a modular monolith: independent domain functions and a coherent deployment, not microservices. Existing Cloudflare tooling and Labs validation guidance may be selectively reused. No provider selection is authorized here.</p>
+<div aria-label="8. Technical feasibility and modularity table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Layer</th>
+<th scope="col">Minimum responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Presentation</td>
+<td>M3 responsive interaction, accessibility, local draft management</td>
+</tr>
+<tr>
+<td>Event domain</td>
+<td>Event lifecycle, time options, response aggregation, confirmation rules</td>
+</tr>
+<tr>
+<td>Authorization</td>
+<td>Scoped capabilities and server-side permission checks</td>
+</tr>
+<tr>
+<td>Persistence</td>
+<td>Minimal relational records, indexed access, constraints, conflict-safe writes</td>
+</tr>
+<tr>
+<td>Share/export</td>
+<td>Public invite link, private management/response link; optional standard calendar export later</td>
+</tr>
+<tr>
+<td>Operational controls</td>
+<td>Payload/creation/response caps, expiry, minimal safe diagnostics and kill switch</td>
+</tr>
+</tbody>
+</table></div>
+<p>Separate domain logic from storage and transport where it has immediate testability benefits. Maintain a small versioned schema and additive migrations where appropriate. Define time-zone semantics, DST ambiguity, concurrent responses, retries/idempotency, stale revisions, and deletion/restore handling. Keep application-specific origin, database, credentials and release authority separate from other Labs applications. No raw personal calendars are needed. No queue, permanent server, microservice, AI agent, billing engine or broad abstraction framework is justified. Use standard tools for QR and date/calendar export if those features are added.</p>
+<h3>8.1 Scalability boundaries</h3>
+<p>Scalability here means a low marginal cost per event, efficient bounded queries and a clear path to increased capacity, not an assumption of unlimited traffic. Cap event options, response counts, request body size and event lifetime; do not use polling loops or unbounded full-table scans. Measure peak and daily traffic as well as average usage; indexed row operations, CPU time, storage and abuse can be more limiting than request totals. Application quotas cannot prevent all inbound requests or account-wide disruption. A publicly exposed endpoint requires a plan for provider-edge protections and, if isolation is inadequate, a separate account or restricted rollout. Do not transfer risk to critical Labs services.</p>
+</section><section id="s9" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>9. Actual infrastructure evidence and financial feasibility</h2><p>Previous read-only connector inspection found one accessible Cloudflare account, seven Workers, three D1 databases and fourteen accessible GitHub repositories (thirteen public and one private). The D1 reported file sizes sum to approximately 236 KiB. No whenyallfree repository appeared in that inventory. This is a point-in-time observation, not a fresh inventory or proof of available runtime capacity. Cloudflare subscription and billing usage returned HTTP 403, lacking Billing Read; GitHub plan and private CI consumption were unavailable via the connector. No further inaccessible billing checks were made.</p>
+<p>Published Cloudflare limits show 100 Workers and 100,000 dynamic requests/day under Free, with 10 ms CPU per invocation; Paid starts at US$5/month per account, including 10 million requests and 30 million CPU milliseconds per month. [23,24] Earlier D1 discovery recorded 10 free databases, 5 million rows read/day, 100,000 rows written/day and 5 GB account storage; verify exact current quotas before commitment. D1 enforces account-level daily query limits, so shared exhaustion can disrupt other applications. [25] GitHub standard hosted runners are free for public repositories; private usage draws on owner allowances, and larger runners/storage can have charges. [26]</p>
+<div aria-label="9. Actual infrastructure evidence and financial feasibility table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Scenario</th>
+<th scope="col">Incremental yearly infrastructure estimate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Local demo / existing development origin</td>
+<td>$0, excluding labor</td>
+</tr>
+<tr>
+<td>New standard domain with free backend</td>
+<td>Illustrative US$12–20 renewal</td>
+</tr>
+<tr>
+<td>Existing paid Workers plan with spare capacity</td>
+<td>Domain and any incremental usage only</td>
+</tr>
+<tr>
+<td>New paid Workers plan needed solely for this project</td>
+<td>Domain + US$60/year, before overages</td>
+</tr>
+<tr>
+<td>Email-free MVP</td>
+<td>$0 email delivery expense</td>
+</tr>
+<tr>
+<td>Optional funding link</td>
+<td>No integrated payment infrastructure</td>
+</tr>
+</tbody>
+</table></div>
+<p>The $50 annual contribution is stated by the founder; currency is not confirmed. Provider prices are quoted in USD. Do not compare them as identical currencies without conversion, tax and renewal confirmation. Domain availability and actual renewal charges are unknown. Paid subscription costs are shared at account level; the project should account for incremental cost and, separately if useful, a reasonable allocation of shared costs. No billing or provisioning changes are authorized.</p>
+<p>A hypothetical workload of 500 events/month, six participants/event, 12 host requests and five requests per participant gives 21,000 API requests/month, about 700/day averaged over 30 days. At 5,000 events/month it gives 210,000/month, about 7,000/day on average. This excludes abuse, retries, reads, cleanup and spikes; it cannot establish free-tier suitability. Measure D1 rows accessed rather than just API calls. Public exposure gate: verify actual shared headroom and existing critical workload needs, test limits and shutdown behavior, and obtain appropriate release authority. Existing paid capacity is not presumed.</p>
+</section><section id="s10" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>10. Revenue and maintenance sustainability</h2><p>The business model is optional cost recovery, not a requirement to earn revenue. Retain free essential functionality, no ads or tracking and no paywalled security. Start founder-funded. If real adoption creates costs, consider a simple external support page (Ko-fi, GitHub Sponsors subject to eligibility, or a hosted payment link). No application payment SDK, webhook, donor account, payment data, financial entitlement or subscription engine. Third parties handle payment processing, but tax, accounting, refunds and legal responsibilities are not automatically transferred. Do not imply charitable or tax-deductible status. [27,28]</p>
+<p>Illustrative funding calculation: if a CA$5 contribution incurs 2.9% + CA$0.30 in processing, net proceeds are CA$4.555. About 11 such contributions cover CA$50 of additional costs; about 22 cover CA$100. This is scenario math using earlier Stripe pricing research, not a current checkout quote or predicted donor conversion. [29] No funding collection is needed for the initial MVP. If founder support suffices indefinitely, monetization can remain absent.</p>
+<p>Human maintenance is likely the more important sustainability constraint. Track actual maintainer minutes, incident/recovery cases, abuse reports, infrastructure cost, requests per completed event, retention cleanup and event reuse. Use existing provider dashboards and periodic lightweight review; no custom monitoring system is necessary. Example proposed triggers: sustained usage above 70% of verified quota, any risk to other Labs services, projected incremental annual expense above the budget, repeated lost credentials, or maintenance consistently exceeding the owner's acceptable effort. A proposed two hours/month maintenance target for an established small utility may be tested, not promised. Reduce scope, pause new events or seek explicit funding rather than automatically upgrade. Retain export, closure notice and safe deletion procedures if service ends.</p>
+</section><section id="s11" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>11. Repository and release feasibility</h2><p>An independent public repository is recommended in principle, with slug <code>whenyallfree</code>. Public source can reduce standard CI costs and support inspection, but does not make runtime data public or itself make software open source. Decide licensing before public commits; prior public copies/forks cannot be recalled by making a repository private. Consider private development for real confidential commercial IP, partnerships or proprietary integrations, not simply because user count increases. A credential incident requires revocation and remediation; repository visibility changes alone are not containment. Public CI must use trusted synthetic fixtures, read-only validation tokens, reviewed pins and no production data or privileged deployment secrets in untrusted jobs. [26,30]</p>
+<p>The previously inspected Labs Library STANDARD.md v1.3 and GPT-INSTRUCTIONS.md govern risk-proportional work and M3 by default. Their special procedural release model applies only to the two named canonical repositories; it does not automatically extend to this project. Establish receiving-project authority, release gates, rollback and explicit publication authority independently. Preserve the container security hold. Separate repository visibility from runtime exposure and hosting. No repository creation is requested or performed here. [31,32]</p>
+</section><section id="s12" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>12. Optional opportunity portfolio — not an authoritative roadmap</h2><p>Expansion is conditional on observed need, comparative benefit, privacy, cost and maintenance. The following are candidates, not milestones, dependencies or delivery promises.</p>
+<div aria-label="12. Optional opportunity portfolio — not an authoritative roadmap table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Opportunity</th>
+<th scope="col">Potential benefit</th>
+<th scope="col">Trigger / critical constraint</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Optional verified identity and event ownership claim</td>
+<td>Durable access, recovery and dashboard</td>
+<td>Lost-link friction or repeat hosts; secure claim and revocation</td>
+</tr>
+<tr>
+<td>Transactional email or web push</td>
+<td>Reliable changes and reminders</td>
+<td>Measured missed updates; consent, delivery cost and abuse controls</td>
+</tr>
+<tr>
+<td>Private parent introductions</td>
+<td>Original differentiation</td>
+<td>Separate first-contact pilot; adult-oriented verified participation and mutual consent</td>
+</tr>
+<tr>
+<td>Recurring availability and manual blocks</td>
+<td>Less repeated scheduling work</td>
+<td>Repeated genuine need; client-first rules, publish approved windows only</td>
+</tr>
+<tr>
+<td>Standard iCalendar export/import</td>
+<td>Complement existing calendars without OAuth</td>
+<td>Demand; time zone correctness, local parsing, no raw calendar upload</td>
+</tr>
+<tr>
+<td>Google or Microsoft calendar connectors</td>
+<td>Optional conflict-aware coordination</td>
+<td>Clear time savings; least-privilege scopes, consent, token security, revocation, provider review</td>
+</tr>
+<tr>
+<td>Apple calendar integration</td>
+<td>Ecosystem interoperability</td>
+<td>Verify supported mechanisms, no required public calendar feed</td>
+</tr>
+<tr>
+<td>Share into WhatsApp, SMS, email</td>
+<td>Meet users where they already communicate</td>
+<td>Start with native share/copy links, not provider API integration</td>
+</tr>
+<tr>
+<td>Complementary event-service connectors</td>
+<td>Avoid rebuilding full event ecosystems</td>
+<td>Verify API availability, terms, mapping, privacy and incremental cost; no undocumented scraping</td>
+</tr>
+<tr>
+<td>External API / webhooks</td>
+<td>Enable independent integrations</td>
+<td>Genuine developer demand; versioned contract, scoped auth, quotas, abuse controls, lifecycle and support costs</td>
+</tr>
+<tr>
+<td>Enhanced birthday/group experiences</td>
+<td>Recurring host utility</td>
+<td>Evidence that simple events are insufficient and substitutes do not solve the gap</td>
+</tr>
+</tbody>
+</table></div>
+<p>Do not make any future API public simply because the internal frontend already calls an API. An internal contract can remain small and stable; external API publication creates compatibility, support, authorization and abuse obligations. Connectors are not promised; platform terms, access, rate limits, privacy and availability must be verified at adoption. Prefer portable open formats and ordinary share links before integrations. Avoid accumulating placeholder services or database tables for unapproved futures.</p>
+</section><section id="s13" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>13. Prospective viability study</h2><p>The next valuable evidence is behavioral, not another broad competitor survey. Validate the event-first proposition separately from the deferred parent introduction hypothesis.</p>
+<div aria-label="13. Prospective viability study table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Phase</th>
+<th scope="col">Method</th>
+<th scope="col">What it establishes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>10–15 consenting adult interviews about recent real coordination</td>
+<td>Frequency, pain, substitutes, change notification needs</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Concept/mock workflow with 10–15 adults, synthetic data</td>
+<td>Comprehension, guest friction, distinction between share/manage links</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Bounded local/shared test with synthetic fixtures</td>
+<td>Correctness, permissions, concurrency, expiry, recovery and cost model</td>
+</tr>
+<tr>
+<td>D</td>
+<td>30-day restricted event pilot, 10–20 hosts and roughly 30–50 invitation opportunities</td>
+<td>Real completion, comparative effort, voluntary reuse and maintenance</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Optional later private-introduction study</td>
+<td>Separate first-contact value, physical handoff, verification and consent</td>
+</tr>
+</tbody>
+</table></div>
+<p>Controls: compare fixed-time events against ordinary messaging, and date polls against Rallly or Doodle. For richer event comparisons use Partiful where appropriate. Use matched task scenarios; distinguish familiar groups from unfamiliar guests. Avoid creating artificial demand or pooling different jobs into one conversion rate. No real sensitive data before privacy and security gates are met.</p>
+<div aria-label="13. Prospective viability study table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Hypothesis / metric</th>
+<th scope="col">Proposed decision threshold</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Event creation friction</td>
+<td>Median active time &lt;=90 seconds</td>
+</tr>
+<tr>
+<td>Guest response friction</td>
+<td>Median &lt;=45 seconds; no mandatory account/contact fields</td>
+</tr>
+<tr>
+<td>Delivery and engagement</td>
+<td>Track delivered, opened and responded counts separately; no established baseline</td>
+</tr>
+<tr>
+<td>Coordination effectiveness</td>
+<td>&gt;=25% reduction in median active effort against comparable control, or clear demonstrated privacy preference without substantial added friction</td>
+</tr>
+<tr>
+<td>Event completion</td>
+<td>Track confirmed events and participant-reported actual gatherings separately; no assumed conversion</td>
+</tr>
+<tr>
+<td>Repeat use</td>
+<td>&gt;=30% of hosts with a real repeat need voluntarily reuse, directional only</td>
+</tr>
+<tr>
+<td>Credential comprehension</td>
+<td>All observed hosts distinguish invitation and management access in formative testing</td>
+</tr>
+<tr>
+<td>Data/security</td>
+<td>Zero unauthorized access/disclosure, cross-guest mutation or privilege escalation</td>
+</tr>
+<tr>
+<td>Operating budget</td>
+<td>Forecast incremental expenditure within $50/year or explicitly revise before commitment</td>
+</tr>
+<tr>
+<td>Maintenance</td>
+<td>Record actual effort and support; acceptability is owner decision</td>
+</tr>
+</tbody>
+</table></div>
+<p>Thresholds are proposed, not market benchmarks. A 30–50 invitation pilot is too small to estimate conversion or repeat use with precision; report raw numerators, denominators, cohort characteristics, missing data and uncertainty. No paid market acquisition is required. Do not count a poll response, RSVP or confirmed date as a completed real-world gathering. Do not count previously invited guests as new hosts without voluntary independent creation.</p>
+<h3>Stop, pivot and proceed</h3>
+<ul>
+<li><strong>Stop or reuse:</strong> comparable existing tools deliver the same outcome with less effort and no meaningful privacy advantage; no voluntary reuse; maintenance disproportionate to utility.</li>
+<li><strong>Pivot:</strong> hosts value coordination but lose management access; improve credential saving/recovery. Guests miss updates; evaluate an optional notification path rather than force accounts. Low adoption due to invitation comprehension; address UX rather than add more features.</li>
+<li><strong>Suspend affected pilot:</strong> unauthorized disclosure, unsafe content or abuse, data integrity regression, budget breach, or credible shared-infrastructure interference.</li>
+<li><strong>Proceed:</strong> demonstrable convenience or privacy preference, successful real arrangements, repeat use, acceptable operational burden and verified safety. Expand only the capability supported by evidence.</li>
+</ul>
+</section><section id="s14" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>14. Risk register and residual gaps</h2><div aria-label="14. Risk register and residual gaps table" class="table-scroll" role="region" tabindex="0"><table>
+<thead>
+<tr>
+<th scope="col">Risk</th>
+<th scope="col">Priority</th>
+<th scope="col">Disposition / evidence required</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Existing alternatives sufficient</td>
+<td>High</td>
+<td>Compare task outcomes with Rallly, messaging and Partiful</td>
+</tr>
+<tr>
+<td>Weak demand and repeat frequency</td>
+<td>High</td>
+<td>Prospective interviews and pilot; no claim of product-market fit</td>
+</tr>
+<tr>
+<td>Anonymous ownership loss or theft</td>
+<td>High</td>
+<td>Credential isolation, clear saving, revocation and synthetic adversarial tests</td>
+</tr>
+<tr>
+<td>Guest impersonation / abusive responses</td>
+<td>High</td>
+<td>Explicit unverified status, per-response credentials, rate limits and owner removal</td>
+</tr>
+<tr>
+<td>Event changes not seen without email</td>
+<td>High</td>
+<td>Clear update limitations, external sharing and pilot observation</td>
+</tr>
+<tr>
+<td>Sensitive information disclosure</td>
+<td>High</td>
+<td>Minimize data, restrict anonymous fields, test authorization; legal review</td>
+</tr>
+<tr>
+<td>Shared resource exhaustion</td>
+<td>High</td>
+<td>Actual account headroom, bounded use, shutdown and isolation gate</td>
+</tr>
+<tr>
+<td>Cost escalation</td>
+<td>Medium–high</td>
+<td>Domain renewal and subscription verification; no automatic upgrade</td>
+</tr>
+<tr>
+<td>Maintenance/support burden</td>
+<td>Medium–high</td>
+<td>Measure actual hours and lost-link/abuse cases; simplify or stop</td>
+</tr>
+<tr>
+<td>Naming/legal conflict</td>
+<td>Medium</td>
+<td>Domain and brand clearance; firm identity preserved unless material conflict</td>
+</tr>
+<tr>
+<td>Licensing/release authority</td>
+<td>Medium–high</td>
+<td>Decide before public publication; independent enforcement model</td>
+</tr>
+<tr>
+<td>Future integration complexity</td>
+<td>Deferred</td>
+<td>Demand-driven and provider-specific verification; no speculative build</td>
+</tr>
+</tbody>
+</table></div>
+<p>No infrastructure, authentication or security test has passed because no MVP has been implemented. Feasibility means a plausible design with established precedents. A privacy or legal review remains a gate before exposure to real users where applicable. Account-specific billing evidence is still blocked; use manual dashboard summaries later without changing permissions solely for this study. Existing Labs resources remain protected.</p>
+</section><section id="s15" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>15. Consolidated disposition</h2><p><strong>Proceed conditionally with a bounded event-coordination MVP validation and specification.</strong> The initial platform should have value even if no other roadmap feature is ever built. Preserve firm When Y’all Free naming, founder-funded philosophy, account-free participation, modular design and low marginal cost. Keep private introductions, verified accounts, connectors, calendar integration and external API in a nonbinding opportunity portfolio. Prior introduction-first sequencing is superseded as the proposed initial direction by the user's event-first clarification; no implementation, dates or later milestones are authorized.</p>
+<p>Next useful action: reconcile the MVP boundary into a compact SPEC with measurable acceptance, independent repository/release authority, local synthetic validation and a public-pilot gate. Do not expand desk research unless a material unresolved decision requires it. Domain purchase, subscription commitment, production deployment, payment collection and actual participant data remain outside this EVAL.</p>
+</section><section id="evidence" class="section-card baseline"><div class="review-label">V1.0 baseline · unchanged text</div><h2>Evidence register</h2><p>Rechecked for this compilation: [1–8], [19], [23–26]. Other links are retained as prior research/reference locators, not freshly audited facts. Product names, availability, pricing and terms may change. Direct connector inventory and the prior HTTP 403 results are conversation evidence, not publicly accessible source pages.</p>
+<ol>
+<li>C.S. Mott National Poll, <em>Facilitating friendships: Parents' role</em>, September 16, 2024 — <a href="https://mail.mottnpch.org/reports/facilitating-friendships-parents-role">https://mail.mottnpch.org/reports/facilitating-friendships-parents-role</a></li>
+<li>Rallly, Quick Create — <a href="https://app.rallly.co/quick-create">https://app.rallly.co/quick-create</a></li>
+<li>Rallly, <em>Quick Create</em>, January 21, 2025 — <a href="https://rallly.co/blog/introducing-quick-create">https://rallly.co/blog/introducing-quick-create</a></li>
+<li>Doodle, anonymous creation deprecation FAQ — <a href="https://help.doodle.com/en/articles/12086821-how-can-i-create-a-group-poll-without-an-account">https://help.doodle.com/en/articles/12086821-how-can-i-create-a-group-poll-without-an-account</a></li>
+<li>Doodle, guest participation — <a href="https://help.doodle.com/en/articles/9457227-do-i-need-a-doodle-account-to-participate-in-a-group-poll">https://help.doodle.com/en/articles/9457227-do-i-need-a-doodle-account-to-participate-in-a-group-poll</a></li>
+<li>Partiful, creating first event — <a href="https://help.partiful.com/en-us/articles/15525299-creating-your-first-partiful-event">https://help.partiful.com/en-us/articles/15525299-creating-your-first-partiful-event</a></li>
+<li>Partiful, Find a Time — <a href="https://help.partiful.com/en-us/articles/15525423-using-find-a-time-to-poll-guests-on-date-and-time">https://help.partiful.com/en-us/articles/15525423-using-find-a-time-to-poll-guests-on-date-and-time</a></li>
+<li>Partiful, RSVP — <a href="https://help.partiful.com/en-us/articles/15525505-how-do-i-rsvp-to-an-event-on-partiful">https://help.partiful.com/en-us/articles/15525505-how-do-i-rsvp-to-an-event-on-partiful</a></li>
+<li>Framadate — <a href="https://framadate.org/">https://framadate.org/</a></li>
+<li>WhatsApp — <a href="https://www.whatsapp.com/">https://www.whatsapp.com/</a></li>
+<li>Howbout — <a href="https://howbout.app/">https://howbout.app/</a></li>
+<li>Apple iCloud / Invites — <a href="https://www.apple.com/icloud/">https://www.apple.com/icloud/</a></li>
+<li>Calendly — <a href="https://calendly.com/">https://calendly.com/</a></li>
+<li>whenyoufree? — <a href="https://whenyoufree.app/">https://whenyoufree.app/</a></li>
+<li>Playdate.io — <a href="https://playdateapp.io/">https://playdateapp.io/</a></li>
+<li>Playly listing — <a href="https://apps.apple.com/us/app/playly-playdate-planner/id6816492536">https://apps.apple.com/us/app/playly-playdate-planner/id6816492536</a></li>
+<li>Playdate – Kids Social listing — <a href="https://apps.apple.com/gb/app/playdate-kids-social/id6774757621">https://apps.apple.com/gb/app/playdate-kids-social/id6774757621</a></li>
+<li>ComeAlong — <a href="https://comealongapp.com/">https://comealongapp.com/</a></li>
+<li>Impact Canada, <em>Testing QR Code Designs</em> — <a href="https://impact.canada.ca/en/behavioural-science/reports/testing-qr-code-designs">https://impact.canada.ca/en/behavioural-science/reports/testing-qr-code-designs</a></li>
+<li>OWASP authorization guidance — <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html">https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html</a> ; sensitive-token guidance — <a href="https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html">https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html</a></li>
+<li>UK ICO, Children's Code guidance — <a href="https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/">https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/childrens-code-guidance-and-resources/</a></li>
+<li>Office of the Privacy Commissioner of Canada, PIPEDA guidance — <a href="https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/">https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/</a></li>
+<li>Cloudflare Workers pricing — <a href="https://developers.cloudflare.com/workers/platform/pricing/">https://developers.cloudflare.com/workers/platform/pricing/</a></li>
+<li>Cloudflare Workers limits — <a href="https://developers.cloudflare.com/workers/platform/limits/">https://developers.cloudflare.com/workers/platform/limits/</a></li>
+<li>Cloudflare D1 FAQ and daily limit enforcement — <a href="https://developers.cloudflare.com/d1/reference/faq/">https://developers.cloudflare.com/d1/reference/faq/</a> ; <a href="https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/">https://developers.cloudflare.com/changelog/post/2026-09-01-d1-free-tier-limit-enforcement/</a></li>
+<li>GitHub Actions billing — <a href="https://docs.github.com/en/billing/concepts/product-billing/github-actions">https://docs.github.com/en/billing/concepts/product-billing/github-actions</a></li>
+<li>Ko-fi — <a href="https://ko-fi.com/">https://ko-fi.com/</a></li>
+<li>GitHub Sponsors — <a href="https://github.com/sponsors">https://github.com/sponsors</a></li>
+<li>Stripe Canadian pricing — <a href="https://stripe.com/en-ca/pricing">https://stripe.com/en-ca/pricing</a></li>
+<li>GitHub repository visibility — <a href="https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility">https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility</a></li>
+<li>Labs Library STANDARD.md — <a href="https://github.com/dotsthewarlock/labs-library/blob/main/workflow/STANDARD.md">https://github.com/dotsthewarlock/labs-library/blob/main/workflow/STANDARD.md</a></li>
+<li>Labs Library GPT-INSTRUCTIONS.md — <a href="https://github.com/dotsthewarlock/labs-library/blob/main/workflow/GPT-INSTRUCTIONS.md">https://github.com/dotsthewarlock/labs-library/blob/main/workflow/GPT-INSTRUCTIONS.md</a></li>
+</ol>
+</section><footer>When Y’all Free · Report V1.1 · EVAL read-only. No product implementation, billing queries, provisioning, publication or pilot execution. This offline report contains no third-party scripts, tracking or external assets; source links open only when selected. Original V1.0 remains unchanged.</footer></main></div><script>(()=>{const $=id=>document.getElementById(id),fmt=n=>n.toLocaleString('en-CA',{maximumFractionDigits:1}),money=n=>n.toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});const num=id=>{const el=$(id),n=Number(el.value);return Math.max(Number(el.min||0),Math.min(Number(el.max||1e12),Number.isFinite(n)?n:0));};const out=(id,v)=>$(id).textContent=v;function update(){const a=num('inv'),b=a*num('opened')/100,c=b*num('respond')/100,d=c*num('host')/100;const vals=[['Delivered',a],['Opened',b],['Responses',c],['New hosts',d]];$('funnel').innerHTML=vals.map(([n,v])=>`<div class="bar-row"><div class="bar-head"><span>${n}</span><strong>${fmt(v)}</strong></div><div class="track"><div class="fill" style="width:${100*v/a}%"></div></div></div>`).join('');const costs=num('domain')+num('hosting')+num('other'), net=Math.max(0,num('tip')*(1-num('fee')/100)-num('fixed')),f=num('budget')+net*num('supporters');out('cost',money(costs));out('fund',money(f));out('balance',money(f-costs));out('need',costs<=num('budget')?'0':net>0?Math.ceil((costs-num('budget'))/net).toLocaleString('en-CA'):'Not achievable');const m=num('events')*(num('hreq')+num('guests')*num('greq')),p=m/30*num('peak')*(1+num('over')/100),combined=p+num('existing'),quota=num('quota'),u=combined/quota*100;out('monthly',fmt(m));out('peakout',fmt(p));out('combined',fmt(combined));out('headroom',fmt(quota-combined));out('util',fmt(u)+'%');$('loadbar').style.width=Math.min(100,u)+'%';out('loadwarn',u>=100?'Scenario exceeds allowance. Do not commit shared production capacity.':u>=70?'Scenario reaches proposed 70% review trigger. Verify actual capacity and isolation.':'Scenario below review trigger; actual plan and headroom remain unverified.');}
+const inputs=[...document.querySelectorAll('#models input')];inputs.forEach(el=>el.addEventListener('input',update));$('reset').addEventListener('click',()=>{inputs.forEach(el=>el.value=el.defaultValue);update()});update();let dark=matchMedia('(prefers-color-scheme: dark)').matches;function theme(){document.documentElement.dataset.theme=dark?'dark':'light';$('theme').textContent=dark?'Light':'Dark';$('theme').setAttribute('aria-pressed',String(dark));}theme();$('theme').addEventListener('click',()=>{dark=!dark;theme()});const aside=$('contents'),toggle=$('nav-toggle');function close(){aside.classList.remove('open');toggle.setAttribute('aria-expanded','false')}toggle.addEventListener('click',()=>{let open=aside.classList.toggle('open');toggle.setAttribute('aria-expanded',String(open));if(open)$('search').focus()});document.addEventListener('keydown',e=>{if(e.key==='Escape'){close();toggle.focus()}});const links=[...document.querySelectorAll('nav a')];links.forEach(a=>a.addEventListener('click',()=>{close();$('search').value='';$('search-results').replaceChildren()}));const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){links.forEach(a=>{const active=a.hash==='#'+entry.target.id;a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')})}}},{rootMargin:'-15% 0px -65% 0px'});document.querySelectorAll('main section[id]').forEach(s=>observer.observe(s));$('search').addEventListener('input',()=>{const q=$('search').value.trim().toLowerCase(),r=$('search-results');r.replaceChildren();if(!q)return;const matches=[...document.querySelectorAll('main section[id]')].filter(s=>s.textContent.toLowerCase().includes(q));let status=document.createElement('p');status.textContent=matches.length+' matching sections';r.append(status);for(const s of matches){const a=document.createElement('a');a.href='#'+s.id;a.textContent=s.querySelector('h2,h1')?.textContent||s.id;a.style.display='block';a.style.padding='5px';a.addEventListener('click',close);r.append(a)}});})();</script></body></html>
