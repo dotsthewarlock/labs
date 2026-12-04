@@ -38,8 +38,7 @@ def main():
                 downloads=[];page.on('download',lambda d:downloads.append(d))
                 page.locator('#screens').set_input_files(upload);expect(page.locator('#screens')).to_be_enabled(timeout=120000);expect(page.locator('#qrFiles li')).to_have_count(10);check(not downloads,'duplicate screenshot does not auto-export again')
                 page.once('dialog',lambda d:d.accept());page.locator('#clearQr').click();page.locator('#expected').fill('11');page.locator('#autoQr').check()
-                page.locator('#screens').set_input_files(upload);expect(page.locator('#screens')).to_be_enabled(timeout=120000);expect(page.locator('#qrFiles li')).to_have_count(10);expect(page.locator('#exportQr')).to_be_disabled();check(not downloads,'incomplete batch blocks automatic export')
-                page.locator('#reviewQr').check();expect(page.locator('#exportQr')).to_be_enabled()
+                page.locator('#screens').set_input_files(upload);expect(page.locator('#screens')).to_be_enabled(timeout=120000);expect(page.locator('#qrFiles li')).to_have_count(10);expect(page.locator('#exportQr')).to_be_enabled();check(not downloads,'incomplete batch blocks automatic export');expect(page.locator('#snackbar')).to_contain_text('10 of 11 expected');expect(page.locator('#snackbar')).to_have_text('',timeout=6000)
                 check(page.evaluate('localStorage.length===0 && sessionStorage.length===0'),'no persisted screenshot data')
                 # An actual clipped symbol must not be counted as verified.
                 page.once('dialog',lambda d:d.accept());page.locator('#clearQr').click()

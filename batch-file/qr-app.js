@@ -1,19 +1,21 @@
-import {$,el,button} from '../shared/ui.js?v=20261204-bfc-r13';
+import {$,el,button} from '../shared/ui.js?v=20261204-bfc-r14';
 import {pdf,MAX_FILES,MAX_BYTES} from './core.js?v=20261204-bfc-r13';
 import {detector,extract} from './qr.js?v=20261204-bfc-r13';
+import {toast} from './snackbar.js?v=20261204-bfc-r14';
 let files=[],issues=[],active=null,busy=false,saveURL=null,exported=new Set(),sourceBytes=0,sourceCount=0;
 const status=t=>{$('qrStatus').textContent=t};
 const expected=()=>{const n=Number($('expected').value);return Number.isInteger(n)&&n>=1&&n<=MAX_FILES?n:0};
 const matched=()=>expected()>0&&files.length===expected()&&!issues.length;
+const warn=()=>{const n=expected();return [n&&files.length!==n?files.length+' of '+n+' expected QR codes available.':'',issues.length?'Review scan notices.':''].filter(Boolean).join(' ')};
 const key=()=>JSON.stringify(files.map(f=>f.sha256));
 function render(){
  $('screens').disabled=busy;$('expected').disabled=busy;$('autoQr').disabled=busy;$('clearQr').disabled=busy;$('cancelQr').hidden=!active;
  $('qrCount').textContent=files.length+' unique · '+files.length+' verified'+(expected()?' / '+expected()+' expected':' · expected count unknown')+(issues.length?' · '+issues.join('; '):'');
- $('reviewLabel').hidden=matched()||!files.length;$('reviewQr').disabled=busy;$('exportQr').disabled=busy||!files.length||(!matched()&&!$('reviewQr').checked);
+ $('exportQr').disabled=busy||!files.length;
  $('exportQr').textContent='Export PDF'+(files.length?' · '+files.length+' pages':'');
  $('qrFiles').replaceChildren();files.forEach((f,i)=>{const li=el('li'),im=el('img');im.src=f.preview;im.alt='Verified QR '+(i+1);li.append(im,el('strong','',String(i+1).padStart(2,'0')+' · Verified'));const row=el('div','row');for(const [label,d] of [['↑',-1],['↓',1]]){const b=button(label,()=>{[files[i],files[i+d]]=[files[i+d],files[i]];changed()});b.disabled=busy||i+d<0||i+d>=files.length;b.setAttribute('aria-label','Move QR '+(i+1)+(d<0?' up':' down'));row.append(b)}const rm=button('×',()=>{URL.revokeObjectURL(f.preview);files.splice(i,1);changed()});rm.disabled=busy;rm.setAttribute('aria-label','Remove QR '+(i+1));row.append(rm);li.append(row);$('qrFiles').append(li)});
 }
-function changed(){if(saveURL)URL.revokeObjectURL(saveURL);saveURL=null;$('saveQr').hidden=true;$('saveQr').removeAttribute('href');$('reviewQr').checked=false;render()}
+function changed(){if(saveURL)URL.revokeObjectURL(saveURL);saveURL=null;$('saveQr').hidden=true;$('saveQr').removeAttribute('href');render()}
 async function output(automatic=false){
  if(busy||$('exportQr').disabled||(automatic&&(!matched()||exported.has(key()))))return;
  const k=key();busy=true;render();try{const blob=await pdf(files,(i,n)=>status('Preparing page '+i+' / '+n));if(saveURL)URL.revokeObjectURL(saveURL);saveURL=URL.createObjectURL(blob);const a=$('saveQr');a.href=saveURL;a.hidden=false;a.click();exported.add(k);status('PDF prepared: '+files.length+' pages. Use Save prepared PDF again if necessary.')}catch{status('PDF preparation failed. Verified images retained.')}finally{busy=false;render()}
@@ -39,9 +41,9 @@ async function ingest(incoming){
   }
  }catch{issues.push('QR decoder unavailable')}finally{busy=false;active=null;changed()}
  status(files.length+' verified QR image(s). '+(matched()?'Expected count matched.':'Review completeness before export.'));
- if($('autoQr').checked&&matched())await output(true);
+ if(warn())toast(warn());if($('autoQr').checked&&matched())await output(true);
 }
 $('screens').onchange=()=>{const incoming=Array.from($('screens').files);$('screens').value='';ingest(incoming)};
-$('expected').oninput=changed;$('reviewQr').onchange=render;$('exportQr').onclick=()=>output();$('cancelQr').onclick=()=>active?.abort();
-$('clearQr').onclick=()=>{if(busy)return;if((files.length||issues.length)&&!confirm('Clear screenshot session?'))return;for(const f of files)URL.revokeObjectURL(f.preview);files=[];issues=[];sourceBytes=sourceCount=0;exported.clear();$('expected').value='';$('autoQr').checked=false;$('decoderStatus').textContent='';status('Ready.');changed()};
+$('expected').oninput=()=>{changed();if(files.length)toast(warn())};$('exportQr').onclick=()=>{if(warn())toast(warn());return output()};$('cancelQr').onclick=()=>active?.abort();
+$('clearQr').onclick=()=>{if(busy)return;if((files.length||issues.length)&&!confirm('Clear screenshot session?'))return;for(const f of files)URL.revokeObjectURL(f.preview);files=[];issues=[];sourceBytes=sourceCount=0;exported.clear();$('expected').value='';$('autoQr').checked=false;$('decoderStatus').textContent='';status('Ready.');toast('');changed()};
 render();
