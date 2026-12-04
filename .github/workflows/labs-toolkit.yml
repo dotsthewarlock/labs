@@ -5,7 +5,7 @@ name: Labs toolkit validation
 on:
   push:
     branches: ['toolkit-*', 'm1-maintenance-candidate']
-    paths: ['tools/**', 'decathlon/**', 'reimbursement/**', 'shared/**', 'workflow/labs-dev-toolkit-*.zip', '.github/workflows/labs-toolkit.yml']
+    paths: ['tools/**', 'decathlon/**', 'reimbursement/**', 'batch-file/**', 'projects.tsv', 'shared/**', 'workflow/labs-dev-toolkit-*.zip', '.github/workflows/labs-toolkit.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -29,6 +29,9 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python tools/toolkit.py check decathlon --root .
           python tools/toolkit.py check reimbursement --root .
+          node --input-type=module --check < batch-file/core.js
+          node --input-type=module --check < batch-file/app.js
+          python -m py_compile batch-file/tests/smoke.py
       - name: Install maintained dependencies in clean environment
         run: |
           python -m venv /tmp/labs-validate
@@ -76,6 +79,8 @@ jobs:
           PY
       - run: python tools/toolkit.py browser decathlon --root . --screenshots /tmp/labs-smoke
       - run: python reimbursement/tests/smoke.py
+      - name: Batch File Companion synthetic download and PDF smoke
+        run: BFC_QA_DIR=/tmp/labs-smoke python batch-file/tests/smoke.py
       - name: Verify version synchronization in disposable copy
         run: |
           mkdir -p /tmp/labs-version
