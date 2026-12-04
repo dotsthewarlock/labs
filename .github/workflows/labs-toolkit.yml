@@ -36,6 +36,46 @@ jobs:
           node --input-type=module --check < batch-file/vector.js
           node --experimental-default-type=module batch-file/tests/vector.mjs
           python -m py_compile batch-file/tests/smoke.py batch-file/tests/qr.py
+      - name: Verify or provision independent PDF renderer
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v pdftoppm >/dev/null; then
+            echo 'PDF_RENDERER_PROVISION_START budget=60s-update+90s-install'
+            # Only the runner's official Ubuntu archive source and keyring.
+            source=/etc/apt/sources.list.d/ubuntu.sources
+            test -r "$source"
+            grep -Fxq 'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' "$source"
+            if grep -Eiq '^Trusted:[[:space:]]*yes' "$source"; then
+              echo '::error::Unauthenticated Ubuntu source override'
+              exit 1
+            fi
+            apt_opts=(-o "Dir::Etc::sourcelist=$source" -o 'Dir::Etc::sourceparts=-' -o 'Acquire::Retries=0' -o 'Acquire::http::Timeout=15' -o 'Acquire::https::Timeout=15' -o 'APT::Get::AllowUnauthenticated=false' -o 'Acquire::AllowInsecureRepositories=false' -o 'Acquire::AllowDowngradeToInsecureRepositories=false')
+            if sudo -n timeout --kill-after=5s 60s apt-get "${apt_opts[@]}" -o APT::Update::Error-Mode=any update; then
+              echo 'PDF_RENDERER_APT_UPDATE=pass'
+            else
+              rc=$?; echo "::error::PDF renderer repository refresh failed rc=$rc"; exit "$rc"
+            fi
+            policy=$(apt-cache "${apt_opts[@]}" policy poppler-utils)
+            printf '%s\n' "$policy"
+            version=$(printf '%s\n' "$policy" | awk '$1=="Candidate:" {print $2}')
+            [[ -n "$version" && "$version" != "(none)" ]]
+            echo "PDF_RENDERER_PACKAGE_CANDIDATE=$version"
+            if sudo -n env DEBIAN_FRONTEND=noninteractive timeout --kill-after=5s 90s apt-get "${apt_opts[@]}" install -y --no-install-recommends --no-remove "poppler-utils=$version"; then
+              echo 'PDF_RENDERER_APT_INSTALL=pass'
+            else
+              rc=$?; echo "::error::PDF renderer installation failed rc=$rc"; exit "$rc"
+            fi
+            test "$(dpkg-query -W -f='${Version}' poppler-utils)" = "$version"
+          else
+            echo 'PDF_RENDERER_PROVISION=runner-package'
+          fi
+          test "$(command -v pdftoppm)" = /usr/bin/pdftoppm
+          dpkg-query -S /usr/bin/pdftoppm | grep -Fx 'poppler-utils: /usr/bin/pdftoppm'
+          dpkg-query -W -f='${Package} ${Version} ${Status}\n' poppler-utils
+          timeout --kill-after=5s 15s /usr/bin/pdftoppm -v
+          echo 'PDF_RENDERER_PREREQUISITE=pass'
       - name: Install maintained dependencies in clean environment
         run: |
           python -m venv /tmp/labs-validate
