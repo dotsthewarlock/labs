@@ -17,10 +17,15 @@ def main():
                 else:ctx.add_init_script("""window.BarcodeDetector=class{static async getSupportedFormats(){return ['qr_code']}async detect(c){const a=c.getContext('2d').getImageData(0,0,c.width,c.height),r=jsQR(a.data,a.width,a.height);if(!r)return [];const l=r.location;return [{rawValue:r.data,cornerPoints:[l.topLeftCorner,l.topRightCorner,l.bottomRightCorner,l.bottomLeftCorner]}]}}""")
                 page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.goto(origin+'/batch-file/')
                 # 1080 x 7706, ten QR fixtures near the right edge, source order.
-                raw=page.evaluate("""async fixtures=>{const c=document.createElement('canvas');c.width=1080;c.height=7706;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingEnabled=false;for(let i=0;i<fixtures.length;i++){const im=new Image();im.src='data:image/png;base64,'+fixtures[i].png;await im.decode();x.drawImage(im,700,300+i*735,290,290);x.fillStyle='#183b78';x.font='32px sans-serif';x.fillText('SYNTHETIC TEST PASS',35,390+i*735);x.fillStyle='#fff'}return c.toDataURL().split(',')[1]}""",FIXTURES)
+                raw=page.evaluate("""async fixtures=>{const c=document.createElement('canvas');c.width=1080;c.height=7706;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingEnabled=false;for(let i=0;i<fixtures.length;i++){const im=new Image();im.src='data:image/png;base64,'+fixtures[i].png;await im.decode();x.drawImage(im,700,300+i*735,290,290);if(i===4){x.fillStyle='#1474b8';x.fillRect(840,440+i*735,10,10)}x.fillStyle='#183b78';x.font='32px sans-serif';x.fillText('SYNTHETIC TEST PASS',35,390+i*735);x.fillStyle='#fff'}return c.toDataURL().split(',')[1]}""",FIXTURES)
                 upload={'name':'synthetic-scroll.png','mimeType':'image/png','buffer':base64.b64decode(raw)}
                 page.locator('#expected').fill('10');page.locator('#autoQr').check()
-                with page.expect_download(timeout=120000) as event:page.locator('#screens').set_input_files(upload)
+                with page.expect_download(timeout=140000) as event:
+                    page.locator('#screens').set_input_files(upload)
+                    expect(page.locator('#screens')).to_be_enabled(timeout=130000)
+                    print('QR result:',page.locator('#qrCount').inner_text(),page.locator('#qrStatus').inner_text(),flush=True)
+                    expect(page.locator('#qrFiles li')).to_have_count(10)
+                    expect(page.locator('#saveQr')).to_be_visible()
                 with tempfile.TemporaryDirectory() as d:
                     dest=pathlib.Path(d)/'out.pdf';event.value.save_as(dest);data=dest.read_bytes()
                     check(b'/Count 10 /Kids' in data,'ten-page PDF')
@@ -36,6 +41,17 @@ def main():
                 page.locator('#screens').set_input_files(upload);expect(page.locator('#screens')).to_be_enabled(timeout=120000);expect(page.locator('#qrFiles li')).to_have_count(10);expect(page.locator('#exportQr')).to_be_disabled();check(not downloads,'incomplete batch blocks automatic export')
                 page.locator('#reviewQr').check();expect(page.locator('#exportQr')).to_be_enabled()
                 check(page.evaluate('localStorage.length===0 && sessionStorage.length===0'),'no persisted screenshot data')
+                # An actual clipped symbol must not be counted as verified.
+                page.once('dialog',lambda d:d.accept());page.locator('#clearQr').click()
+                page.locator('#expected').fill('1');page.locator('#autoQr').check()
+                clipped=page.evaluate("""async f=>{const im=new Image();im.src='data:image/png;base64,'+f.png;await im.decode();const c=document.createElement('canvas');c.width=70;c.height=145;c.getContext('2d').drawImage(im,0,0);return c.toDataURL().split(',')[1]}""",FIXTURES[0])
+                page.locator('#screens').set_input_files({'name':'clipped.png','mimeType':'image/png','buffer':base64.b64decode(clipped)})
+                expect(page.locator('#screens')).to_be_enabled(timeout=30000);expect(page.locator('#qrFiles li')).to_have_count(0);expect(page.locator('#qrCount')).to_contain_text('no verified QR codes');expect(page.locator('#exportQr')).to_be_disabled()
+                check(not downloads,'clipped code does not auto-export')
+                page.once('dialog',lambda d:d.accept());page.locator('#clearQr').click()
+                page.locator('#expected').fill('10');page.locator('#autoQr').check()
+                page.locator('#screens').set_input_files(upload);page.locator('#cancelQr').click()
+                expect(page.locator('#screens')).to_be_enabled(timeout=30000);expect(page.locator('#qrCount')).to_contain_text('Scan cancelled');check(not downloads,'cancel prevents automatic export')
                 check(not requests and not errors,'no external traffic or runtime errors');ctx.close()
         finally:b.close()
 if __name__=='__main__':main()

@@ -1,6 +1,6 @@
-import {$,el,button} from '../shared/ui.js?v=20261204-bfc-r12';
+import {$,el,button} from '../shared/ui.js?v=20261204-bfc-r12b';
 import {pdf,MAX_FILES,MAX_BYTES} from './core.js?v=20261203-bfc-r11';
-import {detector,extract} from './qr.js?v=20261204-bfc-r12';
+import {detector,extract} from './qr.js?v=20261204-bfc-r12b';
 let files=[],issues=[],active=null,busy=false,saveURL=null,exported=new Set(),sourceBytes=0,sourceCount=0;
 const status=t=>{$('qrStatus').textContent=t};
 const expected=()=>{const n=Number($('expected').value);return Number.isInteger(n)&&n>=1&&n<=MAX_FILES?n:0};
@@ -34,7 +34,7 @@ async function ingest(incoming){
      if(files.length>=MAX_FILES||files.reduce((n,q)=>n+q.size,0)+f.size>MAX_BYTES){issues.push('QR output limit reached');break}
      f.preview=URL.createObjectURL(f.blob);files.push(f);
     }
-   }catch(e){issues.push(active.signal.aborted?'Scan cancelled':'Screenshot '+(i+1)+': could not complete scan');if(active.signal.aborted)break}
+   }catch(e){issues.push(active.signal.aborted?'Scan cancelled':'Screenshot '+(i+1)+': '+(['Scan time limit reached','QR output limit reached','Unsupported image format','Empty or exceeds 25 MB','Image exceeds dimension limit'].includes(e.message)?e.message:'could not complete scan'));if(active.signal.aborted)break}
    render();
   }
  }catch{issues.push('QR decoder unavailable')}finally{busy=false;active=null;changed()}

@@ -1,7 +1,13 @@
 // Local deterministic QR detection. Never logs or transmits decoded values.
 import {inspect,MAX_FILES,MAX_BYTES} from './core.js?v=20261203-bfc-r11';
 const pause=()=>new Promise(r=>setTimeout(r,0));
-const TILE=900, STEP=600, LIMIT=120000;
+// Edge-aligned 50% overlap avoids splitting codes across the original sparse grid.
+const TILE=768, STEP=384, LIMIT=120000;
+function anchors(length){
+ const end=Math.max(0,length-TILE),out=[];
+ for(let p=0;p<end;p+=STEP)out.push(p);
+ out.push(end);return out;
+}
 export async function detector(){
  let native=null;
  try{if(globalThis.BarcodeDetector&&(await BarcodeDetector.getSupportedFormats()).includes('qr_code'))native=new BarcodeDetector({formats:['qr_code']})}catch{}
@@ -10,7 +16,7 @@ export async function detector(){
 }
 function box(points){return {x:Math.min(...points.map(p=>p.x)),y:Math.min(...points.map(p=>p.y)),r:Math.max(...points.map(p=>p.x)),b:Math.max(...points.map(p=>p.y))}}
 async function detect(canvas,native){
- if(native)try{const out=await native.detect(canvas);if(out.length)return out.filter(d=>d.rawValue&&d.cornerPoints?.length===4).map(d=>({value:d.rawValue,points:d.cornerPoints}))}catch{}
+ if(native)try{const out=await native.detect(canvas);const valid=out.filter(d=>d.rawValue&&d.cornerPoints?.length===4).map(d=>({value:d.rawValue,points:d.cornerPoints}));if(valid.length)return valid}catch{}
  const ctx=canvas.getContext('2d',{willReadFrequently:true}),data=ctx.getImageData(0,0,canvas.width,canvas.height);
  const result=globalThis.jsQR?.(data.data,data.width,data.height,{inversionAttempts:'attemptBoth'});
  if(!result?.data)return [];
@@ -24,8 +30,8 @@ export async function extract(file,native,signal,progress=()=>{}){
  const guard=()=>{if(signal.aborted)throw Error('Scan cancelled');if(performance.now()>deadline)throw Error('Scan time limit reached')};
  const tile=canvas(1,1);
  try{
-  for(let y=0;y<im.height;y+=STEP){
-   for(let x=0;x<im.width;x+=STEP){
+  for(const y of anchors(im.height)){
+   for(const x of anchors(im.width)){
     guard();tile.width=Math.min(TILE,im.width-x);tile.height=Math.min(TILE,im.height-y);
     if(tile.width<21||tile.height<21)continue;
     const ctx=tile.getContext('2d',{willReadFrequently:true});ctx.fillStyle='#fff';ctx.fillRect(0,0,tile.width,tile.height);ctx.drawImage(im,x,y,tile.width,tile.height,0,0,tile.width,tile.height);
