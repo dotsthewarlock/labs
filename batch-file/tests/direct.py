@@ -46,7 +46,7 @@ def main():
                         else:external.append(r.request.url);r.abort()
                     ctx.route('**/*',route);page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
                     def fresh(paths):
-                        page.goto(origin+'/batch-file/');page.locator('#paste').fill('\n'.join(source+x for x in paths))
+                        page.goto(origin+'/batch-file/links.html');page.locator('#paste').fill('\n'.join(source+x for x in paths))
                     fresh(['/image/'+str(i) for i in range(10)])
                     check(page.locator('#direct').is_enabled(),'direct available for HTTPS')
                     n=len(requests);page.wait_for_timeout(100);check(len(requests)==n,'no speculative requests')

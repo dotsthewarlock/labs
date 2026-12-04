@@ -1,0 +1,2 @@
+# jsQR
+Version 1.4.0, upstream commit 8e6a036beafa7053dd44b1b76ac578d22b1b3311, distribution blob 99ea9df26907009e5553233ffe03c529c1521739. Apache-2.0; exact upstream bytes. No package dependencies. Static review found no network/storage calls in distribution; not a security certification. Loaded only in screenshot workspace with connect-src 'none'. Synthetic decoder tests required. Source: https://github.com/cozmo/jsQR/tree/8e6a036beafa7053dd44b1b76ac578d22b1b3311
