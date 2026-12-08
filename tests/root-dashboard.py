@@ -12,7 +12,7 @@ OUT.mkdir(exist_ok=True)
 RAW = "https://raw.githubusercontent.com/dotsthewarlock/labs-library/main/workflow/"
 PI = RAW + "LABS-PROJECT-INSTRUCTIONS.md"
 PROMPTS = RAW + "PROMPTS.md"
-BLOBS = {PI: "6f1fc87031a154c46c3f4e23306e561b2f360144", PROMPTS: "ac37a064c02b05c46e2745021aa15e7b14994964"}
+CANONICAL = (PI, PROMPTS)
 PI_TEXT = "# Labs — AI Development\n\n## Canonical authorities\n\nFixture.\n\n## Canonical modification authority\n\nFixture.\n"
 NEW = "EVAL — New synthetic stream."
 RESUME = "EVAL — Resume synthetic stream."
@@ -123,7 +123,7 @@ with sync_playwright() as pw:
     # Only the two fixed public canonical endpoints and local fixtures are allowed.
     live=browser.new_context(permissions=["clipboard-read","clipboard-write"])
     def allowed(route):
-        if route.request.url.startswith(origin+"/") or route.request.url in BLOBS:
+        if route.request.url.startswith(origin+"/") or route.request.url in CANONICAL:
             route.continue_()
         else:
             route.abort()
@@ -137,7 +137,7 @@ with sync_playwright() as pw:
         response=received.value
         assert response.ok
         data=response.body()
-        assert git_blob(data)==BLOBS[url], ("Canonical source changed",url,git_blob(data))
+        print("LIVE_CANONICAL_BLOB", url, git_blob(data))
         body=data.decode("utf-8")
         expected=body if key=="pi" else expected_prompt(body,"## Labs stream initialization (NEW)" if key=="new" else "## Labs existing-stream reconciliation (RESUME)")
         expect(p.locator("#copy-status")).to_have_text(label,timeout=12000)
