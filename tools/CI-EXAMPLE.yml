@@ -53,15 +53,58 @@ jobs:
           assert not findings,("Advisories require applicability assessment",findings)
           PY
       - name: Bounded headless-only Chromium compatibility
+        timeout-minutes: 5
         shell: bash
         run: |
           set -euo pipefail
-          if python -m playwright install --with-deps --only-shell chromium && python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print("HEADLESS_PROBE", b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'; then
-            echo 'HEADLESS_ONLY_COMPATIBILITY=pass'
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print("HEADLESS_PROBE", b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          result=pass
+          # Adopt only for compatible pinned browsers; keep native/full-browser contracts local.
+          # Reuse opportunistically in authorized milestones, never by mass migration.
+          # Use runner libraries only when the exact browser successfully launches.
+          # Full supported host provisioning remains the fallback, never a skipped gate.
+          echo 'PROVISION_HEADLESS_START budget=90s mode=runner-libraries'
+          if timeout --kill-after=5s 90s python -m playwright install --only-shell chromium; then
+            if timeout --kill-after=5s 15s python -c "$probe"; then
+              echo 'HEADLESS_ONLY_COMPATIBILITY=pass'
+            else
+              rc=$?
+              echo "PROVISION_HEADLESS_PROBE_FAILED rc=$rc"
+              result=fallback
+            fi
           else
-            echo 'HEADLESS_ONLY_COMPATIBILITY=fallback'
-            python -m playwright install --with-deps chromium
+            rc=$?
+            echo "PROVISION_HEADLESS_INSTALL_FAILED rc=$rc"
+            result=fallback
           fi
+          if [[ "$result" == fallback ]]; then
+            echo 'HEADLESS_ONLY_COMPATIBILITY=fallback'
+            echo 'PROVISION_FALLBACK_START budget=120s'
+            if timeout --kill-after=5s 120s python -m playwright install --with-deps chromium; then
+              if timeout --kill-after=5s 15s python -c "$probe"; then
+                echo 'PROVISION_FALLBACK=pass'
+              else
+                rc=$?
+                echo "::error::Fallback browser identity probe failed rc=$rc"
+                exit "$rc"
+              fi
+            else
+              rc=$?
+              echo "::error::Fallback browser provisioning failed rc=$rc"
+              exit "$rc"
+            fi
+          fi
+      - name: Verify browser identity
+        timeout-minutes: 1
+        run: |
+          timeout --kill-after=5s 15s python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              print("Chromium",b.version,"default headless launch; full-browser reference",p.chromium.executable_path)
+              assert b.version=="159.0.8154.6",b.version
+              b.close()
+          PY
       - run: python tools/toolkit.py browser decathlon --root . --screenshots /tmp/labs-smoke
       - name: Verify version synchronization in disposable copy
         run: |
