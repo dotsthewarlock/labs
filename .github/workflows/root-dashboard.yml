@@ -1,0 +1,113 @@
+name: Labs root dashboard acceptance
+on:
+  push:
+    branches: ['dashboard-*']
+    paths: ['index.html', 'tests/root-dashboard.py', '.github/workflows/root-dashboard.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Cheap root preflight
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python -m py_compile tests/root-dashboard.py
+          python -c 'from pathlib import Path; print(Path("index.html").read_text().split("<script>",1)[1].split("</script>",1)[0])' | node --check
+      - name: Install maintained dependencies in clean environment
+        run: |
+          python -m venv /tmp/labs-validate
+          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: pip==26.3
+          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: -r tools/requirements.txt
+          /tmp/labs-validate/bin/python -m pip check
+          /tmp/labs-validate/bin/python -m pip list --format=json
+          echo /tmp/labs-validate/bin >> "$GITHUB_PATH"
+      - name: Check Python advisories
+        run: |
+          python - <<'PY'
+          import json, subprocess, urllib.request
+          packages=json.loads(subprocess.check_output(["python","-m","pip","list","--format=json"]))
+          queries=[{"package":{"ecosystem":"PyPI","name":p["name"]},"version":p["version"]} for p in packages]
+          req=urllib.request.Request("https://api.osv.dev/v1/querybatch",data=json.dumps({"queries":queries}).encode(),headers={"Content-Type":"application/json"})
+          with urllib.request.urlopen(req,timeout=60) as response:
+              results=json.load(response)["results"]
+          assert len(results)==len(packages),"Incomplete advisory response"
+          findings=[]
+          for p,r in zip(packages,results):
+              ids=[v["id"] for v in r.get("vulns",[])]
+              print(p["name"],p["version"],ids)
+              if ids: findings.append((p,ids))
+          assert not findings,("Advisories require applicability assessment",findings)
+          PY
+      - name: Bounded headless-only Chromium compatibility
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          probe='from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); print("HEADLESS_PROBE", b.version); assert b.version=="159.0.8154.6"; b.close(); p.stop()'
+          result=pass
+          # Use runner libraries only when the exact browser successfully launches.
+          # Full supported host provisioning remains the fallback, never a skipped gate.
+          echo 'PROVISION_HEADLESS_START budget=90s mode=runner-libraries'
+          if timeout --kill-after=5s 90s python -m playwright install --only-shell chromium; then
+            if timeout --kill-after=5s 15s python -c "$probe"; then
+              echo 'HEADLESS_ONLY_COMPATIBILITY=pass'
+            else
+              rc=$?
+              echo "PROVISION_HEADLESS_PROBE_FAILED rc=$rc"
+              result=fallback
+            fi
+          else
+            rc=$?
+            echo "PROVISION_HEADLESS_INSTALL_FAILED rc=$rc"
+            result=fallback
+          fi
+          if [[ "$result" == fallback ]]; then
+            echo 'HEADLESS_ONLY_COMPATIBILITY=fallback'
+            echo 'PROVISION_FALLBACK_START budget=120s'
+            if timeout --kill-after=5s 120s python -m playwright install --with-deps chromium; then
+              if timeout --kill-after=5s 15s python -c "$probe"; then
+                echo 'PROVISION_FALLBACK=pass'
+              else
+                rc=$?
+                echo "::error::Fallback browser identity probe failed rc=$rc"
+                exit "$rc"
+              fi
+            else
+              rc=$?
+              echo "::error::Fallback browser provisioning failed rc=$rc"
+              exit "$rc"
+            fi
+          fi
+      - name: Verify browser identity
+        timeout-minutes: 1
+        run: |
+          timeout --kill-after=5s 15s python - <<'PY'
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b=p.chromium.launch()
+              print("Chromium",b.version,"default headless launch; full-browser reference",p.chromium.executable_path)
+              assert b.version=="159.0.8154.6",b.version
+              b.close()
+          PY
+      - name: Root dashboard hosted acceptance
+        timeout-minutes: 2
+        run: python tests/root-dashboard.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: labs-root-dashboard-smoke
+          path: /tmp/labs-root-smoke
+          if-no-files-found: ignore
