@@ -1,5 +1,5 @@
-import {P,pct,gap} from './evidence.mjs?v=031';
-import {linked} from './analysis.mjs?v=031';
+import {P,pct,gap} from './evidence.mjs?v=031p1';
+import {linked} from './analysis.mjs?v=031p1';
 // Only independently validated comparisons can qualify. v1 imports cannot.
 export function resolvePolicy({risk=false,qualified=false,freshness='unknown',requests='unknown',delayPreserved=false}={}){
  if(risk)return 'BLOCK: review provider protection';
@@ -25,7 +25,7 @@ export function recommend(a,rows){
   const retain=result('retain','Retain policy','Continue ordinary collection.',0);
   let f=retain,e=retain;
   if(risk)f=e=result('provider','Investigate provider protection','Review rate-limit / 4xx outcomes and cooldowns; status detail may be incomplete. Do not increase requests.',100);
-  else if(x.normalization_failures)f=e=result('parser','Investigate normalization','Verify CSV parser and successful fallback before changing timing or claiming savings.',90);
+  else if(x.normalization_failures)f=e=result('parser','Investigate normalization','Review recorded normalization reasons and representative fixtures; missing reasons are unknown. Verify successful fallback before changing timing or claiming savings.',90);
   else {
    if(P.includes(source)&&x.samples){
     f=mixed||bad||sparse||eligible<12?result('sparse','Retain timing; gather evidence','Use linked comparable transitions and the maintained offline analyzer.',30):phase?result('phase','Evaluate phase alignment','Test observed phase opportunities with held-out evidence and an achievable budget-neutral schedule.',60):result('timing','Evaluate source-specific timing','Compare interval and uncertainty with the fixed 20-minute research reference.',40);
@@ -33,7 +33,7 @@ export function recommend(a,rows){
    }else if(x.fallbacks)e=result('fallback','Review fallback cost','Check stage outcomes before changing eligibility.',70);
   }
   const d=t?.detection_intervals;
-  sources.push({source,freshness:f,efficiency:e,metrics:{eligible,advances,eligible_attempts:attempts,productivity:attempts?pct(advances,attempts):null,recorded_attempts:x.attempts,unknown_rows:Math.max(0,a.captures-x.known_request_samples),unchanged:t?.unchanged??null,cache:x.states.cached||0,normalization_failures:x.normalization_failures,fallbacks:x.fallbacks,stage_samples:x.stage_samples,repeat,detection:d??null,phase,removed:q?.hypothetical_removed_attempts??null,scenario_attempts:q?.recorded_attempts??null,scenario_floor:q?.minimum??null,skipped_changes:q?.skipped_non_unchanged_or_unknown??null,reports:reports.length,matches:matches.length,model:model?{train:model.train,holdout:model.holdout,thresholds:met}:null}});
+  sources.push({source,freshness:f,efficiency:e,metrics:{eligible,advances,eligible_attempts:attempts,productivity:attempts?pct(advances,attempts):null,recorded_attempts:x.attempts,unknown_rows:Math.max(0,a.captures-x.known_request_samples),unchanged:t?.unchanged??null,cache:x.states.cached||0,normalization_failures:x.normalization_failures,...(x.normalization_reasons?{normalization_reasons:x.normalization_reasons}:{}),fallbacks:x.fallbacks,stage_samples:x.stage_samples,repeat,detection:d??null,phase,removed:q?.hypothetical_removed_attempts??null,scenario_attempts:q?.recorded_attempts??null,scenario_floor:q?.minimum??null,skipped_changes:q?.skipped_non_unchanged_or_unknown??null,reports:reports.length,matches:matches.length,model:model?{train:model.train,holdout:model.holdout,thresholds:met}:null}});
  }
  const lead=key=>{const b=sources.slice().sort((a,b)=>b[key].priority-a[key].priority||a.source.localeCompare(b.source))[0];return b?.[key].priority?{source:b.source,...b[key]}:{source:null,code:'retain',action:key==='freshness'?'Retain current timing':'Retain request budget',next:'No supported change in scope.',priority:0}};
  return {schema:'nexus-learn-v1',scope:{...scope,revision:revs.length===1?revs[0]:null,first:rows[0]?.assembled??null,last:rows.at(-1)?.assembled??null,captures:a.captures,linked:a.linked_intervals},scope_gate:gate,freshness:lead('freshness'),efficiency:lead('efficiency'),combined:resolvePolicy({risk:sources.some(s=>s.freshness.code==='provider')}),sources,limitations:'Advisory only. Supplied v1 reports lack decision-grade provenance; counterfactual availability and delay unverified. No collection changes authorized.'};

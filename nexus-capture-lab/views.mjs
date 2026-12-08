@@ -1,9 +1,10 @@
-import {S,P,$,O,N,I,E,id,rev,T,gap,sum,round,fmt,pct,stats,states,changes,outcomes,cats,LIMIT,BYTES,FEED_BYTES,FEED_CAP,FEED_PATH} from './evidence.mjs?v=031';
+import {S,P,$,O,N,I,E,id,rev,T,gap,sum,round,fmt,pct,stats,states,changes,outcomes,cats,LIMIT,BYTES,FEED_BYTES,FEED_CAP,FEED_PATH} from './evidence.mjs?v=031p1';
 export function node(tag,t){const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e}export function table(target,head,rows){const el=$(target);el.replaceChildren();if(!rows.length){el.append(node('p','No evidence available.'));return}const t=node('table'),h=node('thead'),tr=node('tr');for(const a of head){const c=node('th',a);c.scope='col';tr.append(c)}h.append(tr);t.append(h);const b=node('tbody');for(const row of rows){const r=node('tr');for(const v of row)r.append(node('td',fmt(v)));b.append(r)}t.append(b);el.append(t)}function metric(label,v){const e=node('div');e.className='metric';e.append(node('small',label),node('strong',fmt(v)));return e}
 
 const SOURCE_LABEL={cbp:'CBP · US inspection',cbsa:'CBSA · Canada inspection',dwt:'DWT · operator',ontario511:'Ontario 511',ontario511_alerts:'511 alerts',ontario511_road_conditions:'511 road conditions',ontario511_construction:'511 construction',cbsa_hours:'CBSA hours'};
 function summaryCard(label,value,detail){const e=metric(label,value);e.append(node('small',detail));return e}
 function val(v,unit=''){return v===null||v===undefined?'—':fmt(v)+unit}
+function reasonText(b){return Object.entries(b||{}).map(([endpoint,v])=>endpoint.toUpperCase()+': '+v.known+'/'+v.failures+' reasons recorded; '+[...Object.entries(v.reasons).map(([k,n])=>k.replaceAll('_',' ')+': '+n),...(v.failures>v.known?['not recorded: '+(v.failures-v.known)]:[])].join(', ')).join(' · ')}
 function ratio(n,d){return d?fmt(n)+' / '+fmt(d):'—'}
 function ageValue(v){if(v===null||v===undefined)return '—';return v>=120?fmt(round(v/60))+' h ('+fmt(v)+' min)':val(v,' min')}
 export function presentOverview(a){
@@ -21,7 +22,7 @@ export function presentAssessment(a,rows){
  $('assessmentStatus').textContent=!a.captures?'No selected evidence':mixed?'Mixed revisions':insufficient?'Limited evidence':'Review evidence';
  $('policyAssessment').textContent=!a.captures?'No captures in scope. Refresh history, reset filters or import evidence.':mixed?'Mixed revisions: descriptive evidence only. Select one revision for assessment.':insufficient?'Insufficient continuous evidence to change polling. Retain current policy.':'Retain current policy: detection delay and comparable-wait availability are not established.';
  const items=[],c=a.sources.cbsa,d=a.sources.dwt;
- if(c?.normalization_failures)items.push(['CBSA normalization',c.normalization_failures+'/'+c.fallbacks+' recorded fallbacks followed CSV normalization failure; investigate parsing.']);
+ if(c?.normalization_failures||c?.normalization_reasons)items.push(['CBSA normalization',(c.normalization_failures?c.normalization_failures+'/'+c.fallbacks+' recorded fallbacks followed CSV normalization failure. ':'')+reasonText(c.normalization_reasons)+' Investigate parsing; do not infer provider cadence.']);
  const coverage=Object.entries(a.sources).filter(([s])=>s==='cbp'||s==='cbsa').flatMap(([s,x])=>Object.entries(x.comparable).filter(([,v])=>v.n).map(([k,v])=>({s,k,...v})));
  const limited=coverage.filter(v=>v.comparable<v.n);
  if(limited.length)items.push(['Inspection coverage',limited.length+'/'+coverage.length+' source/category combinations had some non-comparable evidence. See coverage matrix.']);
@@ -124,6 +125,7 @@ export function presentLearn(l){
  for(const s of l.sources.filter(s=>s.metrics.eligible||s.metrics.recorded_attempts||s.metrics.reports||s.source===l.scope.source)){const m=s.metrics,d=node('article');d.className='learnEvidence';d.append(node('h3',s.source.toUpperCase()),node('p',s.freshness.action+' / '+s.efficiency.action),node('p','Advances '+m.advances+'/'+m.eligible+' comparable checks; '+fmt(m.eligible_attempts)+' comparable attempts; '+(m.productivity===null?'productivity unavailable':m.productivity+'% advances per comparable attempt')+'. Total known attempts '+m.recorded_attempts+'; unknown rows '+m.unknown_rows+'; cached '+m.cache+'; unchanged comparable '+fmt(m.unchanged)+'.'));
  if(m.detection?.n){const v=m.detection;d.append(node('p','Detection interval min/median/P10/P95: '+[v.min,v.median,v.p10,v.p95].map(fmt).join(' / ')+' min; n='+v.n+'. Not publication intervals.'))}
  if(m.phase)d.append(node('p','Observed UTC minute bin '+m.phase.minute+'–'+(m.phase.minute+9)+': '+m.phase.advanced+'/'+m.phase.eligible+' advances/checks; sampling bias, not a recommended phase.'));
+ if(m.normalization_reasons)d.append(node('p',reasonText(m.normalization_reasons)));
  if(m.fallbacks||m.repeat)d.append(node('p','Fallbacks '+m.fallbacks+'/'+m.stage_samples+'; normalization failures '+m.normalization_failures+'; suspected repeats '+m.repeat+'.'));
  if(m.removed>0)d.append(node('p','Scenario '+m.scenario_floor+'m: '+m.removed+'/'+m.scenario_attempts+' potentially removed attempts; '+m.skipped_changes+' skipped change/unknown checks; availability unverified.'));
  if(m.reports)d.append(node('p','Supplied reports '+m.reports+'; matching IDs/dates '+m.matches+'. '+(m.model?'Train '+fmt(m.model.train)+'/12, holdout '+fmt(m.model.holdout)+'/6; thresholds '+(m.model.thresholds?'reported met':'not met')+'. ':'')+'Descriptive only.'));
