@@ -9,47 +9,13 @@
 :root{font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light dark;--bg:#f9f9ff;--surface:#fff;--text:#191b22;--muted:#555e70;--line:#dce0e8;--primary:#365eab;--soft:#e5edff}
 @media(prefers-color-scheme:dark){:root{--bg:#14171f;--surface:#1e222c;--text:#e3e6f0;--muted:#aeb7ca;--line:#343b4b;--primary:#b0c6ff;--soft:#263957}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}main{width:min(100% - 32px,760px);margin:48px auto}header{display:flex;align-items:baseline;justify-content:space-between;gap:16px;flex-wrap:wrap}h1{font-size:2rem;letter-spacing:-.04em;margin:0;font-weight:600}p{margin:6px 0 22px;color:var(--muted)}a{color:var(--primary);text-decoration:none}a:focus-visible,input:focus-visible{outline:2px solid var(--primary);outline-offset:4px}a:hover{text-decoration:underline}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 10px}.toolbar label{font-size:.875rem;color:var(--muted)}input{min-width:0;max-width:240px;width:48%;border:1px solid var(--line);border-radius:24px;padding:9px 15px;background:var(--surface);color:var(--text);font:inherit}ul{margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:var(--surface)}li+li{border-top:1px solid var(--line)}.project{display:flex;gap:14px;align-items:center;padding:17px 18px;text-decoration:none;color:var(--text)}.project:hover{background:var(--soft);text-decoration:none}.details{min-width:0;flex:1}.name{display:block;font-size:1rem;font-weight:600}.description{display:block;color:var(--muted);font-size:.875rem;margin-top:3px;overflow-wrap:anywhere}.meta{display:flex;align-items:center;gap:12px;flex-shrink:0}.status{border-radius:8px;padding:3px 8px;font-size:.75rem;color:var(--muted);background:var(--bg)}.status.ready{background:var(--soft);color:var(--primary)}.arrow{font-size:1.3rem;color:var(--primary)}#message{font-size:.9rem;color:var(--muted);margin:16px 0}[hidden]{display:none!important}@media(max-width:480px){main{margin:28px auto}.project{padding:14px 12px;gap:8px}.meta{gap:6px}.status{padding:2px 5px}}
-
-h2{font-size:1rem;line-height:1.5;font-weight:600;margin:0 0 8px}
-.workflow{margin:24px 0}.shortcuts{border:1px solid var(--line);border-radius:18px;background:var(--surface);padding:0 16px}
-.shortcut{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;min-height:64px}.shortcut+.shortcut{border-top:1px solid var(--line)}
-.shortcut .details{font-weight:500;overflow-wrap:anywhere}.copy{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;min-width:88px;border:0;border-radius:24px;background:var(--soft);color:var(--primary);font:600 .875rem/1.25 system-ui,sans-serif;padding:0 16px;cursor:pointer;flex-shrink:0}
-.copy:hover{box-shadow:inset 0 0 0 2px var(--primary)}.copy:active{opacity:.8}.copy[aria-disabled="true"]{cursor:wait;opacity:.65}
-.copy svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-button:focus-visible,textarea:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-.resources{display:flex;align-items:center;flex-wrap:wrap;column-gap:20px;row-gap:0;margin-top:4px}.resources a{display:inline-flex;align-items:center;min-height:48px;font-size:.875rem;font-weight:500}
-#copy-status{min-height:1.5em;font-size:.875rem;margin:8px 0 0;overflow-wrap:anywhere}#copy-recovery{margin-top:8px}
-#copy-recovery a{display:inline-flex;align-items:center;min-height:48px;font-size:.875rem}
-#manual-copy{width:100%;min-height:7rem;padding:12px;resize:vertical;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);font:inherit;font-size:.875rem}
-#manual-copy-label{display:block;font-size:.875rem;margin-bottom:6px}
-@media(max-width:480px){.shortcuts{padding:0 12px}.shortcut{gap:8px}.copy{padding:0 12px;min-width:80px}.resources{column-gap:14px}}
 </style>
 </head>
 <body>
 <main>
 <header><h1>Labs</h1></header>
-<p>Development home</p>
-<section class="workflow" aria-labelledby="workflow-title">
-<h2 id="workflow-title">GPT workflow</h2>
-<div class="shortcuts">
-  <div class="shortcut"><span class="details">Project instructions</span><button class="copy" type="button" data-copy="pi" aria-label="Copy project instructions"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button></div>
-  <div class="shortcut"><span class="details">Initialize new stream</span><button class="copy" type="button" data-copy="new" aria-label="Copy initialize new stream"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button></div>
-  <div class="shortcut"><span class="details">Realign existing stream</span><button class="copy" type="button" data-copy="resume" aria-label="Copy realign existing stream"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Copy</button></div>
-</div>
-<p id="copy-status" role="status" aria-live="polite" aria-atomic="true"></p>
-<div id="copy-recovery" hidden>
- <div id="manual-field" hidden><label id="manual-copy-label" for="manual-copy">Select and copy this text manually.</label><textarea id="manual-copy" readonly spellcheck="false" aria-labelledby="manual-copy-label"></textarea></div>
- <a id="copy-source" href="https://github.com/dotsthewarlock/labs-library/tree/main/workflow">Open canonical source</a>
-</div>
-<nav class="resources" aria-label="Development resources">
- <a href="https://dotsthewarlock.github.io/labs-library/">Library</a>
- <a href="https://github.com/dotsthewarlock/labs-library/blob/main/workflow/STANDARD.md">Workflow</a>
- <a href="https://github.com/dotsthewarlock/labs-library/blob/main/workflow/ROADMAP.md">Roadmap</a>
- <a href="./workflow/">Historical downloads</a>
-</nav>
-<noscript><p>Copy directly from the <a href="https://github.com/dotsthewarlock/labs-library/blob/main/workflow/LABS-PROJECT-INSTRUCTIONS.md">project instructions</a> or <a href="https://github.com/dotsthewarlock/labs-library/blob/main/workflow/PROMPTS.md">stream prompts</a>.</p></noscript>
-</section>
-<h2 id="projects-title">Projects</h2>
+<p>Quick prototypes and experiments.</p>
+<p><a href="./workflow/">AI-first development workflow &amp; ZIP download</a></p>
 <div class="toolbar"><label id="count" for="search" aria-live="polite">Loading projects…</label><input id="search" type="search" placeholder="Find a project" aria-label="Filter projects" hidden></div>
 <ul id="projects" aria-label="Projects" hidden></ul>
 <p id="message" role="status"></p>
@@ -91,80 +57,6 @@ function render(){
  }
  list.hidden=!visible.length;message.textContent=visible.length?'':q?'No matching projects.':'No projects listed yet.';
 }
-
-const rawBase='https://raw.githubusercontent.com/dotsthewarlock/labs-library/main/workflow/';
-const sourceBase='https://github.com/dotsthewarlock/labs-library/blob/main/workflow/';
-const copySpecs={
- pi:{file:'LABS-PROJECT-INSTRUCTIONS.md',label:'Project instructions',anchor:''},
- new:{file:'PROMPTS.md',label:'New stream prompt',heading:'## Labs stream initialization (NEW)',anchor:'#labs-stream-initialization-new'},
- resume:{file:'PROMPTS.md',label:'Existing stream prompt',heading:'## Labs existing-stream reconciliation (RESUME)',anchor:'#labs-existing-stream-reconciliation-resume'}
-};
-const copyButtons=[...document.querySelectorAll('[data-copy]')], copyStatus=document.getElementById('copy-status'), recovery=document.getElementById('copy-recovery'), manualField=document.getElementById('manual-field'), manual=document.getElementById('manual-copy'), sourceLink=document.getElementById('copy-source');
-let copyBusy=false;
-function extractPayload(text,spec){
- if(!text.trim()||text.length>65536||text.includes('\0'))throw new Error('Invalid document');
- if(!spec.heading){
-  if(!text.startsWith('# Labs — AI Development\n')||!text.includes('\n## Canonical authorities\n')||!text.includes('\n## Canonical modification authority\n'))throw new Error('Invalid project instructions');
-  return text;
- }
- const lines=text.replace(/\r\n/g,'\n').split('\n');
- const matches=lines.map((line,i)=>line===spec.heading?i:-1).filter(i=>i>=0);
- if(matches.length!==1)throw new Error('Missing or ambiguous prompt section');
- const start=matches[0]+1, end=lines.findIndex((line,i)=>i>=start&&/^## /.test(line));
- const section=lines.slice(start,end<0?lines.length:end);
- const fences=section.map((line,i)=>line.startsWith('\x60\x60\x60')?i:-1).filter(i=>i>=0);
- if(fences.length!==2||section[fences[0]]!=='\x60\x60\x60text'||section[fences[1]]!=='\x60\x60\x60')throw new Error('Invalid prompt block');
- const payload=section.slice(fences[0]+1,fences[1]).join('\n');
- if(!payload.trim()||!payload.startsWith('EVAL — '))throw new Error('Invalid prompt');
- return payload;
-}
-async function retrievePayload(spec){
- const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),6000);
- try{
-  const response=await fetch(rawBase+spec.file,{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
-  if(!response.ok)throw new Error('Source unavailable');
-  return extractPayload(await response.text(),spec);
- }finally{clearTimeout(timer)}
-}
-async function copyCanonical(key){
- if(copyBusy||!Object.hasOwn(copySpecs,key))return;
- copyBusy=true;copyButtons.forEach(button=>button.setAttribute('aria-disabled','true'));
- const spec=copySpecs[key];
- recovery.hidden=true;manualField.hidden=true;manual.value='';
- sourceLink.href=sourceBase+spec.file+spec.anchor;
- copyStatus.textContent='Retrieving '+spec.label.toLowerCase()+'…';
- const payload=retrievePayload(spec);
- // Handle both rejections immediately; invoke write in the user activation turn.
- const result=payload.then(value=>({value}),()=>({error:true}));
- let write=null;
- try{
-  if(navigator.clipboard?.write&&typeof ClipboardItem==='function'){
-   const blob=payload.then(value=>new Blob([value],{type:'text/plain'}));
-   blob.catch(()=>{});
-   write=Promise.resolve(navigator.clipboard.write([new ClipboardItem({'text/plain':blob})])).then(()=>true,()=>false);
-  }
- }catch{write=null}
- try{
-  const retrieved=await result;
-  if(retrieved.error){
-   copyStatus.textContent='Could not retrieve current instructions. Try again or open the canonical source.';
-   recovery.hidden=false;return;
-  }
-  const value=retrieved.value;
-  let copied=false;
-  if(write!==null)copied=await write;
-  else if(navigator.clipboard?.writeText){
-   try{await navigator.clipboard.writeText(value);copied=true}catch{}
-  }
-  if(copied){copyStatus.textContent=spec.label+' copied.';return}
-  copyStatus.textContent='Clipboard unavailable. Copy the retrieved text manually.';
-  manual.value=value;manualField.hidden=false;recovery.hidden=false;manual.focus();manual.select();
- }finally{
-  copyBusy=false;copyButtons.forEach(button=>button.removeAttribute('aria-disabled'));
- }
-}
-copyButtons.forEach(button=>button.addEventListener('click',()=>copyCanonical(button.dataset.copy)));
-
 search.addEventListener('input',render);
 (async()=>{
  try{const response=await fetch('./projects.tsv',{cache:'no-cache'});if(!response.ok)throw new Error('HTTP '+response.status);projects=parseTSV(await response.text());search.hidden=projects.length<4;render()}
