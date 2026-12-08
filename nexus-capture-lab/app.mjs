@@ -1,53 +1,50 @@
 import {recommend} from './recommend.mjs?v=031p1';
-import {S,P,$,O,N,I,E,id,rev,T,gap,sum,round,fmt,pct,stats,states,changes,outcomes,cats,LIMIT,BYTES,FEED_BYTES,FEED_CAP,FEED_PATH} from './evidence.mjs?v=031p1';
+import {S,P,$,id,T,gap,round,fmt,states,changes,outcomes,LIMIT,BYTES,FEED_PATH} from './evidence.mjs?v=031p1';
 import {normalize,add,rebuild,boundedJSON,parseFeed} from './evidence.mjs?v=031p1';
 import {summarize} from './analysis.mjs?v=031p1';
 import {node,table,presentOverview,presentAssessment,presentScope,presentSources,presentCadenceTarget,presentCadence,presentFreshness,presentScenarios,presentTiming,presentLearn} from './views.mjs?v=031p1';
-
 let active='assess',revisionChosen=false,logPage=0,logId=null;
 function showView(focus){for(const p of document.querySelectorAll('[data-panel]'))p.hidden=p.dataset.panel!==active;for(const b of document.querySelectorAll('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===active));render();if(focus)document.querySelector('[data-panel="'+active+'"] h2')?.focus();}
 function renderLogs(){
- const all=[...last.timeline].reverse(),count=all.length,limit=50;logPage=Math.max(0,Math.min(logPage,Math.ceil(count/limit)-1));
- const el=$('timeline');el.replaceChildren();const list=node('div');list.className='logList';
- for(const x of all.slice(logPage*limit,(logPage+1)*limit)){
- const b=node('button',x.assembled.replace('T',' ').replace('Z',' UTC')+' · '+x.run+' / '+fmt(x.attempt)+' · '+(x.verified===null?'Verification missing':x.verified?'Verified':'Not verified'));b.type='button';b.setAttribute('aria-pressed',String(logId===x.run+':'+(x.attempt??'manual')));b.onclick=()=>{logId=x.run+':'+(x.attempt??'manual');for(const q of list.children)q.setAttribute('aria-pressed',String(q===b));inspect(x)};list.append(b);
- }el.append(list);$('logPrev').disabled=logPage===0;$('logNext').disabled=(logPage+1)*limit>=count;$('logCount').textContent=count?((logPage*limit+1)+'–'+Math.min(count,(logPage+1)*limit)+' of '+count):'No captures';
- const choice=all.find(x=>x.run+':'+(x.attempt??'manual')===logId);if(choice)inspect(choice);else{$('logDetail').replaceChildren(node('p','Select a capture to inspect its recorded evidence.'));logId=null;}
+const all=[...last.timeline].reverse(),count=all.length,limit=50;logPage=Math.max(0,Math.min(logPage,Math.ceil(count/limit)-1));
+const el=$('timeline');el.replaceChildren();const list=node('div');list.className='logList';
+for(const x of all.slice(logPage*limit,(logPage+1)*limit)){
+const b=node('button',x.assembled.replace('T',' ').replace('Z',' UTC')+' · '+x.run+' / '+fmt(x.attempt)+' · '+(x.verified===null?'Verification missing':x.verified?'Verified':'Not verified'));b.type='button';b.setAttribute('aria-pressed',String(logId===x.run+':'+(x.attempt??'manual')));b.onclick=()=>{logId=x.run+':'+(x.attempt??'manual');for(const q of list.children)q.setAttribute('aria-pressed',String(q===b));inspect(x)};list.append(b);
+}el.append(list);$('logPrev').disabled=logPage===0;$('logNext').disabled=(logPage+1)*limit>=count;$('logCount').textContent=count?((logPage*limit+1)+'–'+Math.min(count,(logPage+1)*limit)+' of '+count):'No captures';
+const choice=all.find(x=>x.run+':'+(x.attempt??'manual')===logId);if(choice)inspect(choice);else{$('logDetail').replaceChildren(node('p','Select a capture to inspect its recorded evidence.'));logId=null;}
 }
 function inspect(x){
- const row=stores.collection.get(x.run+':'+(x.attempt??'manual'));const el=$('logDetail');el.replaceChildren(node('h3','Run '+x.run+' / '+fmt(x.attempt)),node('p',x.assembled+' · '+x.trigger+' · '+fmt(x.revision)),node('p','Linked gap '+fmt(x.linked_gap)+' min · publication '+(x.verified===null?'missing or pending':x.verified?'verified':'not verified')));
- if(!row)return;for(const [s,v] of Object.entries(row.sources)){if($('source').value&&$('source').value!==s)continue;el.append(node('h4',s.toUpperCase()),node('p',fmt(v.state)+' · '+fmt(v.change)+' · '+fmt(v.count)+' recorded attempts · retrieved '+fmt(v.retrieved)),node('p',v.attempts.map(a=>a.outcome+' ('+fmt(a.duration)+' ms)').join('; ')||'No recorded attempts'));if(v.path.length)el.append(node('p',v.path.map(a=>a.endpoint+': '+fmt(a.transport)+' / '+fmt(a.normalization)+' · '+fmt(a.fallback)+(s==='cbsa'&&a.transport==='ok'&&['invalid_payload','other'].includes(a.normalization)?' · '+(a.reason?a.reason.replaceAll('_',' '):'reason not recorded'):'')).join('; ')));}}
+const row=stores.collection.get(x.run+':'+(x.attempt??'manual'));const el=$('logDetail');el.replaceChildren(node('h3','Run '+x.run+' / '+fmt(x.attempt)),node('p',x.assembled+' · '+x.trigger+' · '+fmt(x.revision)),node('p','Linked gap '+fmt(x.linked_gap)+' min · publication '+(x.verified===null?'missing or pending':x.verified?'verified':'not verified')));
+if(!row)return;for(const [s,v] of Object.entries(row.sources)){if($('source').value&&$('source').value!==s)continue;el.append(node('h4',s.toUpperCase()),node('p',fmt(v.state)+' · '+fmt(v.change)+' · '+fmt(v.count)+' recorded attempts · retrieved '+fmt(v.retrieved)),node('p',v.attempts.map(a=>a.outcome+' ('+fmt(a.duration)+' ms)').join('; ')||'No recorded attempts'));if(v.path.length)el.append(node('p',v.path.map(a=>a.endpoint+': '+fmt(a.transport)+' / '+fmt(a.normalization)+' · '+fmt(a.fallback)+(s==='cbsa'&&a.transport==='ok'&&['invalid_payload','other'].includes(a.normalization)?' · '+(a.reason?a.reason.replaceAll('_',' '):'reason not recorded'):'')).join('; ')));}}
 function render(){const rows=selected(),srcs=$('source').value?[$('source').value]:S,bounds=Object.fromEntries(P.map(s=>[s,Math.min(120,Math.max(s==='dwt'?20:10,Number($(s).value)||10))]));last=summarize(rows,srcs,bounds,{scope:{revision:$('revision').value||null,trigger:$('trigger').value||null,from:$('from').value||null,to:$('to').value||null,source:$('source').value||null,outcome:$('outcome').value||null},stores,serverMeta,serverRows,files,invalid,duplicates,conflicts,mergeWarnings,bytes});last.learn=recommend(last,rows);const a=last,p=a.publication; $('integrity').textContent=a.captures+' captures · '+a.linked_intervals+' linked / '+a.unlinked_intervals+' unlinked intervals · '+duplicates+' duplicates · '+conflicts.size+' conflicts quarantined · '+invalid+' rejected · '+mergeWarnings+' ambiguous manual records ignored';presentScope(a,rows);if(active==='assess'){presentLearn(a.learn);presentOverview(a);presentAssessment(a,rows);presentSources(a);presentFreshness(a)}if(active==='timing'){presentCadenceTarget(a,rows);presentCadence(a,rows);presentTiming(a)}if(active==='compare'){presentScenarios(a);presentTiming(a);const reference=summarize(rows,srcs,{cbp:20,cbsa:20,dwt:20},{scope:a.scope,stores,serverMeta,serverRows,files,invalid,duplicates,conflicts,mergeWarnings,bytes});table('referenceScenarios',['Source','Recorded attempts','Removed at 20m','Removed at chosen floor','Skipped change/unknown at chosen floor'],Object.entries(a.scenarios).map(([s,x])=>[s,x.recorded_attempts,reference.scenarios[s]?.hypothetical_removed_attempts,x.hypothetical_removed_attempts,x.skipped_non_unchanged_or_unknown]));}if(active==='assess')table('sources',['Source','Rows','Attempts / known rows','Fetched / cached','Failed / retained','Advanced / unchanged','Median min / max age (min)','Comparable category samples','Fallback / stages','Median attempt ms'],Object.entries(a.sources).map(([s,x])=>[s,x.samples,x.attempts+' / '+x.known_request_samples,(x.states.fetched||0)+' / '+(x.states.cached||0),(x.states.failed||0)+' / '+(x.states.retained||0),(x.changes.advanced||0)+' / '+(x.changes.unchanged||0),fmt(x.age_min.median)+' / '+fmt(x.age_max.median),Object.entries(x.comparable).map(([k,c])=>k+': '+c.comparable+'/'+c.n).join('; ')||'—',x.fallbacks+' / '+x.stage_samples,x.attempt_duration_ms.median]));if(active==='logs')renderLogs();if(active==='timing')table('patterns',['UTC bucket','Captures','Advanced observations by source'],Object.entries(a.patterns).sort().map(([k,x])=>[k,x.captures,Object.entries(x.advances).map(([s,n])=>s+': '+n).join('; ')||'—']));if(active==='compare')table('scenarios',['Source','Minimum min','Recorded attempts','Removed attempts','Remaining attempts','Skipped change/unknown','Unknown request rows'],Object.entries(a.scenarios).map(([s,x])=>[s,x.minimum,x.recorded_attempts,x.hypothetical_removed_attempts,x.remaining_recorded_attempts,x.skipped_non_unchanged_or_unknown,x.unknown_request_rows]));$('replaynote').textContent='Detection delay and comparable-wait impact: not established. Scenario counts are conditional on the supplied recorded opportunities, not projected provider behavior.';$('findings').replaceChildren(...a.findings.map(t=>node('li',t)));$('assisted').textContent='Snapshot metadata matches: '+a.snapshot_metadata_matches+'. Maintained offline reports imported: '+a.imported_reports.length+'. Reports are supplied summaries, not independently recomputed or filtered. Use maintained snapshot analyzer and replay for deeper availability or forecast analysis.';$('export').disabled=!a.captures&&!a.imported_reports.length}
-
 const newStores=()=>({collection:new Map(),publication:new Map(),snapshot:new Map(),report:new Map()}), manual=newStores(), stores=newStores(), conflicts=new Set();let invalid=0,duplicates=0,bytes=0,files=0,busy=false,epoch=0,last=null,serverRows=[],serverMeta=null,serverController=null,serverEpoch=0,mergeWarnings=0;
-
 function serverStatus(prefix){
- if(!serverMeta){$('serverStatus').textContent=prefix;return}
- const first=serverRows[0]?.collection.assembled||'—',last=serverRows.at(-1)?.collection.assembled||'—',missing=serverRows.filter(e=>!e.publication).length;
- const age=Math.max(0,Math.round((Date.now()-Date.parse(serverMeta.updated))/60000));
- $('serverStatus').textContent=prefix+' '+serverRows.length+' captures · feed updated '+serverMeta.updated+' ('+age+' min ago) · '+missing+' missing verification records · '+serverMeta.recovery.replaceAll('_',' ')+(age>40?' · feed may be stale':'');
- $('serverCoverage').textContent='Coverage '+first+' through '+last+' · seven-day maximum · '+fmt(serverMeta.truncated)+' truncated · '+fmt(serverMeta.conflicts)+' server conflicts. Missing verification on the newest capture is pending evidence, not a failure. Recovery is bounded; gaps may remain.'
+if(!serverMeta){$('serverStatus').textContent=prefix;return}
+const first=serverRows[0]?.collection.assembled||'—',last=serverRows.at(-1)?.collection.assembled||'—',missing=serverRows.filter(e=>!e.publication).length;
+const age=Math.max(0,Math.round((Date.now()-Date.parse(serverMeta.updated))/60000));
+$('serverStatus').textContent=prefix+' '+serverRows.length+' captures · feed updated '+serverMeta.updated+' ('+age+' min ago) · '+missing+' missing verification records · '+serverMeta.recovery.replaceAll('_',' ')+(age>40?' · feed may be stale':'');
+$('serverCoverage').textContent='Coverage '+first+' through '+last+' · seven-day maximum · '+fmt(serverMeta.truncated)+' truncated · '+fmt(serverMeta.conflicts)+' server conflicts. Missing verification on the newest capture is pending evidence, not a failure. Recovery is bounded; gaps may remain.'
 }
 async function loadHistory(){
- if(serverController)return;
- if(!['http:','https:'].includes(location.protocol)){$('serverStatus').textContent='Offline mode — import JSON files.';return}
- const token=++serverEpoch,controller=new AbortController();serverController=controller;$('reloadHistory').disabled=true;
- const timeout=setTimeout(()=>controller.abort(),12000);
- serverStatus('Loading…');
- try{
-  const response=await fetch(FEED_PATH,{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
-  const next=parseFeed(await boundedJSON(response),serverMeta);if(token!==serverEpoch)return;
-  serverRows=next.rows;serverMeta=next.meta;refresh();serverStatus('Loaded.');
- }catch{if(token===serverEpoch)serverStatus(serverMeta?'Refresh unavailable; retained last loaded history.':'Server history unavailable; import JSON files or refresh later.')}
- finally{clearTimeout(timeout);if(token===serverEpoch){serverController=null;$('reloadHistory').disabled=false}}
+if(serverController)return;
+if(!['http:','https:'].includes(location.protocol)){$('serverStatus').textContent='Offline mode — import JSON files.';return}
+const token=++serverEpoch,controller=new AbortController();serverController=controller;$('reloadHistory').disabled=true;
+const timeout=setTimeout(()=>controller.abort(),12000);
+serverStatus('Loading…');
+try{
+const response=await fetch(FEED_PATH,{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+const next=parseFeed(await boundedJSON(response),serverMeta);if(token!==serverEpoch)return;
+serverRows=next.rows;serverMeta=next.meta;refresh();serverStatus('Loaded.');
+}catch{if(token===serverEpoch)serverStatus(serverMeta?'Refresh unavailable; retained last loaded history.':'Server history unavailable; import JSON files or refresh later.')}
+finally{clearTimeout(timeout);if(token===serverEpoch){serverController=null;$('reloadHistory').disabled=false}}
 }
 function selected(){return [...stores.collection.values()].filter(r=>(!$('revision').value||r.revision===$('revision').value)&&(!$('trigger').value||r.trigger===$('trigger').value)&&(!$('from').value||r.assembled.slice(0,10)>=$('from').value)&&(!$('to').value||r.assembled.slice(0,10)<=$('to').value)).filter(r=>!$('outcome').value||Object.entries(r.sources).some(([s,x])=>(!$('source').value||s===$('source').value)&&(x.state===$('outcome').value||x.change===$('outcome').value||x.attempts.some(a=>a.outcome===$('outcome').value)))).sort((a,b)=>a.assembled.localeCompare(b.assembled)||a.id.localeCompare(b.id))}
 function selectRange(mode){
- if(mode==='custom'){$('customFilters').open=true;$('from').focus();return}
- const now=new Date(),today=now.toISOString().slice(0,10),earliest=new Date(now.getTime()-6*86400000).toISOString().slice(0,10);
- $('from').value=mode==='today'?today:mode==='week'?earliest:'';$('to').value=mode==='all'?'':today;
- for(const b of $('rangePresets').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.range===mode));
- render();
+if(mode==='custom'){$('customFilters').open=true;$('from').focus();return}
+const now=new Date(),today=now.toISOString().slice(0,10),earliest=new Date(now.getTime()-6*86400000).toISOString().slice(0,10);
+$('from').value=mode==='today'?today:mode==='week'?earliest:'';$('to').value=mode==='all'?'':today;
+for(const b of $('rangePresets').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.range===mode));
+render();
 }
 function markCustom(){for(const b of $('rangePresets').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.range==='custom'));render()}
 function refresh(){mergeWarnings=rebuild({stores,manual,serverRows});const sel=$('revision'),old=sel.value;sel.replaceChildren(new Option('All (partitioned)',''),...[...new Set([...stores.collection.values()].map(r=>r.revision).filter(Boolean))].sort().map(r=>new Option(r.slice(0,12),r)));if(old&&![...sel.options].some(o=>o.value===old))sel.append(new Option(old.slice(0,12)+' (not loaded)',old));sel.value=old;if(!revisionChosen&&stores.collection.size){sel.value=[...stores.collection.values()].filter(r=>r.revision).sort((a,b)=>b.assembled.localeCompare(a.assembled))[0]?.revision||'';revisionChosen=true}render()}
