@@ -30,7 +30,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=060',origin+'styles.css?v=060',origin+'views.mjs?v=060',origin+'phase-report.mjs?v=060',origin+'archive.mjs?v=050',origin+'timing.mjs?v=040',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
+    allowed={origin,origin+'app.mjs?v=061',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=061',origin+'styles.css?v=060',origin+'views.mjs?v=060',origin+'phase-report.mjs?v=060',origin+'archive.mjs?v=050',origin+'timing.mjs?v=040',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -313,6 +313,14 @@ try:
     assert page.evaluate('localStorage.length===0 && sessionStorage.length===0')
     assert all(u in allowed or u==feed_url for u in req),req
     assert not errors,errors
+    recovery={'schema':'nexus-recovery-summary-v1','from':'2026-12-09T00:00:00Z','to':'2026-12-09T12:00:00Z','matched':2,'native':1,'unattributed':1,'ambiguous':1,'unmatched':1,'cpu_n':2,'cpu_failures':0,'median':5,'p95':8,'max':9}
+    page.locator('#files').set_input_files({'name':'recovery.json','mimeType':'application/json','buffer':json.dumps(recovery).encode()})
+    expect(page.locator('#status')).to_contain_text('Processed')
+    nav('assess')
+    page.locator('summary',has_text='Recovery health').click()
+    expect(page.locator('#recoverySummary')).to_contain_text('2 unique temporal matches')
+    assert report()['recovery']['matched']==2
+    page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(out/'061-recovery-390.png'),full_page=True)
     # Deterministic standalone offline representation, no new dependency or deployed asset.
     html=(root/'index.html').read_text().replace("script-src 'self'; style-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'; style-src 'unsafe-inline'")
     html=html.replace('<link rel="stylesheet" href="styles.css?v=060">','<style>'+ (root/'styles.css').read_text()+'</style>')
@@ -321,7 +329,7 @@ try:
         s=(root/(name+'.mjs')).read_text()
         s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
         js.append(s)
-    html=html.replace('<script type="module" src="app.mjs?v=060"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    html=html.replace('<script type="module" src="app.mjs?v=061"></script>','<script>\n'+'\n'.join(js)+'</script>')
     offline=out/'capture-lab-offline.html';offline.write_text(html)
     oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
     expect(op.locator('#serverStatus')).to_contain_text('Offline mode')

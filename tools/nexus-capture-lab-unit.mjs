@@ -117,3 +117,9 @@ const big=mergeArchive([],bigDays,aNow);
 assert.equal(big.archive.length,6144);assert.equal(big.rows.length,0);
 assert.equal(archiveSummary(big,[],{},bigDays).selected_records,6144);
 console.log('PASS 6144-entry archive merge and summary; no synthetic diagnostic rows');
+
+import {recoveryReport} from '../nexus-capture-lab/evidence.mjs';
+const integrityReport={schema:'nexus-recovery-summary-v1',from:t(0),to:t(3),matched:1,native:1,unattributed:0,ambiguous:1,unmatched:0,cpu_n:2,cpu_failures:0,median:5,p95:8,max:9};
+assert.equal(recoveryReport(integrityReport,1000).matched,1);assert.throws(()=>recoveryReport({...integrityReport,p95:12},1000));
+const reasonCollection={schema:'nexus-capture-diagnostics-v1',run_id:'123',revision:'a'.repeat(40),assembled_at:t(0),sources:{cbsa:{retrieval_path:[{endpoint:'csv',transport:'ok',normalization:'invalid_payload',normalization_reason:'invalid_timestamp'}]}}};
+assert.equal(normalize(reasonCollection,1000).sources.cbsa.path[0].reason,'invalid_timestamp');reasonCollection.sources.cbsa.retrieval_path[0].normalization_reason='PRIVATE';assert.equal(normalize(reasonCollection,1000).sources.cbsa.path[0].reason,undefined);
