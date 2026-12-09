@@ -18,6 +18,8 @@ with tempfile.TemporaryDirectory() as tmp:
     assert r['observations'][0]['at']=='2026-12-08T23:55:00Z'
     assert r['collection']['sources']['cbsa']['retrieval_path'][0]['normalization_reason']=='insufficient_structure'
     assert 'DO NOT EXPORT' not in json.dumps(r)
+    dwt={'supplemental':{'dwt':{'ca':{'observation_at':t,'lane_counts':{}},'us':{'observation_at':t,'lane_counts':{'car':2}}}}}
+    assert m.observation_clocks(dwt,t)==[dict(source='dwt',crossing='us',category='observation',at=t)]
     assert m.pack([pair],root/'out',now)==(1,1)
     assert json.loads((root/'out/2026-12-09.json').read_text())['entries']==[r]
     assert m.prepare({'snapshot':sa})['collection'] is None

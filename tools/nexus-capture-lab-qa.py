@@ -108,9 +108,29 @@ try:
     bc.route('**/*',baseline_route);bp=bc.new_page()
     start=time.perf_counter();bp.goto(origin);expect(bp.locator('#serverStatus')).to_contain_text('Loaded.')
     metrics['baseline_initial_ms']=round((time.perf_counter()-start)*1000,2)
+    prior040=json.loads(json.dumps(v));prior040.pop('archive')
     b=report(bp);v.pop('timing');v.pop('learn');v.pop('research');v.pop('archive');v['scope'].pop('outcome');assert v==b,(v,b)
     metrics['baseline_bytes']=len(baseline);metrics['candidate_bytes']=sum(x.stat().st_size for x in root.iterdir() if x.is_file())
     bc.close()
+    # Exact v0.4.0 module baseline, same controlled history and scope.
+    oldrev='d380072289d15532fa207492cb11dec92c071ecb'
+    old_assets={origin:('index.html','text/html')}
+    for f in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs','app.mjs','timing.mjs']:
+        vtag='040' if f in ('app.mjs','timing.mjs') else '031'
+        old_assets[origin+f+'?v='+vtag]=(f,'text/css' if f.endswith('.css') else 'application/javascript')
+    old_bytes={url:(subprocess.check_output(['git','show',oldrev+':nexus-capture-lab/'+f]),mime) for url,(f,mime) in old_assets.items()}
+    oldc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
+    def oldroute(r):
+        if r.request.url in old_bytes:
+            content,mime=old_bytes[r.request.url];r.fulfill(status=200,body=content,content_type=mime)
+        elif r.request.url==feed_url:r.fulfill(status=200,content_type='application/json',body=json.dumps(state['data']))
+        else:r.abort()
+    oldc.route('**/*',oldroute);oldp=oldc.new_page();oldp.goto(origin)
+    expect(oldp.locator('#serverStatus')).to_contain_text('Loaded.')
+    oldp.locator('#clearFilters').click()
+    oldreport=report(oldp);assert prior040==oldreport,(prior040,oldreport)
+    oldc.close()
+    print('PASS exact v0.4.0 synthetic KPI and report parity')
     nav('timing');expect(page.locator('#detectionStats')).to_contain_text('DWT')
     expect(page.locator('#phaseEvidence')).to_contain_text('Advanced / eligible')
     nav('compare');expect(page.locator('#referenceScenarios')).to_contain_text('Removed at 20m')

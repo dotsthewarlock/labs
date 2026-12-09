@@ -106,3 +106,14 @@ assert.throws(()=>parseArchive({...ad,entries:[{...ar,observations:[{source:'cbp
 assert.equal(mergeArchive([{attempt:1,collection:normalize({...sanitized,trigger:'schedule'},1000),publication:null}],am,aNow).conflicts,1);
 assert.equal(mergeArchive([],am,'2027-01-10T00:00:00Z').archive.length,0);
 console.log('PASS archive partition, exact identity, live enrichment, reasons, snapshot-only segregation, timestamp age, conflicts and bounds');
+
+const bigDays=new Map();
+for(let d=0;d<12;d++){
+ const day='2026-11-'+String(20+d).padStart(2,'0'),date=new Date(Date.UTC(2026,10,20+d)).toISOString().slice(0,10);
+ const es=Array.from({length:512},(_,i)=>{const run=String(10000+d*512+i),at=date+'T00:00:00Z';return {...snapshotOnly,run_id:run,snapshot_at:at,snapshot_artifact:{id:run,name:'nexus-snapshot-'+run+'-1',revision:aRev},observations:[]};});
+ const dayData=parseArchive({schema:'nexus-capture-archive-day-v1',day:date,entries:es},JSON.stringify(es).length,aNow);bigDays.set(date,dayData);
+}
+const big=mergeArchive([],bigDays,aNow);
+assert.equal(big.archive.length,6144);assert.equal(big.rows.length,0);
+assert.equal(archiveSummary(big,[],{},bigDays).selected_records,6144);
+console.log('PASS 6144-entry archive merge and summary; no synthetic diagnostic rows');

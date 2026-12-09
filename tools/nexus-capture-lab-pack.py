@@ -80,7 +80,10 @@ def observation_clocks(s,assembled):
                 a=obj(port.get(cat)); n=a.get('minutes')
                 if a.get('status')=='reported' and type(n) is int and 0<=n<=720: add(source,crossing,cat,a.get('observation_at'))
     for side in ('ca','us'):
-        a=obj(obj(obj(s.get('supplemental')).get('dwt')).get(side));add('dwt',side,'observation',a.get('observation_at'))
+        a=obj(obj(obj(s.get('supplemental')).get('dwt')).get(side))
+        counts=obj(a.get('lane_counts'))
+        if any(type(counts.get(k)) is int and 0<=counts[k]<=20 for k in ('car','nexus','truck')) or isinstance(a.get('travel_time_category'),str):
+            add('dwt',side,'observation',a.get('observation_at'))
     return out
 def prepare(spec):
     sa=read_artifact(spec['snapshot'],'snapshot') if spec.get('snapshot') else None
