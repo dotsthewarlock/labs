@@ -30,7 +30,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=040',origin+'timing.mjs?v=040',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
+    allowed={origin,origin+'app.mjs?v=050',origin+'archive.mjs?v=050',origin+'timing.mjs?v=040',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -108,7 +108,7 @@ try:
     bc.route('**/*',baseline_route);bp=bc.new_page()
     start=time.perf_counter();bp.goto(origin);expect(bp.locator('#serverStatus')).to_contain_text('Loaded.')
     metrics['baseline_initial_ms']=round((time.perf_counter()-start)*1000,2)
-    b=report(bp);v.pop('timing');v.pop('learn');v.pop('research');v['scope'].pop('outcome');assert v==b,(v,b)
+    b=report(bp);v.pop('timing');v.pop('learn');v.pop('research');v.pop('archive');v['scope'].pop('outcome');assert v==b,(v,b)
     metrics['baseline_bytes']=len(baseline);metrics['candidate_bytes']=sum(x.stat().st_size for x in root.iterdir() if x.is_file())
     bc.close()
     nav('timing');expect(page.locator('#detectionStats')).to_contain_text('DWT')
@@ -164,6 +164,13 @@ try:
     state['fail']=False;state['data']=feed(entries+[entries[0]])
     page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('retained')
     page.locator('#clearFilters').click()
+    # Session-only historical snapshot import and scope.
+    day=NOW.date().isoformat();snap=NOW.isoformat().replace('+00:00','Z');rev='a'*40
+    ar={'schema':'nexus-capture-archive-day-v1','day':day,'entries':[{'run_id':'999999','attempt':1,'revision':rev,'snapshot_at':snap,'previous_snapshot_at':None,'snapshot_artifact':{'id':'999','name':'nexus-snapshot-999999-1','revision':rev},'diagnostics_artifact':None,'collection':None,'publication':None,'observations':[{'source':'cbp','crossing':'tunnel','category':'standard','at':snap}]}]}
+    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('archive.json',ar));expect(page.locator('#archiveStatus')).to_contain_text('1 imported UTC days')
+    page.locator('[data-range=month]').click();expect(page.locator('#archiveStatus')).to_contain_text('1 archive records')
+    assert report()['archive']['partitions'][rev]['snapshot_only']==1
+    page.locator('#clearFilters').click()
     # Maximum entry window, near 8 MiB; controlled response, no external network.
     large=[entry(row(i,step=6),paired=i<1535) for i in range(1536)]
     data=feed(large);data['padding']='x'*(8*1024*1024-len(json.dumps(data).encode())-64)
@@ -185,11 +192,11 @@ try:
     html=(root/'index.html').read_text().replace("script-src 'self'; style-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'; style-src 'unsafe-inline'")
     html=html.replace('<link rel="stylesheet" href="styles.css?v=031">','<style>'+ (root/'styles.css').read_text()+'</style>')
     js=[]
-    for name in ['evidence','analysis','recommend','views','timing','app']:
+    for name in ['evidence','analysis','recommend','views','timing','archive','app']:
         s=(root/(name+'.mjs')).read_text()
         s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
         js.append(s)
-    html=html.replace('<script type="module" src="app.mjs?v=040"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    html=html.replace('<script type="module" src="app.mjs?v=050"></script>','<script>\n'+'\n'.join(js)+'</script>')
     offline=out/'capture-lab-offline.html';offline.write_text(html)
     oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
     expect(op.locator('#serverStatus')).to_contain_text('Offline mode')
