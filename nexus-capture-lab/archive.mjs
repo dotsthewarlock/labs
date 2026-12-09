@@ -7,7 +7,6 @@ function archiveMeta(x,kind,run,attempt,revision){
  if(!O(x)||!id(x.id)||x.name!=='nexus-'+kind+'-'+run+'-'+attempt||x.revision!==revision)throw Error('artifact identity');
  return {id:x.id,name:x.name,revision};
 }
-const archiveReasonList=['insufficient_structure','no_matching_crossing','invalid_timestamp','duplicate_conflict','mixed_rejections','other'];
 function archiveReasons(c){
  const a={};for(const [i,x] of (c?.sources?.cbsa?.path||[]).entries())if(x.reason)a[i]=x.reason;return a;
 }
@@ -38,7 +37,6 @@ export function parseArchive(d,bytes,now){
    if(!valid||!at||gap(at,assembled)<0)throw Error('coordinate');
    const k=source+'.'+o.crossing+'.'+o.category;if(k in obs)throw Error('duplicate clock');obs[k]=at;
   }
-  if(c)for(const [i,a] of (x.collection.sources?.cbsa?.retrieval_path||[]).entries()){if(a.transport==='ok'&&['invalid_payload','other'].includes(a.normalization)&&archiveReasonList.includes(a.normalization_reason)&&c.sources.cbsa?.path[i])c.sources.cbsa.path[i].reason=a.normalization_reason;}
   const attribution=c?.trigger==='schedule'?'native':c?.trigger==='workflow_dispatch'?'dispatch_unknown':'unknown';
   rows.push({run,attempt,revision,assembled,previous,collection:c,publication:p,snapshot:sa,diagnostics:da,observations:obs,attribution});
  }

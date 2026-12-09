@@ -1,6 +1,6 @@
 """Bounded offline correlation, no network. Input: from/to UTC; decisions
 [{request_id,version,scheduled_at,dispatch_at?,reason}], cpu [{request_id,
-version,cpu_ms,outcome}], runs [{id,run_attempt,event,created_at,head_sha,
+version,at,cpu_ms,outcome}], runs [{id,run_attempt,event,created_at,head_sha,
 head_branch,workflow_id}]. Project existing logs and native platform events
 by request identity; supply complete run history for interval. 15-second
 unique temporal matches are proxies, not causal proof."""
@@ -42,13 +42,12 @@ def summarize(d):
         for k in matches: incoming[k]=incoming.get(k,0)+1
     matched={k:v[0] for k,v in edges.items() if len(v)==1 and incoming[v[0]]==1 and lo<=times[k]<=hi-15}
     ambiguous=sum(bool(v) and k not in matched for k,v in edges.items())+len(db)+len(rb)
-    cp=[];failures=0
+    cp=[];failures=sum(r.get('outcome')=='exceededCpu' for r in cs.values() if lo<=clock(r['at'])<=hi)
     for k in dispatch:
         r=cs.get(k)
-        if not r: continue
+        if not r or not lo<=clock(r['at'])<=hi: continue
         n=r.get('cpu_ms')
         if type(n) in (int,float) and math.isfinite(n) and 0<=n<=600000: cp.append(n)
-        failures+=r.get('outcome')=='exceededCpu'
     cp.sort()
     def q(p):
         if not cp:return None
