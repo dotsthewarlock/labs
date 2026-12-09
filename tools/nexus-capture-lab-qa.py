@@ -30,7 +30,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=060',origin+'styles.css?v=060',origin+'views.mjs?v=060',origin+'phase-report.mjs?v=060',origin+'archive.mjs?v=050',origin+'timing.mjs?v=040',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
+    allowed={origin,origin+'app.mjs?v=040',origin+'timing.mjs?v=040',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -65,7 +65,6 @@ try:
         page.evaluate("document.documentElement.style.fontSize='16px'")
         page.emulate_media(color_scheme='light')
     # Exact v1 legacy summary parity after choosing matching all-revision scope.
-    page.locator('#filterSheet > summary').click()
     page.locator('#clearFilters').click();v=report()
     assert v['captures']==5 and v['linked_intervals']==4 and v['publication']['missing']==1
     assert v['timing']['dwt']['detection_intervals']['median']==40
@@ -77,7 +76,7 @@ try:
     assert l['combined'].startswith('HOLD')
     expect(page.locator('#learnCards')).to_contain_text('L1')
     expect(page.locator('#learnCards')).to_contain_text('L2')
-    assert page.locator('#heroTitle').bounding_box()['y'] < page.locator('#learnTitle').bounding_box()['y']
+    assert page.locator('#learnTitle').bounding_box()['y'] < page.locator('#findingsTitle').bounding_box()['y']
     expect(page.locator('#researchStatus')).to_contain_text('G2/G3 not established')
     assert report()['research']['decision']=='HOLD'
     # Inspect actual computed text and input border contrast in both themes.
@@ -109,94 +108,9 @@ try:
     bc.route('**/*',baseline_route);bp=bc.new_page()
     start=time.perf_counter();bp.goto(origin);expect(bp.locator('#serverStatus')).to_contain_text('Loaded.')
     metrics['baseline_initial_ms']=round((time.perf_counter()-start)*1000,2)
-    prior040=json.loads(json.dumps(v));prior040.pop('archive')
-    b=report(bp);v.pop('timing');v.pop('learn');v.pop('research');v.pop('archive');v['scope'].pop('outcome');assert v==b,(v,b)
+    b=report(bp);v.pop('timing');v.pop('learn');v.pop('research');v['scope'].pop('outcome');assert v==b,(v,b)
     metrics['baseline_bytes']=len(baseline);metrics['candidate_bytes']=sum(x.stat().st_size for x in root.iterdir() if x.is_file())
     bc.close()
-    # Exact v0.5.0 matched rendering and report parity.
-    oldrev050='e494bb73fee0ca7c09f2f2c76015d6ad102c5dac'
-    assets050={origin:('index.html','text/html')}
-    for f in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs','app.mjs','timing.mjs','archive.mjs']:
-        tag='050' if f in ('app.mjs','archive.mjs') else '040' if f=='timing.mjs' else '031'
-        assets050[origin+f+'?v='+tag]=(f,'text/css' if f.endswith('.css') else 'application/javascript')
-    bytes050={u:(subprocess.check_output(['git','show',oldrev050+':nexus-capture-lab/'+f]),mime) for u,(f,mime) in assets050.items()}
-    c050=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
-    def route050(r):
-        if r.request.url in bytes050:
-            content,mime=bytes050[r.request.url];r.fulfill(status=200,body=content,content_type=mime)
-        elif r.request.url==feed_url:r.fulfill(status=200,content_type='application/json',body=json.dumps(state['data']))
-        else:r.abort()
-    c050.route('**/*',route050);p050=c050.new_page();p050.goto(origin)
-    expect(p050.locator('#serverStatus')).to_contain_text('Loaded.')
-    p050.locator('#clearFilters').click()
-    assert report(p050)==report(page)
-    page.locator('#filterSheet > summary').click()
-    for mode in ['light','dark']:
-        for w in [320,390,768,1280]:
-            for pg,label in [(p050,'050'),(page,'060')]:
-                pg.emulate_media(color_scheme=mode);pg.set_viewport_size({'width':w,'height':900});pg.evaluate('scrollTo(0,0)')
-                pg.screenshot(path=str(out/(label+'-overview-'+str(w)+'-'+mode+'.png')))
-    page.locator('#filterSheet > summary').click()
-    page.emulate_media(color_scheme='light');page.set_viewport_size({'width':390,'height':844})
-    c050.close()
-    print('PASS exact v0.5.0 matched report parity and 16 matched overview screenshots')
-    # Meaningful matched KPI evidence uses a separate context and exact same feed in both versions.
-    import copy
-    inspection=copy.deepcopy(entries)
-    for e in inspection:
-        c=e['collection']
-        for source,cats in [('cbp',['standard','nexus','ready','commercial','fast']),('cbsa',['standard','commercial'])]:
-            v=copy.deepcopy(c['sources']['dwt'])
-            v.update(timestamped_recent=2,timestamped_historical=0,timestamped_unavailable=0,observation_age_minutes={'n':2,'min':3,'max':5},inspection_coverage={k:{'current':2,'comparable':True} for k in cats})
-            c['sources'][source]=v
-    state['data']=feed(inspection)
-    kc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
-    kc.route('**/*',route);kp=kc.new_page();kp.on('pageerror',lambda e:errors.append(str(e)));kp.goto(origin)
-    expect(kp.locator('#serverStatus')).to_contain_text('Loaded.')
-    expect(kp.locator('#heroKpis .metric').first.locator('strong')).not_to_have_text('Unknown')
-    kbc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
-    kbc.route('**/*',route050);kbp=kbc.new_page();kbp.goto(origin)
-    expect(kbp.locator('#serverStatus')).to_contain_text('Loaded.')
-    assert report(kp)==report(kbp)
-    for mode in ['light','dark']:
-        for w in [320,390,768,1280]:
-            for pg,label in [(kbp,'050'),(kp,'060')]:
-                pg.emulate_media(color_scheme=mode);pg.set_viewport_size({'width':w,'height':900});pg.evaluate('scrollTo(0,0)')
-                pg.screenshot(path=str(out/(label+'-kpi-'+str(w)+'-'+mode+'.png')))
-                if label=='060':
-                    assert pg.locator('#heroKpis .metric').count()==4
-                    bottom=pg.locator('#heroKpis').bounding_box();navbox=pg.locator('.workspaceNav').bounding_box()
-                    assert bottom['y']+bottom['height']<= (navbox['y'] if w<760 else 900),(w,mode,bottom,navbox)
-    kp.set_viewport_size({'width':390,'height':844});kp.emulate_media(color_scheme='light')
-    kp.locator('[data-view=timing]').click()
-    kp.locator('[data-source-choice=cbp]').click()
-    expect(kp.locator('#source')).to_have_value('cbp')
-    expect(kp.locator('#sourceQuick')).to_contain_text('CBP')
-    expect(kp.locator('#sourceQuick')).not_to_contain_text('CBSA')
-    kp.locator('[data-source-choice=""]').click()
-    expect(kp.locator('#source')).to_have_value('')
-    expect(kp.locator('#phaseVisual')).to_contain_text('Unknown')
-    kc.close();kbc.close();state['data']=feed(entries)
-    print('PASS populated inspection KPI parity, source drill-down and matched screenshots')
-    # Exact v0.4.0 module baseline, same controlled history and scope.
-    oldrev='d380072289d15532fa207492cb11dec92c071ecb'
-    old_assets={origin:('index.html','text/html')}
-    for f in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs','app.mjs','timing.mjs']:
-        vtag='040' if f in ('app.mjs','timing.mjs') else '031'
-        old_assets[origin+f+'?v='+vtag]=(f,'text/css' if f.endswith('.css') else 'application/javascript')
-    old_bytes={url:(subprocess.check_output(['git','show',oldrev+':nexus-capture-lab/'+f]),mime) for url,(f,mime) in old_assets.items()}
-    oldc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
-    def oldroute(r):
-        if r.request.url in old_bytes:
-            content,mime=old_bytes[r.request.url];r.fulfill(status=200,body=content,content_type=mime)
-        elif r.request.url==feed_url:r.fulfill(status=200,content_type='application/json',body=json.dumps(state['data']))
-        else:r.abort()
-    oldc.route('**/*',oldroute);oldp=oldc.new_page();oldp.goto(origin)
-    expect(oldp.locator('#serverStatus')).to_contain_text('Loaded.')
-    oldp.locator('#clearFilters').click()
-    oldreport=report(oldp);assert prior040==oldreport,(prior040,oldreport)
-    oldc.close()
-    print('PASS exact v0.4.0 synthetic KPI and report parity')
     nav('timing');expect(page.locator('#detectionStats')).to_contain_text('DWT')
     expect(page.locator('#phaseEvidence')).to_contain_text('Advanced / eligible')
     nav('compare');expect(page.locator('#referenceScenarios')).to_contain_text('Removed at 20m')
@@ -206,14 +120,12 @@ try:
     nav('assess');expect(page.locator('#learnCards')).to_contain_text('Evaluate bounded interval scenario')
     assert report()['learn']['combined'].startswith('HOLD')
     nav('logs');page.locator('#timeline button').first.click();expect(page.locator('#logDetail')).to_contain_text('recorded attempts')
-    page.locator('#filterSheet > summary').click()
     for name in ['assess','timing','compare','logs']:
         nav(name);fit()
         page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(out/(name+'-390.png')),full_page=True)
     nav('assess');page.set_viewport_size({'width':1280,'height':900});page.emulate_media(color_scheme='dark');page.screenshot(path=str(out/'assess-1280-dark.png'),full_page=True)
     page.emulate_media(color_scheme='light');page.set_viewport_size({'width':390,'height':844})
     nav('compare');assert page.locator('#dwt').input_value()=='40'
-    page.locator('#filterSheet > summary').click()
     # Source filter, no evidence, recovery, imported reports and conflicts.
     page.locator('#source').select_option('dwt')
     expect(page.locator('#scopeReadout')).to_contain_text('DWT')
@@ -252,50 +164,6 @@ try:
     state['fail']=False;state['data']=feed(entries+[entries[0]])
     page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('retained')
     page.locator('#clearFilters').click()
-    # Session-only historical snapshot import and scope.
-    day=NOW.date().isoformat();snap=NOW.isoformat().replace('+00:00','Z');rev='a'*40
-    ar={'schema':'nexus-capture-archive-day-v1','day':day,'entries':[{'run_id':'999999','attempt':1,'revision':rev,'snapshot_at':snap,'previous_snapshot_at':None,'snapshot_artifact':{'id':'999','name':'nexus-snapshot-999999-1','revision':rev},'diagnostics_artifact':None,'collection':None,'publication':None,'observations':[{'source':'cbp','crossing':'tunnel','category':'standard','at':snap}]}]}
-    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('archive.json',ar));expect(page.locator('#archiveStatus')).to_contain_text('1 imported UTC days')
-    page.locator('[data-range=month]').click();expect(page.locator('#archiveStatus')).to_contain_text('1 archive records')
-    assert report()['archive']['partitions'][rev]['snapshot_only']==1
-    page.locator('#clearFilters').click()
-    # Supplied shadow report integrity, sparse evidence, conflicting identities and reset.
-    phase_start=NOW.replace(hour=0,minute=0,second=0)
-    ts=lambda d:(phase_start+timedelta(days=d)).isoformat().replace('+00:00','Z')
-    m=dict(opportunities=0,requests=0,skipped_requests=0,advances=0,skipped_advances=0,known_utility=0,unknown_utility=0,unknown_skipped_utility=0,probability_scored=0,observed_utility=0,skipped_observed_utility=0,brier=None,constant_brier_on_same_rows=None,counterfactual_availability=None,counterfactual_detection_delay=None)
-    ph={'schema':'nexus-phase-experiment-v1','revision':rev,'start':ts(0),'freeze':ts(5),'end':ts(7),'decision':'HOLD','sources':{s:{'model':{'revision':rev,'frozen_through':ts(5),'training_n':0,'training_sha256':'0'*64,'baseline':.5},'experimental_train':0,'holdout':0,'training_phase_counts':[0]*6,'holdout_phase_counts':[0]*6,'coverage_pass':False,'models':{k:dict(m) for k in ['M0','M1_20','M1_30','M1_60','M2','M3','M4','M5']}} for s in ['cbp','cbsa','dwt']}}
-    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('phase.json',ph))
-    expect(page.locator('#phaseReportStatus')).to_contain_text('1 supplied reports')
-    nav('compare');expect(page.locator('#phaseReports')).to_contain_text('Insufficient')
-    assert report()['phase_reports']['supplied'][0]['decision']=='HOLD'
-    ph['sources']['cbp']['models']['M2']['counterfactual_availability']=100
-    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('bad-phase.json',ph))
-    expect(page.locator('#status')).to_contain_text('2 rejected')
-    ph['sources']['cbp']['models']['M2']['counterfactual_availability']=None
-    ph['sources']['cbp']['model']['baseline']=.6
-    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('conflict-phase.json',ph))
-    expect(page.locator('#phaseReportStatus')).to_contain_text('1 conflicting identities')
-    assert report()['phase_reports']['supplied']==[]
-    # Nonzero report with matched request and utility totals, and phase coverage.
-    full=copy.deepcopy(ph)
-    full['revision']='b'*40
-    for s,a in full['sources'].items():
-        a.update(experimental_train=120,holdout=30,training_phase_counts=[20]*6,holdout_phase_counts=[5]*6,coverage_pass=True,rejected={'cached':2,'unqualified_or_discontinuous':3})
-        a['model'].update(revision=full['revision'],training_n=120,baseline=.5)
-        cost=2 if s=='cbsa' else 1
-        for k,v in a['models'].items():
-            v.update(opportunities=30,requests=30*cost,advances=15,known_utility=30,observed_utility=150)
-            if k=='M2':
-                v.update(opportunities=20,requests=20*cost,skipped_requests=10*cost,advances=10,skipped_advances=5,known_utility=20,observed_utility=100,skipped_observed_utility=50,probability_scored=30,brier=.2,constant_brier_on_same_rows=.25)
-    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('full-phase.json',full))
-    expect(page.locator('#phaseReportStatus')).to_contain_text('1 supplied reports')
-    expect(page.locator('#phaseReports')).to_contain_text('Reported thresholds met')
-    got=report()['phase_reports']['supplied'][0]
-    assert got['sources']['cbsa']['models']['M2']['skipped_requests']==20
-    assert got['sources']['cbsa']['rejected']['unqualified_or_discontinuous']==3
-    bad=copy.deepcopy(full);bad['sources']['cbp']['models']['M2']['unknown_utility']=1
-    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('bad-total.json',bad))
-    expect(page.locator('#status')).to_contain_text('4 rejected')
     # Maximum entry window, near 8 MiB; controlled response, no external network.
     large=[entry(row(i,step=6),paired=i<1535) for i in range(1536)]
     data=feed(large);data['padding']='x'*(8*1024*1024-len(json.dumps(data).encode())-64)
@@ -315,13 +183,13 @@ try:
     assert not errors,errors
     # Deterministic standalone offline representation, no new dependency or deployed asset.
     html=(root/'index.html').read_text().replace("script-src 'self'; style-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'; style-src 'unsafe-inline'")
-    html=html.replace('<link rel="stylesheet" href="styles.css?v=060">','<style>'+ (root/'styles.css').read_text()+'</style>')
+    html=html.replace('<link rel="stylesheet" href="styles.css?v=031">','<style>'+ (root/'styles.css').read_text()+'</style>')
     js=[]
-    for name in ['evidence','analysis','recommend','views','timing','archive','phase-report','app']:
+    for name in ['evidence','analysis','recommend','views','timing','app']:
         s=(root/(name+'.mjs')).read_text()
         s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
         js.append(s)
-    html=html.replace('<script type="module" src="app.mjs?v=060"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    html=html.replace('<script type="module" src="app.mjs?v=040"></script>','<script>\n'+'\n'.join(js)+'</script>')
     offline=out/'capture-lab-offline.html';offline.write_text(html)
     oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
     expect(op.locator('#serverStatus')).to_contain_text('Offline mode')
