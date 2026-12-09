@@ -163,6 +163,10 @@ try:
             for pg,label in [(kbp,'050'),(kp,'060')]:
                 pg.emulate_media(color_scheme=mode);pg.set_viewport_size({'width':w,'height':900});pg.evaluate('scrollTo(0,0)')
                 pg.screenshot(path=str(out/(label+'-kpi-'+str(w)+'-'+mode+'.png')))
+                if label=='060':
+                    assert pg.locator('#heroKpis .metric').count()==4
+                    bottom=pg.locator('#heroKpis').bounding_box();navbox=pg.locator('.workspaceNav').bounding_box()
+                    assert bottom['y']+bottom['height']<= (navbox['y'] if w<760 else 900),(w,mode,bottom,navbox)
     kp.set_viewport_size({'width':390,'height':844});kp.emulate_media(color_scheme='light')
     kp.locator('[data-view=timing]').click()
     kp.locator('[data-source-choice=cbp]').click()
