@@ -1,0 +1,206 @@
+import json,pathlib,threading,http.server,functools,subprocess,time,re
+from datetime import datetime,timedelta,timezone
+from playwright.sync_api import sync_playwright,expect
+root=pathlib.Path('nexus-capture-lab').resolve()
+out=pathlib.Path('/tmp/capture-lab-qa');out.mkdir(exist_ok=True)
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(root)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+origin=f'http://127.0.0.1:{server.server_port}/'
+feed_url=origin+'nexus/data/capture-history.json'
+NOW=datetime.now(timezone.utc).replace(microsecond=0)-timedelta(hours=2)
+def stamp(i,step=20):return (NOW+timedelta(minutes=i*step)).isoformat().replace('+00:00','Z')
+def row(i,step=20,revision='a'*40):
+    change='unknown' if i==0 else 'advanced' if i%2 else 'unchanged'
+    return {'schema':'nexus-capture-diagnostics-v1','run_id':str(100+i),'revision':revision,'trigger':'schedule','assembled_at':stamp(i,step),'previous_snapshot_at':stamp(i-1,step) if i else None,'configured_interval_minutes':10,'duration_ms':10,'sources':{'dwt':{'state':'fetched','retrieved_at':stamp(i,step),'request_count':1,'attempts':[{'outcome':'ok','duration_ms':25}],'change':change,'comparison':{'previous_successful_check_at':stamp(i-1,step),'gap_minutes':step,'matched':1,'advanced':int(change=='advanced'),'regressed':0,'missing':0,'new':0},'observation_age_minutes':{'n':1,'min':10,'max':10}}}}
+def pub(c):
+    return {'schema':'nexus-publication-diagnostics-v1','run_id':c['run_id'],'revision':c['revision'],'snapshot_at':c['assembled_at'],'checked_at':c['assembled_at'],'verified':True,'attempts':1,'assembly_to_verified_minutes':0}
+def entry(c,attempt=1,paired=True):return {'attempt':attempt,'collection':c,'publication':pub(c) if paired else None}
+def payload(name,value):return {'name':name,'mimeType':'application/json','buffer':json.dumps(value).encode()}
+def feed(entries):
+    return {'schema':'nexus-capture-history-v1','updated_at':entries[-1]['collection']['assembled_at'] if entries else stamp(0),'retention_days':7,'recovery':'ok','truncated':0,'conflicts':0,'entries':entries}
+recs=[row(i) for i in range(5)]
+entries=[entry(r,paired=i<4) for i,r in enumerate(recs)]
+state={'data':feed(entries),'fail':False}
+baseline=subprocess.check_output(['git','show','399943ce40fa0aea84b1852ceb369d54504d8ff0:nexus-capture-lab/index.html'])
+metrics={}
+try:
+ with sync_playwright() as p:
+    browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
+    context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+    req=[];errors=[]
+    allowed={origin,origin+'app.mjs?v=040',origin+'timing.mjs?v=040',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
+    def route(r):
+        req.append(r.request.url)
+        if r.request.url in allowed:r.continue_()
+        elif r.request.url==feed_url:
+            assert 'authorization' not in r.request.headers and 'cookie' not in r.request.headers
+            r.fulfill(status=503 if state['fail'] else 200,content_type='application/json',body=json.dumps(state['data']))
+        else:r.abort()
+    context.route('**/*',route)
+    page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
+    start=time.perf_counter();assert page.goto(origin).status==200
+    expect(page.locator('#serverStatus')).to_contain_text('Loaded.')
+    metrics['candidate_initial_ms']=round((time.perf_counter()-start)*1000,2)
+    expect(page.locator('#integrity')).to_contain_text('5 captures')
+    expect(page.locator('#revision')).to_have_value('a'*40)
+    assert not errors,errors
+    def nav(name):
+        page.locator('[data-view='+name+']').click()
+        expect(page.locator('[data-panel='+name+']')).to_be_visible()
+        assert page.locator('[data-panel]:visible').count()==1
+        assert page.locator('[data-panel='+name+'] h2').first.evaluate('e=>e===document.activeElement')
+    def report(pg=page):
+        with pg.expect_download() as d:pg.locator('#export').click()
+        return json.loads(pathlib.Path(d.value.path()).read_text())
+    def fit():
+        for mode in ['light','dark']:
+            page.emulate_media(color_scheme=mode)
+            for w in [320,390,768,1280]:
+                page.set_viewport_size({'width':w,'height':844})
+                for size in ['16px','32px']:
+                    page.evaluate("(size)=>document.documentElement.style.fontSize=size",size)
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(mode,w,size)
+        page.evaluate("document.documentElement.style.fontSize='16px'")
+        page.emulate_media(color_scheme='light')
+    # Exact v1 legacy summary parity after choosing matching all-revision scope.
+    page.locator('#clearFilters').click();v=report()
+    assert v['captures']==5 and v['linked_intervals']==4 and v['publication']['missing']==1
+    assert v['timing']['dwt']['detection_intervals']['median']==40
+    assert v['timing']['dwt']['window_widths']['median']==20
+    assert v['timing']['dwt']['elapsed_lower_bounds']['median']==20
+    l=v['learn'];d=next(x for x in l['sources'] if x['source']=='dwt')
+    assert (d['metrics']['eligible'],d['metrics']['advances'],d['metrics']['eligible_attempts'],d['metrics']['productivity'])==(4,2,4,50)
+    assert l['freshness']['code']=='sparse' and l['efficiency']['code']=='redundancy'
+    assert l['combined'].startswith('HOLD')
+    expect(page.locator('#learnCards')).to_contain_text('L1')
+    expect(page.locator('#learnCards')).to_contain_text('L2')
+    assert page.locator('#learnTitle').bounding_box()['y'] < page.locator('#findingsTitle').bounding_box()['y']
+    expect(page.locator('#researchStatus')).to_contain_text('G2/G3 not established')
+    assert report()['research']['decision']=='HOLD'
+    # Inspect actual computed text and input border contrast in both themes.
+    for mode in ['light','dark']:
+        page.emulate_media(color_scheme=mode)
+        contrast=page.evaluate("""() => {
+         const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
+         const lum=s=>rgb(s).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((n,x,i)=>n+x*[.2126,.7152,.0722][i],0);
+         const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+         const css=s=>getComputedStyle(document.querySelector(s)),card=css('.learnCard'),input=css('#source');
+         return [ratio(css('.learnCard h3').color,card.backgroundColor),ratio(css('.learnCard strong').color,card.backgroundColor),ratio(input.borderTopColor,input.backgroundColor)]
+        }""")
+        assert contrast[0]>=4.5 and contrast[1]>=4.5 and contrast[2]>=3,(mode,contrast)
+        for w in [320,390]:
+            page.set_viewport_size({'width':w,'height':844})
+            assert page.locator('#source').bounding_box()['width']>=150
+    page.emulate_media(color_scheme='light')
+    page.set_viewport_size({'width':390,'height':844})
+    page.locator('#source').select_option('cbp')
+    expect(page.locator('#learnCards')).to_contain_text('No supported change')
+    page.locator('#source').select_option('')
+    expect(page.locator('#learnCards')).to_contain_text('DWT')
+
+    bc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
+    def baseline_route(r):
+        if r.request.url==origin:r.fulfill(status=200,content_type='text/html',body=baseline)
+        elif r.request.url==feed_url:r.fulfill(status=200,content_type='application/json',body=json.dumps(state['data']))
+        else:r.abort()
+    bc.route('**/*',baseline_route);bp=bc.new_page()
+    start=time.perf_counter();bp.goto(origin);expect(bp.locator('#serverStatus')).to_contain_text('Loaded.')
+    metrics['baseline_initial_ms']=round((time.perf_counter()-start)*1000,2)
+    b=report(bp);v.pop('timing');v.pop('learn');v.pop('research');v['scope'].pop('outcome');assert v==b,(v,b)
+    metrics['baseline_bytes']=len(baseline);metrics['candidate_bytes']=sum(x.stat().st_size for x in root.iterdir() if x.is_file())
+    bc.close()
+    nav('timing');expect(page.locator('#detectionStats')).to_contain_text('DWT')
+    expect(page.locator('#phaseEvidence')).to_contain_text('Advanced / eligible')
+    nav('compare');expect(page.locator('#referenceScenarios')).to_contain_text('Removed at 20m')
+    expect(page.locator('#researchCandidates')).to_contain_text('fixed_60')
+    page.locator('#dwt').fill('40');page.locator('#dwt').press('Tab')
+    assert report()['scenarios']['dwt']['minimum']==40
+    nav('assess');expect(page.locator('#learnCards')).to_contain_text('Evaluate bounded interval scenario')
+    assert report()['learn']['combined'].startswith('HOLD')
+    nav('logs');page.locator('#timeline button').first.click();expect(page.locator('#logDetail')).to_contain_text('recorded attempts')
+    for name in ['assess','timing','compare','logs']:
+        nav(name);fit()
+        page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(out/(name+'-390.png')),full_page=True)
+    nav('assess');page.set_viewport_size({'width':1280,'height':900});page.emulate_media(color_scheme='dark');page.screenshot(path=str(out/'assess-1280-dark.png'),full_page=True)
+    page.emulate_media(color_scheme='light');page.set_viewport_size({'width':390,'height':844})
+    nav('compare');assert page.locator('#dwt').input_value()=='40'
+    # Source filter, no evidence, recovery, imported reports and conflicts.
+    page.locator('#source').select_option('dwt')
+    expect(page.locator('#scopeReadout')).to_contain_text('DWT')
+    page.locator('#importOpen').click()
+    expect(page.locator('#files')).to_be_focused()
+    report_data={'schema':'nexus-capture-analysis-v1','snapshots':5,'first':recs[0]['assembled_at'],'last':recs[-1]['assembled_at'],'run_ids':[r['run_id'] for r in recs],'sources':{'dwt':{'category_observation_intervals_minutes':{'nexus':{'n':2,'median':30,'p95':40,'max':45}},'forecast':{'train':12,'holdout':6,'selected':'rolling_median','metrics':{'rolling_median':{'evaluated':6,'holdout':6,'certain_coverage':.75,'median_width_minutes':30}}}}}}
+    page.locator('#files').set_input_files([payload('report.json',report_data),payload('overlap.json',recs[0]),payload('bad.json',{'schema':'bad'})])
+    expect(page.locator('#status')).to_contain_text('1 rejected')
+    expect(page.locator('#integrity')).to_contain_text('5 captures')
+    nav('timing');expect(page.locator('#observationStats')).to_contain_text('30')
+    assert report()['imported_reports'][0]['details']['sources']['dwt']['categories']['nexus']['min'] is None
+    nav('compare');expect(page.locator('#forecastReports')).to_contain_text('rolling_median')
+    nav('assess')
+    d=next(x for x in report()['learn']['sources'] if x['source']=='dwt')
+    assert d['metrics']['matches']==1 and d['metrics']['model']['thresholds'] is True
+    assert report()['learn']['combined'].startswith('HOLD')
+    report_data['sources']['dwt']['forecast']['selected']='hour_phase'
+    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('conflicting-report.json',report_data))
+    expect(page.locator('#status')).to_contain_text('Processed 4 files')
+    d=next(x for x in report()['learn']['sources'] if x['source']=='dwt')
+    assert d['metrics']['matches']==2 and d['metrics']['model'] is None
+
+    # Exact refresh identity and rerun retention.
+    rr=row(5,revision='b'*40);rr['sources']['dwt'].update(state='failed',change='unknown',attempts=[{'outcome':'rate_limited','duration_ms':25}])
+    state['data']=feed(entries+[entry(rr,attempt=2,paired=False)])
+    page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('6 captures')
+    expect(page.locator('#integrity')).to_contain_text('6 captures')
+    nav('assess');expect(page.locator('#assessmentStatus')).to_contain_text('Mixed revisions')
+    expect(page.locator('#learnCombined')).to_contain_text('BLOCK')
+    expect(page.locator('#learnCards')).to_contain_text('Investigate provider protection')
+    page.locator('#customFilters summary').click()
+    expect(page.locator('#revision')).to_be_visible()
+    page.locator('#revision').select_option('b'*40);expect(page.locator('#integrity')).to_contain_text('1 captures')
+    state['fail']=True;page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('retained')
+    expect(page.locator('#integrity')).to_contain_text('1 captures')
+    state['fail']=False;state['data']=feed(entries+[entries[0]])
+    page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('retained')
+    page.locator('#clearFilters').click()
+    # Maximum entry window, near 8 MiB; controlled response, no external network.
+    large=[entry(row(i,step=6),paired=i<1535) for i in range(1536)]
+    data=feed(large);data['padding']='x'*(8*1024*1024-len(json.dumps(data).encode())-64)
+    state['data']=data
+    start=time.perf_counter();page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('1536 captures',timeout=20000)
+    metrics['candidate_max_history_refresh_ms']=round((time.perf_counter()-start)*1000,2)
+    nav('logs');expect(page.locator('#logCount')).to_contain_text('1–50 of 1536')
+    page.locator('#logNext').click();expect(page.locator('#logCount')).to_contain_text('51–100')
+    page.locator('#logPrev').click();expect(page.locator('#logCount')).to_contain_text('1–50')
+    start=time.perf_counter();nav('timing');metrics['candidate_max_timing_navigation_ms']=round((time.perf_counter()-start)*1000,2)
+    state['data']['padding']+='x'*1024
+    page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('retained')
+    assert '1536 captures' in page.locator('#integrity').text_content()
+    nav('assess');expect(page.locator('#learnCombined')).to_contain_text('HOLD')
+    assert page.evaluate('localStorage.length===0 && sessionStorage.length===0')
+    assert all(u in allowed or u==feed_url for u in req),req
+    assert not errors,errors
+    # Deterministic standalone offline representation, no new dependency or deployed asset.
+    html=(root/'index.html').read_text().replace("script-src 'self'; style-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'; style-src 'unsafe-inline'")
+    html=html.replace('<link rel="stylesheet" href="styles.css?v=031">','<style>'+ (root/'styles.css').read_text()+'</style>')
+    js=[]
+    for name in ['evidence','analysis','recommend','views','timing','app']:
+        s=(root/(name+'.mjs')).read_text()
+        s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
+        js.append(s)
+    html=html.replace('<script type="module" src="app.mjs?v=040"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    offline=out/'capture-lab-offline.html';offline.write_text(html)
+    oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
+    expect(op.locator('#serverStatus')).to_contain_text('Offline mode')
+    op.locator('#importOpen').click();op.locator('#files').set_input_files(payload('row.json',recs[0]));expect(op.locator('#integrity')).to_contain_text('1 captures')
+    assert not errors,errors
+    page.locator('#reset').click();expect(page.locator('#integrity')).to_contain_text('0 captures');expect(page.locator('#export')).to_be_disabled()
+    expect(page.locator('#learnScope')).to_contain_text('No selected evidence')
+    metrics['controlled_requests']=len(req);metrics['validation_environment']='same hosted Chromium; synthetic fixtures; one timing sample per measurement'
+    (out/'measurements.json').write_text(json.dumps(metrics,indent=2))
+    print('PASS v1 summary parity, 4 destinations, phase/censor statistics, report import, navigation and focus, responsive light/dark 200% text, pagination, revision and refresh recovery, 1536/8 MiB bound, session-only privacy, offline packaging')
+    print('PASS L1/L2 dynamic advisory rules, scoped productivity, optional export, conflicting report abstention, combined protection and mobile selector/contrast checks')
+    print('R6_MEASUREMENTS',json.dumps(metrics))
+    browser.close()
+finally:server.shutdown();server.server_close()
