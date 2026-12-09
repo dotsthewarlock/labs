@@ -65,7 +65,7 @@ try:
         page.evaluate("document.documentElement.style.fontSize='16px'")
         page.emulate_media(color_scheme='light')
     # Exact v1 legacy summary parity after choosing matching all-revision scope.
-    page.locator('#filterSheet summary').click()
+    page.locator('#filterSheet > summary').click()
     page.locator('#clearFilters').click();v=report()
     assert v['captures']==5 and v['linked_intervals']==4 and v['publication']['missing']==1
     assert v['timing']['dwt']['detection_intervals']['median']==40
@@ -130,16 +130,50 @@ try:
     expect(p050.locator('#serverStatus')).to_contain_text('Loaded.')
     p050.locator('#clearFilters').click()
     assert report(p050)==report(page)
-    page.locator('#filterSheet summary').click()
+    page.locator('#filterSheet > summary').click()
     for mode in ['light','dark']:
         for w in [320,390,768,1280]:
             for pg,label in [(p050,'050'),(page,'060')]:
                 pg.emulate_media(color_scheme=mode);pg.set_viewport_size({'width':w,'height':900});pg.evaluate('scrollTo(0,0)')
                 pg.screenshot(path=str(out/(label+'-overview-'+str(w)+'-'+mode+'.png')))
-    page.locator('#filterSheet summary').click()
+    page.locator('#filterSheet > summary').click()
     page.emulate_media(color_scheme='light');page.set_viewport_size({'width':390,'height':844})
     c050.close()
     print('PASS exact v0.5.0 matched report parity and 16 matched overview screenshots')
+    # Meaningful matched KPI evidence uses a separate context and exact same feed in both versions.
+    import copy
+    inspection=copy.deepcopy(entries)
+    for e in inspection:
+        c=e['collection']
+        for source,cats in [('cbp',['standard','nexus','ready','commercial','fast']),('cbsa',['standard','commercial'])]:
+            v=copy.deepcopy(c['sources']['dwt'])
+            v.update(timestamped_recent=2,timestamped_historical=0,timestamped_unavailable=0,observation_age_minutes={'n':2,'min':3,'max':5},inspection_coverage={k:{'current':2,'comparable':True} for k in cats})
+            c['sources'][source]=v
+    state['data']=feed(inspection)
+    kc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
+    kc.route('**/*',route);kp=kc.new_page();kp.on('pageerror',lambda e:errors.append(str(e)));kp.goto(origin)
+    expect(kp.locator('#serverStatus')).to_contain_text('Loaded.')
+    expect(kp.locator('#heroKpis .metric').first.locator('strong')).not_to_have_text('Unknown')
+    kbc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
+    kbc.route('**/*',route050);kbp=kbc.new_page();kbp.goto(origin)
+    expect(kbp.locator('#serverStatus')).to_contain_text('Loaded.')
+    assert report(kp)==report(kbp)
+    for mode in ['light','dark']:
+        for w in [320,390,768,1280]:
+            for pg,label in [(kbp,'050'),(kp,'060')]:
+                pg.emulate_media(color_scheme=mode);pg.set_viewport_size({'width':w,'height':900});pg.evaluate('scrollTo(0,0)')
+                pg.screenshot(path=str(out/(label+'-kpi-'+str(w)+'-'+mode+'.png')))
+    kp.set_viewport_size({'width':390,'height':844});kp.emulate_media(color_scheme='light')
+    kp.locator('[data-view=timing]').click()
+    kp.locator('[data-source-choice=cbp]').click()
+    expect(kp.locator('#source')).to_have_value('cbp')
+    expect(kp.locator('#sourceQuick')).to_contain_text('CBP')
+    expect(kp.locator('#sourceQuick')).not_to_contain_text('CBSA')
+    kp.locator('[data-source-choice=""]').click()
+    expect(kp.locator('#source')).to_have_value('')
+    expect(kp.locator('#phaseVisual')).to_contain_text('Unknown')
+    kc.close();kbc.close();state['data']=feed(entries)
+    print('PASS populated inspection KPI parity, source drill-down and matched screenshots')
     # Exact v0.4.0 module baseline, same controlled history and scope.
     oldrev='d380072289d15532fa207492cb11dec92c071ecb'
     old_assets={origin:('index.html','text/html')}
@@ -168,14 +202,14 @@ try:
     nav('assess');expect(page.locator('#learnCards')).to_contain_text('Evaluate bounded interval scenario')
     assert report()['learn']['combined'].startswith('HOLD')
     nav('logs');page.locator('#timeline button').first.click();expect(page.locator('#logDetail')).to_contain_text('recorded attempts')
-    page.locator('#filterSheet summary').click()
+    page.locator('#filterSheet > summary').click()
     for name in ['assess','timing','compare','logs']:
         nav(name);fit()
         page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(out/(name+'-390.png')),full_page=True)
     nav('assess');page.set_viewport_size({'width':1280,'height':900});page.emulate_media(color_scheme='dark');page.screenshot(path=str(out/'assess-1280-dark.png'),full_page=True)
     page.emulate_media(color_scheme='light');page.set_viewport_size({'width':390,'height':844})
     nav('compare');assert page.locator('#dwt').input_value()=='40'
-    page.locator('#filterSheet summary').click()
+    page.locator('#filterSheet > summary').click()
     # Source filter, no evidence, recovery, imported reports and conflicts.
     page.locator('#source').select_option('dwt')
     expect(page.locator('#scopeReadout')).to_contain_text('DWT')
@@ -238,6 +272,26 @@ try:
     page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('conflict-phase.json',ph))
     expect(page.locator('#phaseReportStatus')).to_contain_text('1 conflicting identities')
     assert report()['phase_reports']['supplied']==[]
+    # Nonzero report with matched request and utility totals, and phase coverage.
+    full=copy.deepcopy(ph)
+    full['revision']='b'*40
+    for s,a in full['sources'].items():
+        a.update(experimental_train=120,holdout=30,training_phase_counts=[20]*6,holdout_phase_counts=[5]*6,coverage_pass=True,rejected={'cached':2,'unqualified_or_discontinuous':3})
+        a['model'].update(revision=full['revision'],training_n=120,baseline=.5)
+        cost=2 if s=='cbsa' else 1
+        for k,v in a['models'].items():
+            v.update(opportunities=30,requests=30*cost,advances=15,known_utility=30,observed_utility=150)
+            if k=='M2':
+                v.update(opportunities=20,requests=20*cost,skipped_requests=10*cost,advances=10,skipped_advances=5,known_utility=20,observed_utility=100,skipped_observed_utility=50,probability_scored=30,brier=.2,constant_brier_on_same_rows=.25)
+    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('full-phase.json',full))
+    expect(page.locator('#phaseReportStatus')).to_contain_text('1 supplied reports')
+    expect(page.locator('#phaseReports')).to_contain_text('Reported thresholds met')
+    got=report()['phase_reports']['supplied'][0]
+    assert got['sources']['cbsa']['models']['M2']['skipped_requests']==20
+    assert got['sources']['cbsa']['rejected']['unqualified_or_discontinuous']==3
+    bad=copy.deepcopy(full);bad['sources']['cbp']['models']['M2']['unknown_utility']=1
+    page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('bad-total.json',bad))
+    expect(page.locator('#status')).to_contain_text('4 rejected')
     # Maximum entry window, near 8 MiB; controlled response, no external network.
     large=[entry(row(i,step=6),paired=i<1535) for i in range(1536)]
     data=feed(large);data['padding']='x'*(8*1024*1024-len(json.dumps(data).encode())-64)
