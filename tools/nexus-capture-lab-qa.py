@@ -10,11 +10,6 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}/'
 feed_url=origin+'nexus/data/capture-history.json'
 NOW=datetime.now(timezone.utc).replace(microsecond=0)-timedelta(hours=2)
-# Keep legacy parity fixtures within one epoch; the dedicated boundary fixture
-# below intentionally crosses the actual marker.
-RECOVERY_BOUNDARY=datetime(2026,12,10,17,31,14,tzinfo=timezone.utc)
-if NOW<=RECOVERY_BOUNDARY<=NOW+timedelta(minutes=120):
-    NOW=RECOVERY_BOUNDARY-timedelta(hours=3)
 def stamp(i,step=20):return (NOW+timedelta(minutes=i*step)).isoformat().replace('+00:00','Z')
 def row(i,step=20,revision='a'*40):
     change='unknown' if i==0 else 'advanced' if i%2 else 'unchanged'
@@ -35,7 +30,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=063',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=063',origin+'styles.css?v=063',origin+'views.mjs?v=063',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=063',origin+'recommend.mjs?v=063',origin+'analysis.mjs?v=063',origin+'epochs.mjs?v=063',origin+'evidence.mjs?v=031'}
+    allowed={origin,origin+'app.mjs?v=062',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=061',origin+'styles.css?v=062',origin+'views.mjs?v=062',origin+'phase-report.mjs?v=060',origin+'archive.mjs?v=050',origin+'timing.mjs?v=062',origin+'recommend.mjs?v=062',origin+'analysis.mjs?v=062',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -44,15 +39,12 @@ try:
             r.fulfill(status=503 if state['fail'] else 200,content_type='application/json',body=json.dumps(state['data']))
         else:r.abort()
     context.route('**/*',route)
-    page=context.new_page();page.on('pageerror',lambda e:(errors.append(str(e)),print('BROWSER_ERROR',str(e))))
-    page.on('requestfailed',lambda r:print('REQUEST_FAILED',r.url,r.failure))
+    page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
     start=time.perf_counter();assert page.goto(origin).status==200
     expect(page.locator('#serverStatus')).to_contain_text('Loaded.')
     metrics['candidate_initial_ms']=round((time.perf_counter()-start)*1000,2)
-    expect(page.locator('#epochSelect')).to_have_value('E1')
-    expect(page.locator('#integrity')).to_contain_text('0 captures')
-    expect(page.locator('#epochSelect option[value=E2]')).to_be_disabled()
-    expect(page.locator('#epochSelect option[value=E3]')).to_be_disabled()
+    expect(page.locator('#integrity')).to_contain_text('5 captures')
+    expect(page.locator('#revision')).to_have_value('a'*40)
     assert not errors,errors
     def nav(name):
         page.locator('[data-view='+name+']').click()
@@ -62,9 +54,6 @@ try:
     def report(pg=page):
         with pg.expect_download() as d:pg.locator('#export').click()
         return json.loads(pathlib.Path(d.value.path()).read_text())
-    def legacy(value):
-        value.pop('epoch_context',None)
-        return value
     def fit():
         for mode in ['light','dark']:
             page.emulate_media(color_scheme=mode)
@@ -120,8 +109,8 @@ try:
     bc.route('**/*',baseline_route);bp=bc.new_page()
     start=time.perf_counter();bp.goto(origin);expect(bp.locator('#serverStatus')).to_contain_text('Loaded.')
     metrics['baseline_initial_ms']=round((time.perf_counter()-start)*1000,2)
-    prior040=legacy(json.loads(json.dumps(v)));prior040.pop('archive')
-    b=report(bp);legacy(v);v.pop('timing');v.pop('learn');v.pop('research');v.pop('archive');v['scope'].pop('outcome');assert v==b,(v,b)
+    prior040=json.loads(json.dumps(v));prior040.pop('archive')
+    b=report(bp);v.pop('timing');v.pop('learn');v.pop('research');v.pop('archive');v['scope'].pop('outcome');assert v==b,(v,b)
     metrics['baseline_bytes']=len(baseline);metrics['candidate_bytes']=sum(x.stat().st_size for x in root.iterdir() if x.is_file())
     bc.close()
     # Exact v0.5.0 matched rendering and report parity.
@@ -140,7 +129,7 @@ try:
     c050.route('**/*',route050);p050=c050.new_page();p050.goto(origin)
     expect(p050.locator('#serverStatus')).to_contain_text('Loaded.')
     p050.locator('#clearFilters').click()
-    assert report(p050)==legacy(report(page))
+    assert report(p050)==report(page)
     page.locator('#filterSheet > summary').click()
     for mode in ['light','dark']:
         for w in [320,390,768,1280]:
@@ -164,16 +153,11 @@ try:
     kc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
     kc.route('**/*',route);kp=kc.new_page();kp.on('pageerror',lambda e:errors.append(str(e)));kp.goto(origin)
     expect(kp.locator('#serverStatus')).to_contain_text('Loaded.')
-    kp.locator('#epochSelect').select_option('')
-    kp.locator('#filterSheet > summary').click()
-    kp.locator('#customFilters > summary').click()
-    kp.locator('#revision').select_option('a'*40)
-    kp.locator('#filterSheet > summary').click()
     expect(kp.locator('#heroKpis .metric').first.locator('strong')).not_to_have_text('Unknown')
     kbc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
     kbc.route('**/*',route050);kbp=kbc.new_page();kbp.goto(origin)
     expect(kbp.locator('#serverStatus')).to_contain_text('Loaded.')
-    assert legacy(report(kp))==report(kbp)
+    assert report(kp)==report(kbp)
     for mode in ['light','dark']:
         for w in [320,390,768,1280]:
             for pg,label in [(kbp,'050'),(kp,'060')]:
@@ -361,76 +345,18 @@ try:
     assert all(u in allowed or u==feed_url for u in req),req
     assert not errors,errors
     print('PASS HTML-first mixed endpoint assessment and request-count presentation')
-    # Exact boundary, deliberately same-revision pre/post rows, unknown future
-    # revisions and planned markers. This context tests the new default itself.
-    mark_rev='fcaac36560b7e38744b16c91e89a6e9d61248be0'
-    times=['2026-12-10T17:20:00Z','2026-12-10T17:31:18Z','2026-12-10T17:51:30Z','2026-12-10T18:12:30Z']
-    ids=['48600000000','48605106685','48609315524','48613535689']
-    cross=[]
-    for i,t in enumerate(times):
-        c=row(i,revision=mark_rev if i<3 else 'c'*40)
-        c.update(run_id=ids[i],assembled_at=t,previous_snapshot_at=times[i-1] if i else None)
-        c['sources']['dwt']['retrieved_at']=t
-        cross.append(entry(c))
-    state['data']=feed(cross)
-    ec=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
-    ec.route('**/*',route);ep=ec.new_page();ep.on('pageerror',lambda e:errors.append(str(e)));ep.goto(origin)
-    expect(ep.locator('#serverStatus')).to_contain_text('4 captures')
-    expect(ep.locator('#epochSelect')).to_have_value('E1')
-    expect(ep.locator('#integrity')).to_contain_text('2 captures')
-    ep.locator('#filterSheet > summary').click()
-    expect(ep.locator('#epochNote')).to_be_visible()
-    expect(ep.locator('#epochNote')).to_contain_text('48605106685')
-    ep.locator('#filterSheet > summary').click()
-    cur=report(ep);assert cur['captures']==2 and cur['linked_intervals']==1
-    assert cur['epoch_context']['counts']=={'E1':2}
-    assert cur['epoch_context']['markers'][2]['status']=='planned'
-    assert cur['epoch_context']['markers'][2]['start'] is None
-    # Epoch control fits and is readable above workspace, including at 200%.
-    for mode in ['light','dark']:
-        ep.emulate_media(color_scheme=mode)
-        for w in [320,390,768,1280]:
-            ep.set_viewport_size({'width':w,'height':900})
-            for fs in ['16px','32px']:
-                ep.evaluate('(size)=>document.documentElement.style.fontSize=size',fs)
-                assert ep.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(mode,w,fs)
-                assert ep.locator('#epochSelect').bounding_box()['height']>=44
-            ep.evaluate("document.documentElement.style.fontSize='16px'")
-            ep.evaluate('scrollTo(0,0)')
-            ep.screenshot(path=str(out/('063-epoch-'+str(w)+'-'+mode+'.png')))
-    ep.locator('#epochSelect').select_option('')
-    all_epochs=report(ep);assert all_epochs['captures']==4 and all_epochs['linked_intervals']==1 and all_epochs['unlinked_intervals']==2
-    assert len(all_epochs['research']['partitions'])==3 and all_epochs['epoch_context']['counts']=={'E0':1,'E1':2,'unknown':1}
-    assert all_epochs['research']['decision']=='HOLD'
-    ep.locator('[data-view=timing]').click()
-    expect(ep.locator('#cadenceChart [data-epoch=E1]')).to_have_count(1)
-    ep.locator('#cadenceChart').scroll_into_view_if_needed()
-    ep.screenshot(path=str(out/'063-epoch-chart.png'))
-    ep.locator('[data-view=logs]').click()
-    expect(ep.locator('#timeline .epochMarker')).to_contain_text('Recovery baseline begins')
-    ep.locator('#timeline button',has_text='48605106685').click()
-    expect(ep.locator('#logDetail')).to_contain_text('E1 · Recovery baseline')
-    ep.screenshot(path=str(out/'063-epoch-log.png'))
-    ep.locator('#epochSelect').select_option('E0');expect(ep.locator('#integrity')).to_contain_text('1 captures')
-    ep.locator('#epochSelect').select_option('unknown');expect(ep.locator('#integrity')).to_contain_text('1 captures')
-    ep.locator('#epochSelect').select_option('E1');ep.locator('#reloadHistory').click();expect(ep.locator('#integrity')).to_contain_text('2 captures')
-    assert ep.evaluate('localStorage.length===0 && sessionStorage.length===0')
-    assert not errors,errors
-    ec.close()
-    print('PASS exact epoch boundary, default and history filters, no cross-epoch linking, independent research partitions, export, planned markers, accessible responsive cadence/log markers and refresh')
     # Deterministic standalone offline representation, no new dependency or deployed asset.
     html=(root/'index.html').read_text().replace("script-src 'self'; style-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'; style-src 'unsafe-inline'")
-    html=html.replace('<link rel="stylesheet" href="styles.css?v=063">','<style>'+ (root/'styles.css').read_text()+'</style>')
+    html=html.replace('<link rel="stylesheet" href="styles.css?v=062">','<style>'+ (root/'styles.css').read_text()+'</style>')
     js=[]
-    for name in ['epochs','evidence','analysis','recommend','views','timing','archive','phase-report','app']:
+    for name in ['evidence','analysis','recommend','views','timing','archive','phase-report','app']:
         s=(root/(name+'.mjs')).read_text()
         s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
         js.append(s)
-    html=html.replace('<script type="module" src="app.mjs?v=063"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    html=html.replace('<script type="module" src="app.mjs?v=062"></script>','<script>\n'+'\n'.join(js)+'</script>')
     offline=out/'capture-lab-offline.html';offline.write_text(html)
     oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
     expect(op.locator('#serverStatus')).to_contain_text('Offline mode')
-    op.locator('#epochSelect').select_option('')
     op.locator('#importOpen').click();op.locator('#files').set_input_files(payload('row.json',recs[0]));expect(op.locator('#integrity')).to_contain_text('1 captures')
     assert not errors,errors
     page.locator('#reset').click();expect(page.locator('#integrity')).to_contain_text('0 captures');expect(page.locator('#export')).to_be_disabled()
