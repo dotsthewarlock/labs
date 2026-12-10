@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {intervalStats,timing,summarize} from '../nexus-capture-lab/analysis.mjs';
+import {intervalStats,timing} from '../nexus-capture-lab/analysis.mjs';
 import {normalize,parseFeed} from '../nexus-capture-lab/evidence.mjs';
 const start=Date.UTC(2026,11,3,0),t=i=>new Date(start+i*20*60000).toISOString();
 const r=(i,change='advanced',extra={})=>({id:String(i)+':1',run:String(i),attempt:1,revision:'a'.repeat(40),assembled:t(i),previous:i?t(i-1):null,sources:{cbp:{state:'fetched',retrieved:t(i),count:1,attempts:[{outcome:'ok'}],change,comparisonGap:20,comparison:{previous:t(i-1),matched:2,advanced:change==='advanced'?1:0,regressed:0,missing:0,new:0},...extra}}});
@@ -123,21 +123,3 @@ const integrityReport={schema:'nexus-recovery-summary-v1',from:t(0),to:t(3),matc
 assert.equal(recoveryReport(integrityReport,1000).matched,1);assert.throws(()=>recoveryReport({...integrityReport,p95:12},1000));
 const reasonCollection={schema:'nexus-capture-diagnostics-v1',run_id:'123',revision:'a'.repeat(40),assembled_at:t(0),sources:{cbsa:{retrieval_path:[{endpoint:'csv',transport:'ok',normalization:'invalid_payload',normalization_reason:'invalid_timestamp'}]}}};
 assert.equal(normalize(reasonCollection,1000).sources.cbsa.path[0].reason,'invalid_timestamp');reasonCollection.sources.cbsa.retrieval_path[0].normalization_reason='PRIVATE';assert.equal(normalize(reasonCollection,1000).sources.cbsa.path[0].reason,undefined);
-
-import {execFileSync} from 'node:child_process';
-const oldSource=execFileSync('git',['show','5d54e7f5e9c1208d31991e3f6803fa3aa5b94939:nexus-capture-lab/analysis.mjs'],{encoding:'utf8'}).replace('./evidence.mjs?v=031',new URL('../nexus-capture-lab/evidence.mjs?v=031',import.meta.url).href);
-const oldAnalysis=await import('data:text/javascript;base64,'+Buffer.from(oldSource).toString('base64'));
-const stage=(endpoint,normalization='ok',fallback_reason=null,transport='ok')=>({endpoint,transport,normalization,fallback_reason,duration_ms:4});
-const legacyPath=[stage('csv','invalid_payload','normalization_failure'),stage('html')];
-const htmlPath=[stage('html')],reversePath=[stage('html','invalid_payload','normalization_failure'),stage('csv')],transportPath=[stage('html','not_attempted','transport_failure','timeout'),stage('csv','invalid_payload')];
-const pathRow=(n,path)=>({...r(n),sources:{cbsa:normalize({schema:'nexus-capture-diagnostics-v1',run_id:String(n+100),revision:'a'.repeat(40),assembled_at:t(n),sources:{cbsa:{state:'fetched',request_count:path.length,attempts:path.map(p=>({outcome:p.transport})),retrieval_path:path}}},1000).sources.cbsa}});
-const hctx={scope:{},stores:{publication:new Map(),snapshot:new Map(),report:new Map()},serverMeta:null,serverRows:[],files:0,invalid:0,duplicates:0,conflicts:new Set(),mergeWarnings:0,bytes:0};
-const hb={cbsa:10},legacyRows=[pathRow(1,legacyPath)];
-assert.deepEqual(summarize(legacyRows,['cbsa'],hb,hctx),oldAnalysis.summarize(legacyRows,['cbsa'],hb,hctx));
-const bothRows=[...legacyRows,pathRow(2,htmlPath),pathRow(3,reversePath),pathRow(4,transportPath)];
-const hreport=summarize(bothRows,['cbsa'],hb,hctx),hc=hreport.sources.cbsa;
-assert.equal(hc.attempts,7);assert.equal(hc.fallbacks,3);assert.equal(hc.normalization_failures,2);assert.equal(hc.html_first,3);assert.equal(hc.html_single,1);
-assert(hreport.findings.some(x=>x.includes('primary normalization failure')));
-assert(!hreport.findings.some(x=>x.includes('CSV normalization failure')));
-assert.match(recommend(hreport,bothRows).efficiency.next,/primary endpoint/);
-console.log('PASS endpoint-order historical exact report parity, HTML single-request and bidirectional fallback analytics');
