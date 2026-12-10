@@ -10,6 +10,11 @@ threading.Thread(target=server.serve_forever,daemon=True).start()
 origin=f'http://127.0.0.1:{server.server_port}/'
 feed_url=origin+'nexus/data/capture-history.json'
 NOW=datetime.now(timezone.utc).replace(microsecond=0)-timedelta(hours=2)
+# Keep legacy parity fixtures within one epoch; the dedicated boundary fixture
+# below intentionally crosses the actual marker.
+RECOVERY_BOUNDARY=datetime(2026,12,10,17,31,14,tzinfo=timezone.utc)
+if NOW<=RECOVERY_BOUNDARY<=NOW+timedelta(minutes=120):
+    NOW=RECOVERY_BOUNDARY-timedelta(hours=3)
 def stamp(i,step=20):return (NOW+timedelta(minutes=i*step)).isoformat().replace('+00:00','Z')
 def row(i,step=20,revision='a'*40):
     change='unknown' if i==0 else 'advanced' if i%2 else 'unchanged'
@@ -30,7 +35,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=063',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=063',origin+'styles.css?v=063',origin+'views.mjs?v=063',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=063',origin+'recommend.mjs?v=063',origin+'analysis.mjs?v=063',origin+'epochs.mjs?v=063'}
+    allowed={origin,origin+'app.mjs?v=063',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=063',origin+'styles.css?v=063',origin+'views.mjs?v=063',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=063',origin+'recommend.mjs?v=063',origin+'analysis.mjs?v=063',origin+'epochs.mjs?v=063',origin+'evidence.mjs?v=031'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -39,7 +44,8 @@ try:
             r.fulfill(status=503 if state['fail'] else 200,content_type='application/json',body=json.dumps(state['data']))
         else:r.abort()
     context.route('**/*',route)
-    page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
+    page=context.new_page();page.on('pageerror',lambda e:(errors.append(str(e)),print('BROWSER_ERROR',str(e))))
+    page.on('requestfailed',lambda r:print('REQUEST_FAILED',r.url,r.failure))
     start=time.perf_counter();assert page.goto(origin).status==200
     expect(page.locator('#serverStatus')).to_contain_text('Loaded.')
     metrics['candidate_initial_ms']=round((time.perf_counter()-start)*1000,2)
@@ -159,7 +165,10 @@ try:
     kc.route('**/*',route);kp=kc.new_page();kp.on('pageerror',lambda e:errors.append(str(e)));kp.goto(origin)
     expect(kp.locator('#serverStatus')).to_contain_text('Loaded.')
     kp.locator('#epochSelect').select_option('')
-    kp.locator('#revision').select_option('a'*40,force=True)
+    kp.locator('#filterSheet > summary').click()
+    kp.locator('#customFilters > summary').click()
+    kp.locator('#revision').select_option('a'*40)
+    kp.locator('#filterSheet > summary').click()
     expect(kp.locator('#heroKpis .metric').first.locator('strong')).not_to_have_text('Unknown')
     kbc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
     kbc.route('**/*',route050);kbp=kbc.new_page();kbp.goto(origin)
