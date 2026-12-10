@@ -333,7 +333,9 @@ try:
         c=row(j)
         c['sources']['cbsa']={'state':'fetched' if j<3 else 'failed','request_count':len(path),'attempts':[{'outcome':p['transport'],'duration_ms':4} for p in path],'retrieval_path':path,'retrieved_at':stamp(j)}
         mixed.append(entry(c))
-    state['data']=feed(mixed)
+    # Reset deliberately: the previous maximum-window fixture is newer.
+    page.locator('#reset').click();expect(page.locator('#integrity')).to_contain_text('0 captures')
+    state['data']=feed(mixed);state['fail']=False
     page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('4 captures')
     page.locator('#clearFilters').click();nav('assess')
     expect(page.locator('#priorityFindings')).to_contain_text('1/3 single-request successes')
