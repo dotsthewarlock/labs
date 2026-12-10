@@ -157,7 +157,7 @@ assert(!linked(past,current));assert(linked(current,later));
 const epRows=[past,current,later,unclassified];
 assert.deepEqual(epochContext(epRows,'').counts,{E0:1,E1:2,unknown:1});
 assert.equal(timingResearch(epRows,new Map(),['cbp']).partitions.length,3);
-assert.equal(summarize(epRows,['cbp'],{cbp:10},hctx).linked_intervals,1);
+assert.equal(summarize(epRows.map(x=>({...x,sources:{cbp:{...x.sources.cbp,coverage:{},path:[],age:{min:null,max:null}}}})),['cbp'],{cbp:10},hctx).linked_intervals,1);
 const arRows=epRows.map(x=>({...x,observations:{},attribution:'unknown'}));
 assert.equal(archiveSummary({archive:arRows,conflicts:0},[],{epoch:'E1'},new Map()).selected_records,2);
 assert.equal(Object.keys(archiveSummary({archive:arRows,conflicts:0},[],{},new Map()).partitions).length,3);
