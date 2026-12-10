@@ -378,7 +378,10 @@ try:
     expect(ep.locator('#serverStatus')).to_contain_text('4 captures')
     expect(ep.locator('#epochSelect')).to_have_value('E1')
     expect(ep.locator('#integrity')).to_contain_text('2 captures')
+    ep.locator('#filterSheet > summary').click()
+    expect(ep.locator('#epochNote')).to_be_visible()
     expect(ep.locator('#epochNote')).to_contain_text('48605106685')
+    ep.locator('#filterSheet > summary').click()
     cur=report(ep);assert cur['captures']==2 and cur['linked_intervals']==1
     assert cur['epoch_context']['counts']=={'E1':2}
     assert cur['epoch_context']['markers'][2]['status']=='planned'
