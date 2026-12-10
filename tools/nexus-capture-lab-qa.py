@@ -30,7 +30,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=061',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=061',origin+'styles.css?v=060',origin+'views.mjs?v=060',origin+'phase-report.mjs?v=060',origin+'archive.mjs?v=050',origin+'timing.mjs?v=040',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
+    allowed={origin,origin+'app.mjs?v=062',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=061',origin+'styles.css?v=062',origin+'views.mjs?v=062',origin+'phase-report.mjs?v=060',origin+'archive.mjs?v=050',origin+'timing.mjs?v=062',origin+'recommend.mjs?v=062',origin+'analysis.mjs?v=062',*(origin+x+'?v=031' for x in ['styles.css','evidence.mjs','analysis.mjs','views.mjs','recommend.mjs'])}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -321,15 +321,37 @@ try:
     expect(page.locator('#recoverySummary')).to_contain_text('2 unique temporal matches')
     assert report()['recovery']['matched']==2
     page.set_viewport_size({'width':390,'height':844});page.screenshot(path=str(out/'061-recovery-390.png'),full_page=True)
+    # Actual-origin mixed endpoint-order evidence, no network other than controlled history.
+    def stage(ep,normal='ok',fallback=None,transport='ok'):
+        return {'endpoint':ep,'transport':transport,'normalization':normal,'fallback_reason':fallback,'duration_ms':4}
+    paths=[[stage('csv','invalid_payload','normalization_failure'),stage('html')],
+           [stage('html')],
+           [stage('html','invalid_payload','normalization_failure'),stage('csv')],
+           [stage('html','not_attempted','transport_failure','timeout'),stage('csv','invalid_payload')]]
+    mixed=[]
+    for j,path in enumerate(paths):
+        c=row(j)
+        c['sources']['cbsa']={'state':'fetched' if j<3 else 'failed','request_count':len(path),'attempts':[{'outcome':p['transport'],'duration_ms':4} for p in path],'retrieval_path':path,'retrieved_at':stamp(j)}
+        mixed.append(entry(c))
+    state['data']=feed(mixed)
+    page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('4 captures')
+    page.locator('#clearFilters').click();nav('assess')
+    expect(page.locator('#priorityFindings')).to_contain_text('1/3 single-request successes')
+    expect(page.locator('#priorityFindings')).to_contain_text('2/3 recorded fallbacks followed primary normalization failure')
+    cb=report()['sources']['cbsa'];assert cb['html_first']==3 and cb['html_single']==1 and cb['normalization_failures']==2 and cb['attempts']==7
+    page.screenshot(path=str(out/'062-html-first-390.png'),full_page=True)
+    assert all(u in allowed or u==feed_url for u in req),req
+    assert not errors,errors
+    print('PASS HTML-first mixed endpoint assessment and request-count presentation')
     # Deterministic standalone offline representation, no new dependency or deployed asset.
     html=(root/'index.html').read_text().replace("script-src 'self'; style-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'; style-src 'unsafe-inline'")
-    html=html.replace('<link rel="stylesheet" href="styles.css?v=060">','<style>'+ (root/'styles.css').read_text()+'</style>')
+    html=html.replace('<link rel="stylesheet" href="styles.css?v=062">','<style>'+ (root/'styles.css').read_text()+'</style>')
     js=[]
     for name in ['evidence','analysis','recommend','views','timing','archive','phase-report','app']:
         s=(root/(name+'.mjs')).read_text()
         s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
         js.append(s)
-    html=html.replace('<script type="module" src="app.mjs?v=061"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    html=html.replace('<script type="module" src="app.mjs?v=062"></script>','<script>\n'+'\n'.join(js)+'</script>')
     offline=out/'capture-lab-offline.html';offline.write_text(html)
     oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
     expect(op.locator('#serverStatus')).to_contain_text('Offline mode')

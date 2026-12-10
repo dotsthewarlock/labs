@@ -1,5 +1,5 @@
 import {gap,round,stats} from './evidence.mjs?v=031';
-import {linked,timing} from './analysis.mjs?v=031';
+import {linked,timing} from './analysis.mjs?v=062';
 const researchSources=['cbp','cbsa','dwt'], researchCats={cbp:['standard','nexus','ready','commercial','fast'],cbsa:['standard','commercial'],dwt:[]};
 const researchNumber=x=>Number.isFinite(x)&&x>=0;
 const researchSum=a=>a.reduce((n,x)=>n+x,0);
