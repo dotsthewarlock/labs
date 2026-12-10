@@ -1,5 +1,6 @@
+import {epochOf} from './epochs.mjs?v=063';
 import {gap,round,stats} from './evidence.mjs?v=031';
-import {linked,timing} from './analysis.mjs?v=062';
+import {linked,timing} from './analysis.mjs?v=063';
 const researchSources=['cbp','cbsa','dwt'], researchCats={cbp:['standard','nexus','ready','commercial','fast'],cbsa:['standard','commercial'],dwt:[]};
 const researchNumber=x=>Number.isFinite(x)&&x>=0;
 const researchSum=a=>a.reduce((n,x)=>n+x,0);
@@ -71,11 +72,11 @@ function researchModels(ops){
  return {train:train.length,holdout:hold.length,minimum_samples_met:train.length>=30&&hold.length>=15,bins,best_phase:best?.phase??null,holdout_scored:scored.length,brier_phase:brier(scored,predict),brier_constant:brier(scored,()=>baselineP),candidates,decision:'HOLD',limitations:'Selected observed successful opportunities only; request totals exclude unqualified checks, no changed-clock, publication, cache or off-phase replay. Scores are descriptive, not time-weighted counterfactual availability.'};
 }
 export function timingResearch(rows,pubs,srcs){
- const groups=new Map();for(const r of rows){const k=r.revision??'unknown';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
- const partitions=[];for(const [revision,rs] of groups){const sources={};for(const s of researchSources.filter(s=>srcs.includes(s))){
+ const groups=new Map();for(const r of rows){const k=(r.revision??'unknown')+'@'+epochOf(r);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r);}
+ const partitions=[];for(const [key,rs] of groups){const sources={};for(const s of researchSources.filter(s=>srcs.includes(s))){
   const xs=rs.map(r=>r.sources[s]).filter(Boolean),ops=researchOpportunities(rs,s,pubs),t=timing(rs,[s])[s],attempts=xs.flatMap(x=>x.attempts),path=xs.flatMap(x=>x.path||[]);
   sources[s]={samples:xs.length,attempts:attempts.length,unknown_request_rows:rs.length-xs.filter(x=>x.count!==null).length,outcomes:attempts.reduce((a,x)=>(a[x.outcome]=(a[x.outcome]||0)+1,a),{}),age_max:stats(xs.map(x=>x.age?.max??null)),inconsistent_rows:xs.filter(x=>x.coverage&&Object.values(x.coverage).some(c=>c.comparable)&&!researchConsistent(x)).length,normalization_failure_count:path.filter(x=>x.fallback==='normalization_failure').length,normalization_failure_ms:researchSum(path.filter(x=>x.fallback==='normalization_failure'&&researchNumber(x.duration)).map(x=>x.duration)),availability:researchAvailability(rs,s,pubs),detection:t,models:researchModels(ops)};
  }
- partitions.push({revision,captures:rs.length,first:rs[0]?.assembled,last:rs.at(-1)?.assembled,sources});}
+ partitions.push({revision:rs[0].revision??'unknown',captures:rs.length,first:rs[0]?.assembled,last:rs.at(-1)?.assembled,sources});}
  return {schema:'nexus-timing-research-v1',partitions,decision:'HOLD',gate:'G2/G3 not established: observed-opportunity comparison is not full snapshot counterfactual replay; G8 activation withheld.'};
 }

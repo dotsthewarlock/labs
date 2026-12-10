@@ -1,3 +1,4 @@
+import {epochOf,epochMatches} from './epochs.mjs?v=063';
 import {O,I,T,id,rev,gap,normalize,stats} from './evidence.mjs?v=061';
 export const ARCHIVE_CAP=6144, ARCHIVE_BYTES=64*1024*1024, ARCHIVE_PART_BYTES=8*1024*1024;
 const archiveKey=r=>r.run+':'+r.attempt;
@@ -54,9 +55,10 @@ export function mergeArchive(live,days,now){
  return {rows:[...merged.values()].sort((a,b)=>a.collection.assembled.localeCompare(b.collection.assembled)||a.collection.id.localeCompare(b.collection.id)),archive:accepted,conflicts:bad.size};
 }
 export function archiveSummary(merged,selected,scope,days){
- const chosen=new Set(selected.map(r=>r.id)),records=merged.archive.filter(r=>(!scope.revision||scope.revision===r.revision)&&(!scope.from||scope.from<=r.assembled.slice(0,10))&&(!scope.to||scope.to>=r.assembled.slice(0,10))&&(!scope.trigger||scope.trigger===r.collection?.trigger)&&(!scope.outcome||chosen.has(archiveKey(r))));
- const groups={};
- for(const r of records){const g=groups[r.revision]??={snapshots:0,diagnostics:0,snapshot_only:0,paired:0,observations:0,attribution:{},reasons:{},ages:{}};
+ const chosen=new Set(selected.map(r=>r.id)),records=merged.archive.filter(r=>epochMatches(r,scope.epoch)&&(!scope.revision||scope.revision===r.revision)&&(!scope.from||scope.from<=r.assembled.slice(0,10))&&(!scope.to||scope.to>=r.assembled.slice(0,10))&&(!scope.trigger||scope.trigger===r.collection?.trigger)&&(!scope.outcome||chosen.has(archiveKey(r))));
+ const groups={},cohorts=new Map();
+ for(const r of records){const set=cohorts.get(r.revision)??new Set();set.add(epochOf(r));cohorts.set(r.revision,set)}
+ for(const r of records){const key=cohorts.get(r.revision).size>1?r.revision+'@'+epochOf(r):r.revision;const g=groups[key]??={snapshots:0,diagnostics:0,snapshot_only:0,paired:0,observations:0,attribution:{},reasons:{},ages:{}};
   g.snapshots+=Number(!!r.snapshot);g.diagnostics+=Number(!!r.diagnostics);g.snapshot_only+=Number(!!r.snapshot&&!r.diagnostics);g.paired+=Number(!!r.snapshot&&!!r.diagnostics);g.attribution[r.attribution]=(g.attribution[r.attribution]||0)+1;
   for(const [k,at] of Object.entries(r.observations)){const [source,,cat]=k.split('.');if(scope.source&&scope.source!==source)continue;g.observations++;(g.ages[source+'.'+cat]??=[]).push(gap(at,r.assembled));}
   if(!scope.source||scope.source==='cbsa')for(const reason of Object.values(archiveReasons(r.collection)))g.reasons[reason]=(g.reasons[reason]||0)+1;

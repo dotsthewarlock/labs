@@ -1,3 +1,4 @@
+import {EPOCHS,epochOf,epochName} from './epochs.mjs?v=063';
 import {P,$,T,gap,sum,round,fmt,pct,states,changes,outcomes,cats} from './evidence.mjs?v=031';
 export function node(tag,t){const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e}export function table(target,head,rows){const el=$(target);el.replaceChildren();if(!rows.length){el.append(node('p','No evidence available.'));return}const t=node('table'),h=node('thead'),tr=node('tr');for(const a of head){const c=node('th',a);c.scope='col';tr.append(c)}h.append(tr);t.append(h);const b=node('tbody');for(const row of rows){const r=node('tr');for(const v of row)r.append(node('td',fmt(v)));b.append(r)}t.append(b);el.append(t)}function metric(label,v){const e=node('div');e.className='metric';e.append(node('small',label),node('strong',fmt(v)));return e}
 
@@ -16,10 +17,10 @@ summaryCard('Recorded source attempts',known?fmt(attempts):'—',known?val(round
 $('timingDetail').textContent='Median collection '+val(a.collection_duration_ms.median,' ms')+' (n='+a.collection_duration_ms.n+') · P95 assembly to verification '+val(p.latency_minutes.p95,' min')+' (n='+p.latency_minutes.n+')';
 }
 export function presentAssessment(a,rows){
-const p=a.publication,insufficient=a.captures<12||a.linked_intervals<6,mixed=new Set(rows.map(r=>r.revision)).size>1;
+const p=a.publication,insufficient=a.captures<12||a.linked_intervals<6,mixed=new Set(rows.map(r=>r.revision)).size>1||new Set(rows.map(epochOf)).size>1;
 $('evidencePeriod').textContent=rows.length?rows[0].assembled.slice(0,16).replace('T',' ')+' – '+rows.at(-1).assembled.slice(0,16).replace('T',' ')+' UTC · '+a.captures+' captures · '+a.linked_intervals+' linked intervals':'No selected observation period.';
 $('assessmentStatus').textContent=!a.captures?'No selected evidence':mixed?'Mixed revisions':insufficient?'Limited evidence':'Review evidence';
-$('policyAssessment').textContent=!a.captures?'No captures in scope. Refresh history, reset filters or import evidence.':mixed?'Mixed revisions: descriptive evidence only. Select one revision for assessment.':insufficient?'Insufficient continuous evidence to change polling. Retain current policy.':'Retain current policy: detection delay and comparable-wait availability are not established.';
+$('policyAssessment').textContent=!a.captures?'No captures in scope. Refresh history, reset filters or import evidence.':mixed?'Mixed revisions or epochs: descriptive evidence only. Select one cohort for assessment.':insufficient?'Insufficient continuous evidence to change polling. Retain current policy.':'Retain current policy: detection delay and comparable-wait availability are not established.';
 const items=[],c=a.sources.cbsa,d=a.sources.dwt;
 if(c?.normalization_failures)items.push(['CBSA normalization',c.normalization_failures+'/'+c.fallbacks+' recorded fallbacks followed '+(c.html_first?'primary':'CSV')+' normalization failure; investigate parsing.']);
 if(c?.html_first)items.push(['HTML-first retrieval',c.html_single+'/'+c.html_first+' single-request successes; observed evidence only.']);
@@ -57,7 +58,7 @@ for(const k of cats)matrix.append(make([labels[k],...['cbp','cbsa'].map(s=>{cons
 }
 export function presentScope(a,rows){
 const start=$('from').value,end=$('to').value,revision=$('revision').value,trigger=$('trigger').value,source=$('source').value;
-$('scopeReadout').textContent=(start||end?(start||'Earliest')+' to '+(end||'Latest')+' UTC':'All loaded dates')+' · '+(source?SOURCE_LABEL[source]||source:'All sources')+' · '+(revision?'Revision '+revision.slice(0,12):'All revisions (partitioned)')+' · '+(trigger||'All triggers')+' · '+($('outcome').value||'All outcomes')+' · '+rows.length+' selected captures';
+$('scopeReadout').textContent=(start||end?(start||'Earliest')+' to '+(end||'Latest')+' UTC':'All loaded dates')+' · '+(source?SOURCE_LABEL[source]||source:'All sources')+' · '+(revision?'Revision '+revision.slice(0,12):'All revisions (partitioned)')+' · '+(trigger||'All triggers')+' · '+($('outcome').value||'All outcomes')+' · '+($('epochSelect').value||'All epochs')+' · '+rows.length+' selected captures';
 }
 export function presentCadenceTarget(a,rows){
 const targets=[...new Set(rows.map(r=>r.target).filter(v=>v!==null))].sort((x,y)=>x-y);
@@ -68,7 +69,7 @@ function svgEl(tag,attrs,text){const e=document.createElementNS('http://www.w3.o
 export function presentCadence(a,rows){
 const target=$('cadenceChart');target.replaceChildren();const samples=a.timeline.filter(x=>x.linked_gap!==null);
 $('cadenceNote').textContent=samples.length?'Median '+val(a.capture_interval_minutes.median,' min')+' · P95 '+val(a.capture_interval_minutes.p95,' min')+' · '+samples.length+' linked intervals · '+a.unlinked_intervals+' unlinked transitions':'No linked intervals in the selected evidence.';
-if(!samples.length){target.append(node('p','No cadence chart available.'));return}
+const markers=EPOCHS.filter(e=>e.status==='verified'&&a.timeline.length&&Date.parse(e.start)<=Date.parse(a.timeline.at(-1).assembled)&&(Date.parse(e.start)>=Date.parse(a.timeline[0].assembled)||a.timeline.some(r=>r.run===e.run&&epochOf(r)===e.id)));if(!samples.length){target.append(node('p','No cadence chart available.'));for(const e of markers)target.append(node('p',e.id+' · '+e.label+' · '+e.start));return}
 const svg=svgEl('svg',{viewBox:'0 0 360 190',role:'img','aria-label':'Collection cadence in minutes over UTC time; dashed marks show the recorded target for linked intervals. '+$('cadenceNote').textContent});
 const t0=Date.parse(a.timeline[0].assembled),t1=Date.parse(a.timeline.at(-1).assembled),targets=rows.map(r=>r.target).filter(v=>v!==null),max=Math.max(10,...targets,...samples.map(x=>x.linked_gap)),top=14,bottom=150,left=44,right=350;
 const px=t=>left+(right-left)*(Date.parse(t)-t0)/Math.max(1,t1-t0),py=v=>bottom-(bottom-top)*v/max;
@@ -78,9 +79,10 @@ for(const [i,r] of a.timeline.entries()){if(r.linked_gap===null){previous=null;p
 if(previous)svg.append(svgEl('line',{x1:previous[0],y1:previous[1],x2:p[0],y2:p[1],class:'chartLine'}));
 if(tv!==null){const y=py(tv);if(previous&&priorTarget===tv)svg.append(svgEl('line',{x1:previous[0],x2:p[0],y1:y,y2:y,class:'chartTarget'}));else svg.append(svgEl('line',{x1:Math.max(left,p[0]-5),x2:Math.min(right,p[0]+5),y1:y,y2:y,class:'chartTarget'}))}
 svg.append(svgEl('circle',{cx:p[0],cy:p[1],r:2.5,class:'chartPoint'}));previous=p;priorTarget=tv}
+for(const e of markers){const x=Math.max(left,Math.min(right,px(e.start)));const line=svgEl('line',{x1:x,x2:x,y1:top,y2:bottom,class:'chartEpoch','data-epoch':e.id});line.append(svgEl('title',{},e.id+' · '+e.label+' · '+e.start));svg.append(line)}
 const tick=t=>t.slice(5,16).replace('T',' ');
 svg.append(svgEl('text',{x:left,y:175,class:'chartText'},tick(a.timeline[0].assembled)),svgEl('text',{x:right,y:175,'text-anchor':'end',class:'chartText'},tick(a.timeline.at(-1).assembled)));target.append(svg);
-target.append(node('small','UTC · solid: observed linked intervals · dashed: recorded target where known.'))
+target.append(node('small','UTC · solid: observed linked intervals · dashed: recorded target · vertical: epoch boundary.'));for(const e of markers)target.append(node('p',e.id+' · '+e.label+' · '+e.start))
 }
 function presentFreshnessGroup(a,element,ids){
 const target=$(element);target.replaceChildren();const rows=Object.entries(a.sources).filter(([s])=>ids.includes(s));const max=Math.max(1,...rows.map(([,x])=>x.age_max.max||0));
