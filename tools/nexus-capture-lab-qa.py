@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=070',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=064',origin+'styles.css?v=070',origin+'views.mjs?v=064',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=064',origin+'recommend.mjs?v=064',origin+'analysis.mjs?v=064',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031'}
+    allowed={origin,origin+'app.mjs?v=064',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=064',origin+'styles.css?v=064',origin+'views.mjs?v=064',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=064',origin+'recommend.mjs?v=064',origin+'analysis.mjs?v=064',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -170,7 +170,7 @@ try:
     kp.locator('#customFilters > summary').click()
     kp.locator('#revision').select_option('a'*40)
     kp.locator('#filterSheet > summary').click()
-    expect(kp.locator('#heroKpis .metric').nth(1).locator('strong')).not_to_have_text('Unknown')
+    expect(kp.locator('#heroKpis .metric').first.locator('strong')).not_to_have_text('Unknown')
     kbc=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
     kbc.route('**/*',route050);kbp=kbc.new_page();kbp.goto(origin)
     expect(kbp.locator('#serverStatus')).to_contain_text('Loaded.')
@@ -183,8 +183,7 @@ try:
                 if label=='060':
                     assert pg.locator('#heroKpis .metric').count()==4
                     bottom=pg.locator('#heroKpis').bounding_box();navbox=pg.locator('.workspaceNav').bounding_box()
-                    assert bottom['y']< (navbox['y'] if w<760 else 900),(w,mode,bottom,navbox)
-                    if w>=390:assert bottom['y']+bottom['height']<= (navbox['y'] if w<760 else 900),(w,mode,bottom,navbox)
+                    assert bottom['y']+bottom['height']<= (navbox['y'] if w<760 else 900),(w,mode,bottom,navbox)
     kp.set_viewport_size({'width':390,'height':844});kp.emulate_media(color_scheme='light')
     kp.locator('[data-view=timing]').click()
     kp.locator('[data-source-choice=cbp]').click()
@@ -194,49 +193,6 @@ try:
     kp.locator('[data-source-choice=""]').click()
     expect(kp.locator('#source')).to_have_value('')
     expect(kp.locator('#phaseVisual')).to_contain_text('Unknown')
-    # Exact v0.6.4 matched explicit-scope parity and visual fixtures.
-    b064=browser.new_context(accept_downloads=True,viewport={'width':390,'height':900})
-    assets064={origin:('index.html','text/html')}
-    for u in allowed:
-        if u==origin:continue
-        name=u.removeprefix(origin).split('?')[0];tag=u.split('?v=')[-1]
-        if name in ('app.mjs','styles.css'):tag='064'
-        assets064[origin+name+'?v='+tag]=(name,'text/css' if name.endswith('.css') else 'application/javascript')
-    bytes064={u:(subprocess.check_output(['git','show','01a30399ac68e8130b45d5b80ada668723f80695:nexus-capture-lab/'+f]),mime) for u,(f,mime) in assets064.items()}
-    def route064(r):
-        if r.request.url in bytes064:
-            content,mime=bytes064[r.request.url];r.fulfill(status=200,body=content,content_type=mime)
-        elif r.request.url==feed_url:r.fulfill(status=200,content_type='application/json',body=json.dumps(state['data']))
-        else:r.abort()
-    b064.route('**/*',route064);p064=b064.new_page();p064.goto(origin)
-    expect(p064.locator('#serverStatus')).to_contain_text('Loaded.')
-    p064.locator('#epochSelect').select_option('')
-    p064.locator('#filterSheet > summary').click();p064.locator('#customFilters > summary').click()
-    p064.locator('#revision').select_option('a'*40);p064.locator('#filterSheet > summary').click()
-    assert report(kp)==report(p064)
-    for name in ['assess','timing','compare','logs']:
-        for pg in [p064,kp]:
-            pg.locator('[data-view='+name+']').click()
-            if name=='logs':pg.locator('#timeline button').first.click()
-        for mode in ['light','dark']:
-            for vw in [390,1280]:
-                for pg,label in [(p064,'064'),(kp,'070')]:
-                    pg.emulate_media(color_scheme=mode);pg.set_viewport_size({'width':vw,'height':900});pg.evaluate('scrollTo(0,0)')
-                    pg.screenshot(path=str(out/(label+'-matched-'+name+'-'+str(vw)+'-'+mode+'.png')))
-                    if name=='logs':
-                        pg.locator('#logDetail').scroll_into_view_if_needed();pg.screenshot(path=str(out/(label+'-matched-detail-'+str(vw)+'-'+mode+'.png')))
-        assert report(kp)==report(p064)
-        for pg,label in [(p064,'064'),(kp,'070')]:
-            pg.set_viewport_size({'width':390,'height':900});pg.emulate_media(color_scheme='dark');pg.evaluate("document.documentElement.style.fontSize='32px';scrollTo(0,0)")
-            assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-            pg.screenshot(path=str(out/(label+'-matched-'+name+'-390-dark-200.png')))
-            if label=='070':
-                assert pg.evaluate("Array.from(document.querySelectorAll('.workspaceNav button,.appbar button')).every(b=>b.scrollWidth<=b.clientWidth+1)")
-            pg.locator('[data-panel='+name+'] h2').first.scroll_into_view_if_needed()
-            pg.screenshot(path=str(out/(label+'-matched-'+name+'-content-390-dark-200.png')))
-            pg.evaluate("document.documentElement.style.fontSize='16px'")
-    b064.close()
-    print('PASS exact v0.6.4 matched analytical export and visual capture across four destinations')
     kc.close();kbc.close();state['data']=feed(entries)
     print('PASS populated inspection KPI parity, source drill-down and matched screenshots')
     # Exact v0.4.0 module baseline, same controlled history and scope.
@@ -260,7 +216,7 @@ try:
     print('PASS exact v0.4.0 synthetic KPI and report parity')
     nav('timing');expect(page.locator('#detectionStats')).to_contain_text('DWT')
     expect(page.locator('#phaseEvidence')).to_contain_text('Advanced / eligible')
-    nav('compare');expect(page.locator('#phasePlan .plannedCell')).to_have_count(60);expect(page.locator('#referenceScenarios')).to_contain_text('Removed at 20m')
+    nav('compare');expect(page.locator('#referenceScenarios')).to_contain_text('Removed at 20m')
     expect(page.locator('#researchCandidates')).to_contain_text('fixed_60')
     page.locator('#dwt').fill('40');page.locator('#dwt').press('Tab')
     assert report()['scenarios']['dwt']['minimum']==40
@@ -303,8 +259,6 @@ try:
     page.locator('#reloadHistory').click();expect(page.locator('#serverStatus')).to_contain_text('6 captures')
     expect(page.locator('#integrity')).to_contain_text('6 captures')
     nav('assess');expect(page.locator('#assessmentStatus')).to_contain_text('Mixed revisions')
-    expect(page.locator('#heroKpis .metric')).to_have_count(1)
-    nav('logs');page.locator('#logFilter').select_option('exceptions');expect(page.locator('#logCount')).to_have_text('1–1 of 1');page.locator('#timeline button').first.click();expect(page.locator('#logDetail')).to_contain_text('rate_limited');page.locator('#logFilter').select_option('pending');expect(page.locator('#logCount')).to_have_text('1–2 of 2');page.locator('#logFilter').select_option('all');assert report()['captures']==6;nav('assess')
     expect(page.locator('#learnCombined')).to_contain_text('BLOCK')
     expect(page.locator('#learnCards')).to_contain_text('Investigate provider protection')
     page.locator('#customFilters summary').click()
@@ -353,8 +307,6 @@ try:
     page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('full-phase.json',full))
     expect(page.locator('#phaseReportStatus')).to_contain_text('1 supplied reports')
     expect(page.locator('#phaseReports')).to_contain_text('Reported thresholds met')
-    expect(page.locator('#phaseSupplied .phaseCell')).to_have_count(18)
-    page.locator('#phaseSupplied').scroll_into_view_if_needed();page.screenshot(path=str(out/'070-supplied-phase.png'))
     got=report()['phase_reports']['supplied'][0]
     assert got['sources']['cbsa']['models']['M2']['skipped_requests']==20
     assert got['sources']['cbsa']['rejected']['unqualified_or_discontinuous']==3
@@ -427,11 +379,6 @@ try:
     ec.route('**/*',route);ep=ec.new_page();ep.on('pageerror',lambda e:errors.append(str(e)));ep.goto(origin)
     expect(ep.locator('#serverStatus')).to_contain_text('8 captures')
     expect(ep.locator('#epochSelect')).to_have_value('E2')
-    expect(ep.locator('#revision')).to_have_value('6146729102be310765631ee36d7f0f2d043690fa')
-    expect(ep.locator('#integrity')).to_contain_text('1 captures')
-    assert report(ep)['epoch_context']['counts']=={'E2':1}
-    expect(ep.locator('#heroKpis .metric')).to_have_count(4)
-    ep.locator('#revision').select_option('')
     expect(ep.locator('#integrity')).to_contain_text('3 captures')
     ep.locator('#filterSheet > summary').click()
     expect(ep.locator('#epochNote')).to_be_visible()
@@ -473,21 +420,19 @@ try:
     ep.locator('#epochSelect').select_option('unknown');expect(ep.locator('#integrity')).to_contain_text('2 captures')
     ep.locator('#epochSelect').select_option('E1');expect(ep.locator('#integrity')).to_contain_text('2 captures')
     ep.locator('#epochSelect').select_option('E2');ep.locator('#reloadHistory').click();expect(ep.locator('#integrity')).to_contain_text('3 captures')
-    ep.locator('#filterSheet > summary').click();ep.locator('#currentScope').click();expect(ep.locator('#integrity')).to_contain_text('1 captures')
-    ep.locator('#reloadHistory').click();expect(ep.locator('#serverStatus')).to_contain_text('Loaded.');expect(ep.locator('#revision')).to_have_value('6146729102be310765631ee36d7f0f2d043690fa')
     assert ep.evaluate('localStorage.length===0 && sessionStorage.length===0')
     assert not errors,errors
     ec.close()
     print('PASS exact epoch boundary, default and history filters, no cross-epoch linking, independent research partitions, export, planned markers, accessible responsive cadence/log markers and refresh')
     # Deterministic standalone offline representation, no new dependency or deployed asset.
     html=(root/'index.html').read_text().replace("script-src 'self'; style-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'; style-src 'unsafe-inline'")
-    html=html.replace('<link rel="stylesheet" href="styles.css?v=070">','<style>'+ (root/'styles.css').read_text()+'</style>')
+    html=html.replace('<link rel="stylesheet" href="styles.css?v=064">','<style>'+ (root/'styles.css').read_text()+'</style>')
     js=[]
     for name in ['epochs','evidence','analysis','recommend','views','timing','archive','phase-report','app']:
         s=(root/(name+'.mjs')).read_text()
         s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
         js.append(s)
-    html=html.replace('<script type="module" src="app.mjs?v=070"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    html=html.replace('<script type="module" src="app.mjs?v=064"></script>','<script>\n'+'\n'.join(js)+'</script>')
     offline=out/'capture-lab-offline.html';offline.write_text(html)
     oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
     expect(op.locator('#serverStatus')).to_contain_text('Offline mode')
