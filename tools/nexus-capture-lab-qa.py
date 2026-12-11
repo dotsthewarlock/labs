@@ -13,8 +13,9 @@ NOW=datetime.now(timezone.utc).replace(microsecond=0)-timedelta(hours=2)
 # Keep legacy parity fixtures within one epoch; the dedicated boundary fixture
 # below intentionally crosses the actual marker.
 RECOVERY_BOUNDARY=datetime(2026,12,10,17,31,14,tzinfo=timezone.utc)
-if NOW<=RECOVERY_BOUNDARY<=NOW+timedelta(minutes=120):
-    NOW=RECOVERY_BOUNDARY-timedelta(hours=3)
+E2_BOUNDARY=datetime(2026,12,11,3,52,31,tzinfo=timezone.utc)
+for boundary in [RECOVERY_BOUNDARY,E2_BOUNDARY]:
+    if NOW<=boundary<=NOW+timedelta(minutes=120):NOW=boundary-timedelta(hours=3)
 def stamp(i,step=20):return (NOW+timedelta(minutes=i*step)).isoformat().replace('+00:00','Z')
 def row(i,step=20,revision='a'*40):
     change='unknown' if i==0 else 'advanced' if i%2 else 'unchanged'
@@ -35,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=063',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=063',origin+'styles.css?v=063',origin+'views.mjs?v=063',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=063',origin+'recommend.mjs?v=063',origin+'analysis.mjs?v=063',origin+'epochs.mjs?v=063',origin+'evidence.mjs?v=031'}
+    allowed={origin,origin+'app.mjs?v=064',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=064',origin+'styles.css?v=064',origin+'views.mjs?v=064',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=064',origin+'recommend.mjs?v=064',origin+'analysis.mjs?v=064',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -49,9 +50,9 @@ try:
     start=time.perf_counter();assert page.goto(origin).status==200
     expect(page.locator('#serverStatus')).to_contain_text('Loaded.')
     metrics['candidate_initial_ms']=round((time.perf_counter()-start)*1000,2)
-    expect(page.locator('#epochSelect')).to_have_value('E1')
+    expect(page.locator('#epochSelect')).to_have_value('E2')
     expect(page.locator('#integrity')).to_contain_text('0 captures')
-    expect(page.locator('#epochSelect option[value=E2]')).to_be_disabled()
+    expect(page.locator('#epochSelect option[value=E2]')).to_be_enabled()
     expect(page.locator('#epochSelect option[value=E3]')).to_be_disabled()
     assert not errors,errors
     def nav(name):
@@ -364,28 +365,30 @@ try:
     # Exact boundary, deliberately same-revision pre/post rows, unknown future
     # revisions and planned markers. This context tests the new default itself.
     mark_rev='fcaac36560b7e38744b16c91e89a6e9d61248be0'
-    times=['2026-12-10T17:20:00Z','2026-12-10T17:31:18Z','2026-12-10T17:51:30Z','2026-12-10T18:12:30Z']
-    ids=['48600000000','48605106685','48609315524','48613535689']
+    times=['2026-12-10T17:20:00Z','2026-12-10T17:31:18Z','2026-12-10T17:51:30Z','2026-12-10T18:12:30Z','2026-12-11T03:52:33Z','2026-12-11T04:05:40Z','2026-12-11T05:30:00Z','2026-12-11T05:43:00Z']
+    ids=['48600000000','48605106685','48609315524','48613535689','48709013199','48710610284','48720000000','48720000001']
+    revisions=[mark_rev]*3+['c'*40,'08572e549a5aab2d40948bed0c9b42c76c6bfd14','08572e549a5aab2d40948bed0c9b42c76c6bfd14','6146729102be310765631ee36d7f0f2d043690fa','c'*40]
     cross=[]
     for i,t in enumerate(times):
-        c=row(i,revision=mark_rev if i<3 else 'c'*40)
+        c=row(i,revision=revisions[i])
         c.update(run_id=ids[i],assembled_at=t,previous_snapshot_at=times[i-1] if i else None)
         c['sources']['dwt']['retrieved_at']=t
         cross.append(entry(c))
     state['data']=feed(cross)
     ec=browser.new_context(accept_downloads=True,viewport={'width':390,'height':844})
     ec.route('**/*',route);ep=ec.new_page();ep.on('pageerror',lambda e:errors.append(str(e)));ep.goto(origin)
-    expect(ep.locator('#serverStatus')).to_contain_text('4 captures')
-    expect(ep.locator('#epochSelect')).to_have_value('E1')
-    expect(ep.locator('#integrity')).to_contain_text('2 captures')
+    expect(ep.locator('#serverStatus')).to_contain_text('8 captures')
+    expect(ep.locator('#epochSelect')).to_have_value('E2')
+    expect(ep.locator('#integrity')).to_contain_text('3 captures')
     ep.locator('#filterSheet > summary').click()
     expect(ep.locator('#epochNote')).to_be_visible()
-    expect(ep.locator('#epochNote')).to_contain_text('48605106685')
+    expect(ep.locator('#epochNote')).to_contain_text('48709013199')
     ep.locator('#filterSheet > summary').click()
-    cur=report(ep);assert cur['captures']==2 and cur['linked_intervals']==1
-    assert cur['epoch_context']['counts']=={'E1':2}
-    assert cur['epoch_context']['markers'][2]['status']=='planned'
-    assert cur['epoch_context']['markers'][2]['start'] is None
+    cur=report(ep);assert cur['captures']==3 and cur['linked_intervals']==1
+    assert cur['epoch_context']['counts']=={'E2':3}
+    assert cur['epoch_context']['markers'][2]['status']=='verified'
+    assert cur['epoch_context']['markers'][3]['start'] is None
+    assert len(cur['research']['partitions'])==2
     # Epoch control fits and is readable above workspace, including at 200%.
     for mode in ['light','dark']:
         ep.emulate_media(color_scheme=mode)
@@ -397,36 +400,39 @@ try:
                 assert ep.locator('#epochSelect').bounding_box()['height']>=44
             ep.evaluate("document.documentElement.style.fontSize='16px'")
             ep.evaluate('scrollTo(0,0)')
-            ep.screenshot(path=str(out/('063-epoch-'+str(w)+'-'+mode+'.png')))
+            ep.screenshot(path=str(out/('064-epoch-'+str(w)+'-'+mode+'.png')))
     ep.locator('#epochSelect').select_option('')
-    all_epochs=report(ep);assert all_epochs['captures']==4 and all_epochs['linked_intervals']==1 and all_epochs['unlinked_intervals']==2
-    assert len(all_epochs['research']['partitions'])==3 and all_epochs['epoch_context']['counts']=={'E0':1,'E1':2,'unknown':1}
+    all_epochs=report(ep);assert all_epochs['captures']==8 and all_epochs['linked_intervals']==2 and all_epochs['unlinked_intervals']==5
+    assert len(all_epochs['research']['partitions'])==5 and all_epochs['epoch_context']['counts']=={'E0':1,'E1':2,'E2':3,'unknown':2}
     assert all_epochs['research']['decision']=='HOLD'
     ep.locator('[data-view=timing]').click()
     expect(ep.locator('#cadenceChart [data-epoch=E1]')).to_have_count(1)
+    expect(ep.locator('#cadenceChart [data-epoch=E2]')).to_have_count(1)
     ep.locator('#cadenceChart').scroll_into_view_if_needed()
-    ep.screenshot(path=str(out/'063-epoch-chart.png'))
+    ep.screenshot(path=str(out/'064-epoch-chart.png'))
     ep.locator('[data-view=logs]').click()
-    expect(ep.locator('#timeline .epochMarker')).to_contain_text('Recovery baseline begins')
+    expect(ep.locator('#timeline .epochMarker',has_text='Recovery baseline begins')).to_have_count(1)
+    expect(ep.locator('#timeline .epochMarker',has_text='Consolidated operation begins')).to_have_count(1)
     ep.locator('#timeline button',has_text='48605106685').click()
     expect(ep.locator('#logDetail')).to_contain_text('E1 · Recovery baseline')
-    ep.screenshot(path=str(out/'063-epoch-log.png'))
+    ep.screenshot(path=str(out/'064-epoch-log.png'))
     ep.locator('#epochSelect').select_option('E0');expect(ep.locator('#integrity')).to_contain_text('1 captures')
-    ep.locator('#epochSelect').select_option('unknown');expect(ep.locator('#integrity')).to_contain_text('1 captures')
-    ep.locator('#epochSelect').select_option('E1');ep.locator('#reloadHistory').click();expect(ep.locator('#integrity')).to_contain_text('2 captures')
+    ep.locator('#epochSelect').select_option('unknown');expect(ep.locator('#integrity')).to_contain_text('2 captures')
+    ep.locator('#epochSelect').select_option('E1');expect(ep.locator('#integrity')).to_contain_text('2 captures')
+    ep.locator('#epochSelect').select_option('E2');ep.locator('#reloadHistory').click();expect(ep.locator('#integrity')).to_contain_text('3 captures')
     assert ep.evaluate('localStorage.length===0 && sessionStorage.length===0')
     assert not errors,errors
     ec.close()
     print('PASS exact epoch boundary, default and history filters, no cross-epoch linking, independent research partitions, export, planned markers, accessible responsive cadence/log markers and refresh')
     # Deterministic standalone offline representation, no new dependency or deployed asset.
     html=(root/'index.html').read_text().replace("script-src 'self'; style-src 'self' 'unsafe-inline'","script-src 'unsafe-inline'; style-src 'unsafe-inline'")
-    html=html.replace('<link rel="stylesheet" href="styles.css?v=063">','<style>'+ (root/'styles.css').read_text()+'</style>')
+    html=html.replace('<link rel="stylesheet" href="styles.css?v=064">','<style>'+ (root/'styles.css').read_text()+'</style>')
     js=[]
     for name in ['epochs','evidence','analysis','recommend','views','timing','archive','phase-report','app']:
         s=(root/(name+'.mjs')).read_text()
         s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
         js.append(s)
-    html=html.replace('<script type="module" src="app.mjs?v=063"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    html=html.replace('<script type="module" src="app.mjs?v=064"></script>','<script>\n'+'\n'.join(js)+'</script>')
     offline=out/'capture-lab-offline.html';offline.write_text(html)
     oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
     expect(op.locator('#serverStatus')).to_contain_text('Offline mode')

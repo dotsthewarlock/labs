@@ -9,3 +9,7 @@ Limits: 30 rolling days, max 512 entries / 8 MiB per partition, 6,144 imported a
 ## Evidence epochs (v0.6.3)
 
 `epochs.mjs` is the reviewed, durable boundary manifest. E1 begins at the exact collection-step start of run 48605106685 (2026-12-10T17:31:14Z), published verification matched at 17:31:59Z; the collector revision is pinned. Earlier observations are E0. Later unmatched revisions are unclassified, never assigned to planned E2/E3 by time alone. Add verified markers only after actual operational evidence; preserve prior markers and explicit source/policy identity. Epoch selection filters diagnostics and snapshot-only archive summaries. Linked intervals and research partitions respect both revision and epoch. Export carries the manifest and selected capture identities; imported reports remain supplied, independent evidence. No deletion, persistence or provider access.
+
+## E2 consolidated operation (v0.6.4)
+
+First natural recovery dispatch 48709013199; exact collection-step command 2026-12-11T03:52:31.835Z, verified reservation 16485083183 before provider access, public match 03:53:00.396Z. E2 defaults to the verified phase-inactive collector 08572e549a5aab2d40948bed0c9b42c76c6bfd14. Explicit test/document-only successor 6146729102be310765631ee36d7f0f2d043690fa eligible from the observed production push at 05:17:12Z; comparison and hosted runs 48708734570 and 48719524200 passed. Alias does not join revision-specific analytical intervals. Unknown and pre-effective aliases stay unclassified. E3 remains planned; G8 HOLD.

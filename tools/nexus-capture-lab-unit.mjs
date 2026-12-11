@@ -144,8 +144,8 @@ console.log('PASS endpoint-order historical exact report parity, HTML single-req
 
 import {EPOCHS,CURRENT_EPOCH,epochOf,epochMatches,epochContext} from '../nexus-capture-lab/epochs.mjs';
 import {linked} from '../nexus-capture-lab/analysis.mjs';
-const marker=EPOCHS.find(e=>e.id===CURRENT_EPOCH);
-assert.equal(CURRENT_EPOCH,'E1');assert.equal(marker.run,'48605106685');
+const marker=EPOCHS.find(e=>e.id==='E1'),e2=EPOCHS.find(e=>e.id==='E2');
+assert.equal(CURRENT_EPOCH,'E2');assert.equal(marker.run,'48605106685');assert.equal(e2.run,'48709013199');
 assert(EPOCHS.filter(e=>e.status==='planned').every(e=>e.start===null));
 const past={...r(1),revision:marker.revision,assembled:'2026-12-10T17:31:13.999Z'};
 const current={...r(2),revision:marker.revision,assembled:marker.start,previous:past.assembled};
@@ -162,3 +162,14 @@ const arRows=epRows.map(x=>({...x,observations:{},attribution:'unknown'}));
 assert.equal(archiveSummary({archive:arRows,conflicts:0},[],{epoch:'E1'},new Map()).selected_records,2);
 assert.equal(Object.keys(archiveSummary({archive:arRows,conflicts:0},[],{},new Map()).partitions).length,3);
 console.log('PASS exact UTC recovery boundary, unknown and planned epochs, same-revision separation, archive scope and exported manifest');
+
+const e2a={...r(5),revision:e2.revision,assembled:e2.start,previous:later.assembled};
+const e2b={...r(6),revision:e2.revision,assembled:'2026-12-11T04:05:40.000Z',previous:e2a.assembled};
+const alias={...r(7),revision:e2.aliases[0].revision,assembled:'2026-12-11T05:30:00.000Z',previous:e2b.assembled};
+assert.equal(epochOf({...e2a,assembled:'2026-12-11T03:52:31.834Z'}),'unknown');
+assert.equal(epochOf(e2a),'E2');assert.equal(epochOf(e2b),'E2');assert.equal(epochOf(alias),'E2');
+assert.equal(epochOf({...alias,assembled:'2026-12-11T05:17:11.999Z'}),'unknown');
+assert.equal(epochOf({...later,assembled:e2.start}),'unknown');assert.equal(epochOf({...alias,revision:'d'.repeat(40)}),'unknown');
+assert(!linked(later,e2a));assert(linked(e2a,e2b));assert(!linked(e2b,alias));assert.equal(timingResearch([e2a,e2b,alias],new Map(),['cbp']).partitions.length,2);
+assert.deepEqual(epochContext([e2a,e2b,alias],'E2').counts,{E2:3});assert.equal(archiveSummary({archive:[e2a,e2b,alias].map(x=>({...x,observations:{},attribution:'unknown'})),conflicts:0},[],{epoch:'E2'},new Map()).selected_records,3);
+console.log('PASS E2 verified boundary, effective alias, independent revision partitions and archive selection');

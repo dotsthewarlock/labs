@@ -1,4 +1,4 @@
-import {EPOCHS,epochOf,epochName} from './epochs.mjs?v=063';
+import {EPOCHS,epochOf,epochName} from './epochs.mjs?v=064';
 import {P,$,T,gap,sum,round,fmt,pct,states,changes,outcomes,cats} from './evidence.mjs?v=031';
 export function node(tag,t){const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e}export function table(target,head,rows){const el=$(target);el.replaceChildren();if(!rows.length){el.append(node('p','No evidence available.'));return}const t=node('table'),h=node('thead'),tr=node('tr');for(const a of head){const c=node('th',a);c.scope='col';tr.append(c)}h.append(tr);t.append(h);const b=node('tbody');for(const row of rows){const r=node('tr');for(const v of row)r.append(node('td',fmt(v)));b.append(r)}t.append(b);el.append(t)}function metric(label,v){const e=node('div');e.className='metric';e.append(node('small',label),node('strong',fmt(v)));return e}
 
