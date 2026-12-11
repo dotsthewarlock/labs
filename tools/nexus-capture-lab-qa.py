@@ -230,6 +230,10 @@ try:
             pg.set_viewport_size({'width':390,'height':900});pg.emulate_media(color_scheme='dark');pg.evaluate("document.documentElement.style.fontSize='32px';scrollTo(0,0)")
             assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
             pg.screenshot(path=str(out/(label+'-matched-'+name+'-390-dark-200.png')))
+            if label=='070':
+                assert pg.evaluate("Array.from(document.querySelectorAll('.workspaceNav button,.appbar button')).every(b=>b.scrollWidth<=b.clientWidth+1)")
+            pg.locator('[data-panel='+name+'] h2').first.scroll_into_view_if_needed()
+            pg.screenshot(path=str(out/(label+'-matched-'+name+'-content-390-dark-200.png')))
             pg.evaluate("document.documentElement.style.fontSize='16px'")
     b064.close()
     print('PASS exact v0.6.4 matched analytical export and visual capture across four destinations')
@@ -350,6 +354,7 @@ try:
     expect(page.locator('#phaseReportStatus')).to_contain_text('1 supplied reports')
     expect(page.locator('#phaseReports')).to_contain_text('Reported thresholds met')
     expect(page.locator('#phaseSupplied .phaseCell')).to_have_count(18)
+    page.locator('#phaseSupplied').scroll_into_view_if_needed();page.screenshot(path=str(out/'070-supplied-phase.png'))
     got=report()['phase_reports']['supplied'][0]
     assert got['sources']['cbsa']['models']['M2']['skipped_requests']==20
     assert got['sources']['cbsa']['rejected']['unqualified_or_discontinuous']==3
