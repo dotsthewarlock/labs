@@ -226,6 +226,11 @@ try:
                     if name=='logs':
                         pg.locator('#logDetail').scroll_into_view_if_needed();pg.screenshot(path=str(out/(label+'-matched-detail-'+str(vw)+'-'+mode+'.png')))
         assert report(kp)==report(p064)
+        for pg,label in [(p064,'064'),(kp,'070')]:
+            pg.set_viewport_size({'width':390,'height':900});pg.emulate_media(color_scheme='dark');pg.evaluate("document.documentElement.style.fontSize='32px';scrollTo(0,0)")
+            assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+            pg.screenshot(path=str(out/(label+'-matched-'+name+'-390-dark-200.png')))
+            pg.evaluate("document.documentElement.style.fontSize='16px'")
     b064.close()
     print('PASS exact v0.6.4 matched analytical export and visual capture across four destinations')
     kc.close();kbc.close();state['data']=feed(entries)
@@ -344,6 +349,7 @@ try:
     page.locator('#importOpen').click();page.locator('#files').set_input_files(payload('full-phase.json',full))
     expect(page.locator('#phaseReportStatus')).to_contain_text('1 supplied reports')
     expect(page.locator('#phaseReports')).to_contain_text('Reported thresholds met')
+    expect(page.locator('#phaseSupplied .phaseCell')).to_have_count(18)
     got=report()['phase_reports']['supplied'][0]
     assert got['sources']['cbsa']['models']['M2']['skipped_requests']==20
     assert got['sources']['cbsa']['rejected']['unqualified_or_discontinuous']==3
@@ -419,6 +425,7 @@ try:
     expect(ep.locator('#revision')).to_have_value('6146729102be310765631ee36d7f0f2d043690fa')
     expect(ep.locator('#integrity')).to_contain_text('1 captures')
     assert report(ep)['epoch_context']['counts']=={'E2':1}
+    expect(ep.locator('#heroKpis .metric')).to_have_count(4)
     ep.locator('#revision').select_option('')
     expect(ep.locator('#integrity')).to_contain_text('3 captures')
     ep.locator('#filterSheet > summary').click()

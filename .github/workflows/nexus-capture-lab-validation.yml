@@ -31,7 +31,7 @@ jobs:
           files=list(Path('nexus-capture-lab').iterdir())
           total=sum(p.stat().st_size for p in files if p.is_file())
           print("RUNTIME_BYTES", total)
-          assert total <= 128*1024,total
+          assert total <= 144*1024,total
           PY
       - name: Maintained pinned browser environment
         run: |

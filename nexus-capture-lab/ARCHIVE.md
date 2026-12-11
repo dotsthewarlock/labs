@@ -16,3 +16,5 @@ First natural recovery dispatch 48709013199; exact collection-step command 2026-
 
 ## v0.7.0 workspace
 Current operation selects the reviewed E2 successor. Reset selects all evidence; log exception filters affect display only. Planned phase positions and supplied reports are not live coverage. Ledger/caps/activation HOLD; analytical and export contracts unchanged.
+
+Application-specific size guard: 144 KiB total application directory (including documentation), owner-authorized from 128 KiB for v0.7.0. The guard limits drift, not browser capacity; avoid minification or loss of useful evidence merely to fit. Preserve modular native ES modules and pinned hosted validation. Future TRAJ boundaries: post-workspace acceptance (operational usefulness), G8 readiness (ledger and source limits), E3 day-five freeze and day-seven research evaluation, then evidence-driven release reviews. Distinguish technical constraints, safety gates and adjustable budgets. No additional mandatory audit cycle. See the [Nexus checkpoint](https://github.com/dotsthewarlock/nexus/blob/checkpoint-e2-closeout/CHECKPOINT.md).
