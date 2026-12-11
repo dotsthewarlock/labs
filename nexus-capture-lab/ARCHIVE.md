@@ -13,8 +13,3 @@ Limits: 30 rolling days, max 512 entries / 8 MiB per partition, 6,144 imported a
 ## E2 consolidated operation (v0.6.4)
 
 First natural recovery dispatch 48709013199; exact collection-step command 2026-12-11T03:52:31.835Z, verified reservation 16485083183 before provider access, public match 03:53:00.396Z. E2 defaults to the verified phase-inactive collector 08572e549a5aab2d40948bed0c9b42c76c6bfd14. Explicit test/document-only successor 6146729102be310765631ee36d7f0f2d043690fa eligible from the observed production push at 05:17:12Z; comparison and hosted runs 48708734570 and 48719524200 passed. Alias does not join revision-specific analytical intervals. Unknown and pre-effective aliases stay unclassified. E3 remains planned; G8 HOLD.
-
-## v0.7.0 workspace
-Current operation selects the reviewed E2 successor. Reset selects all evidence; log exception filters affect display only. Planned phase positions and supplied reports are not live coverage. Ledger/caps/activation HOLD; analytical and export contracts unchanged.
-
-Application-specific size guard: 144 KiB total application directory (including documentation), owner-authorized from 128 KiB for v0.7.0. The guard limits drift, not browser capacity; avoid minification or loss of useful evidence merely to fit. Preserve modular native ES modules and pinned hosted validation. Future TRAJ boundaries: post-workspace acceptance (operational usefulness), G8 readiness (ledger and source limits), E3 day-five freeze and day-seven research evaluation, then evidence-driven release reviews. Distinguish technical constraints, safety gates and adjustable budgets. No additional mandatory audit cycle. See the [Nexus checkpoint](https://github.com/dotsthewarlock/nexus/blob/checkpoint-e2-closeout/CHECKPOINT.md).
