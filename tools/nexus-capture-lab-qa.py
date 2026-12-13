@@ -199,9 +199,9 @@ try:
     b064=browser.new_context(accept_downloads=True,viewport={'width':390,'height':900})
     assets064={origin:('index.html','text/html')}
     for u in allowed:
-        if u==origin:continue
+        if u==origin or 'cohorts.mjs' in u:continue
         name=u.removeprefix(origin).split('?')[0];tag=u.split('?v=')[-1]
-        if name in ('app.mjs','styles.css'):tag='064'
+        if name in ('app.mjs','styles.css','views.mjs'):tag='064'
         assets064[origin+name+'?v='+tag]=(name,'text/css' if name.endswith('.css') else 'application/javascript')
     bytes064={u:(subprocess.check_output(['git','show','01a30399ac68e8130b45d5b80ada668723f80695:nexus-capture-lab/'+f]),mime) for u,(f,mime) in assets064.items()}
     def route064(r):
@@ -214,7 +214,7 @@ try:
     p064.locator('#epochSelect').select_option('')
     p064.locator('#filterSheet > summary').click();p064.locator('#customFilters > summary').click()
     p064.locator('#revision').select_option('a'*40);p064.locator('#filterSheet > summary').click()
-    assert report(kp)==report(p064)
+    candidate_report=report(kp);candidate_report.pop('cohorts');assert candidate_report==report(p064)
     for name in ['assess','timing','compare','logs']:
         for pg in [p064,kp]:
             pg.locator('[data-view='+name+']').click()
@@ -226,7 +226,7 @@ try:
                     pg.screenshot(path=str(out/(label+'-matched-'+name+'-'+str(vw)+'-'+mode+'.png')))
                     if name=='logs':
                         pg.locator('#logDetail').scroll_into_view_if_needed();pg.screenshot(path=str(out/(label+'-matched-detail-'+str(vw)+'-'+mode+'.png')))
-        assert report(kp)==report(p064)
+        candidate_report=report(kp);candidate_report.pop('cohorts');assert candidate_report==report(p064)
         for pg,label in [(p064,'064'),(kp,'070')]:
             pg.set_viewport_size({'width':390,'height':900});pg.emulate_media(color_scheme='dark');pg.evaluate("document.documentElement.style.fontSize='32px';scrollTo(0,0)")
             assert pg.evaluate('document.documentElement.scrollWidth<=innerWidth+1')

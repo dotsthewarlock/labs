@@ -186,3 +186,7 @@ const ev=(stage,reason,fields={})=>({...opEvent,stage,reason,...fields});
 const recovered=operationsOutcome([ev('metadata','metadata_timeout'),ev('admission','admitted',{provider_eligible:true}),ev('reservation','reservation_verified',{verified:true,provider_eligible:true}),ev('publication','snapshot_generation_mismatch',{verified:false})]);assert.deepEqual(recovered,{admission:'verified',recovered:true,publication:'unconfirmed'});
 assert.equal(operationsOutcome([ev('admission','minimum_interval')]).admission,'skip');assert.equal(operationsOutcome([ev('metadata','metadata_timeout')]).admission,'unknown');
 console.log('PASS adaptive cohorts, separate revision intervals and bounded operational imports');
+
+const again={...e2b,id:'again',run:'again',assembled:'2026-12-11T05:45:00.000Z',previous:e2a.assembled};
+assert.equal(cohortSummary([e2a,alias,again],new Map(),new Map(),new Set()).cohorts.find(x=>x.revision===e2a.revision).cadence.n,0);
+console.log('PASS no cadence linking across intervening collector revision');
