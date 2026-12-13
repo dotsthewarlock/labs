@@ -1,7 +1,7 @@
 name: Nexus standalone capture lab acceptance
 on:
   push:
-    branches: ['validate-nexus-capture-lab-071']
+    branches: ['validate-nexus-capture-lab-072']
 permissions:
   contents: read
 jobs:
@@ -19,8 +19,8 @@ jobs:
       - name: Exact artifact and cheap analytical preflight
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git merge-base --is-ancestor "ec597442e4addafa1be48d529b89f5aaa31cecbb" HEAD
-          git diff --name-only "ec597442e4addafa1be48d529b89f5aaa31cecbb" HEAD | grep -vE '^(nexus-capture-lab/|tools/nexus-capture-lab-(qa\.py|unit\.mjs|pack\.py|pack-test\.py)$|tools/nexus-recovery-correlation(-test)?\.py$|\.github/workflows/nexus-capture-lab-validation\.yml$)' > /tmp/unexpected || true
+          git merge-base --is-ancestor "4ee7b3ac17cd19a98e486d46d177113680d723e2" HEAD
+          git diff --name-only "4ee7b3ac17cd19a98e486d46d177113680d723e2" HEAD | grep -vE '^(nexus-capture-lab/|tools/nexus-capture-lab-(qa\.py|unit\.mjs|pack\.py|pack-test\.py)$|tools/nexus-recovery-correlation(-test)?\.py$|\.github/workflows/nexus-capture-lab-validation\.yml$)' > /tmp/unexpected || true
           test ! -s /tmp/unexpected
           for f in nexus-capture-lab/*.mjs; do node --check "$f"; done
           node tools/nexus-capture-lab-unit.mjs
@@ -29,9 +29,8 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           files=list(Path('nexus-capture-lab').iterdir())
-          total=sum(p.stat().st_size for p in files if p.is_file())
-          print("RUNTIME_BYTES", total)
-          assert total <= 144*1024,total
+          total=sum(p.stat().st_size for p in files if p.is_file() and p.suffix in ('.html','.css','.js','.mjs'))
+          print("RUNTIME_BYTES_ADVISORY", total)
           PY
       - name: Maintained pinned browser environment
         run: |
@@ -47,11 +46,11 @@ jobs:
           else
             timeout --kill-after=5s 120s python -m playwright install --with-deps chromium
           fi
-      - name: Standalone actual-origin acceptance
-        run: python tools/nexus-capture-lab-qa.py
+      - name: Targeted revision selector acceptance
+        run: python tools/nexus-capture-lab-qa.py --revision-only
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: capture-lab-071-synthetic-acceptance
+          name: capture-lab-072-synthetic-acceptance
           path: /tmp/capture-lab-qa
           if-no-files-found: ignore

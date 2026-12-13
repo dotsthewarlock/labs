@@ -190,3 +190,13 @@ console.log('PASS adaptive cohorts, separate revision intervals and bounded oper
 const again={...e2b,id:'again',run:'again',assembled:'2026-12-11T05:45:00.000Z',previous:e2a.assembled};
 assert.equal(cohortSummary([e2a,alias,again],new Map(),new Map(),new Set()).cohorts.find(x=>x.revision===e2a.revision).cadence.n,0);
 console.log('PASS no cadence linking across intervening collector revision');
+
+import {revisionEntries,easternStamp} from '../nexus-capture-lab/cohorts.mjs';
+assert.equal(easternStamp('2026-12-13T21:00:00Z'),'Dec 13, 2026, 4:00 PM EST');
+assert.equal(easternStamp('2026-07-13T21:00:00Z'),'Jul 13, 2026, 5:00 PM EDT');
+assert.equal(easternStamp('invalid'),null);
+const stampRows=revisionEntries([e2b,e2a,alias],[{revision:'b'.repeat(40),assembled:'2026-12-12T01:00:00.000Z',snapshot:true}],new Map([[parsedOp.key,parsedOp]]));
+assert.deepEqual(stampRows.map(x=>x.kind),['diagnostic','snapshot','capture','capture']);
+assert.equal(stampRows.at(-1).at,e2a.assembled);
+assert.equal(stampRows[2].revision,alias.revision);
+console.log('PASS Eastern EST/EDT, first loaded capture, fallback labels and newest-first revision order');

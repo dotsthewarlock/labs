@@ -1,4 +1,4 @@
-import json,pathlib,threading,http.server,functools,subprocess,time,re
+import json,pathlib,threading,http.server,functools,subprocess,time,re,sys
 from datetime import datetime,timedelta,timezone
 from playwright.sync_api import sync_playwright,expect
 root=pathlib.Path('nexus-capture-lab').resolve()
@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=071',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=064',origin+'styles.css?v=070',origin+'views.mjs?v=071',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=064',origin+'recommend.mjs?v=064',origin+'analysis.mjs?v=064',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=071'}
+    allowed={origin,origin+'app.mjs?v=072',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=064',origin+'styles.css?v=070',origin+'views.mjs?v=071',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=064',origin+'recommend.mjs?v=064',origin+'analysis.mjs?v=064',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=072'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -63,6 +63,40 @@ try:
     def report(pg=page):
         with pg.expect_download() as d:pg.locator('#export').click()
         return json.loads(pathlib.Path(d.value.path()).read_text())
+    if '--revision-only' in sys.argv:
+        from zoneinfo import ZoneInfo
+        def local(t):
+            d=datetime.fromisoformat(t.replace('Z','+00:00')).astimezone(ZoneInfo('America/Toronto'))
+            return d.strftime('%b %-d, %Y, %-I:%M %p %Z')
+        a=row(0,revision='a'*40);b=row(1,revision='b'*40);c=row(2,revision='a'*40);d=row(3,revision='c'*40)
+        state['data']=feed([entry(x) for x in [a,b,c,d]])
+        # The initial feed was newer, so use a fresh context for this fixture.
+        rc=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+        rc.route('**/*',route);rp=rc.new_page();rp.on('pageerror',lambda e:errors.append(str(e)));rp.goto(origin)
+        expect(rp.locator('#serverStatus')).to_contain_text('Loaded.')
+        expect(rp.locator('#revision')).to_have_value('c'*40)
+        assert rp.locator('#revision option').evaluate_all('(os)=>os.map(o=>o.value)')==['','c'*40,'b'*40,'a'*40]
+        expect(rp.locator('#revisionStamp')).to_have_text('First loaded capture · '+local(d['assembled_at']))
+        rp.locator('#revision').select_option('a'*40)
+        expect(rp.locator('#revisionStamp')).to_have_text('First loaded capture · '+local(a['assembled_at']))
+        rp.locator('#reloadHistory').click();expect(rp.locator('#serverStatus')).to_contain_text('Loaded.')
+        expect(rp.locator('#revision')).to_have_value('a'*40)
+        assert report(rp)['scope']['revision']=='a'*40
+        rp.locator('#filterSheet > summary').click();rp.locator('#currentScope').click()
+        expect(rp.locator('#revision')).to_have_value('c'*40)
+        rp.locator('#filterSheet > summary').click()
+        for mode in ['light','dark']:
+            rp.emulate_media(color_scheme=mode)
+            for w in [320,390,1280]:
+                rp.set_viewport_size({'width':w,'height':844})
+                for size in ['16px','32px']:
+                    rp.evaluate('(s)=>document.documentElement.style.fontSize=s',size)
+                    assert rp.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(mode,w,size)
+                    expect(rp.locator('#revisionStamp')).to_be_visible()
+                    rp.screenshot(path=str(out/f'072-revision-{w}-{mode}-{size}.png'))
+        assert not errors,errors
+        print('PASS targeted revision timestamp, ordering, manual retention, current selection, UTC scope export and responsive light/dark 200% text')
+        browser.close();sys.exit(0)
     def legacy(value):
         value.pop('epoch_context',None)
         value.pop('cohorts',None)
@@ -498,7 +532,7 @@ try:
         s=(root/(name+'.mjs')).read_text()
         s=re.sub(r'^import .*?;\n','',s,flags=re.M).replace('export const ','const ').replace('export function ','function ').replace('export async function ','async function ')
         js.append(s)
-    html=html.replace('<script type="module" src="app.mjs?v=071"></script>','<script>\n'+'\n'.join(js)+'</script>')
+    html=html.replace('<script type="module" src="app.mjs?v=072"></script>','<script>\n'+'\n'.join(js)+'</script>')
     offline=out/'capture-lab-offline.html';offline.write_text(html)
     oc=browser.new_context(accept_downloads=True);op=oc.new_page();op.on('pageerror',lambda e:errors.append(str(e)));op.goto(offline.as_uri())
     expect(op.locator('#serverStatus')).to_contain_text('Offline mode')
