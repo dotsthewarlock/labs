@@ -45,21 +45,3 @@ export function cohortSummary(rows,publication,operations,conflicts){
   return {revision:g.revision,epoch:g.epoch,first:times[0]??null,last:times.at(-1)??null,captures:rs.length,capture_ids:rs.map(r=>({run:r.run,attempt:r.attempt,assembled:r.assembled})),operation_runs:g.ops.map(x=>({run:x.events[0].run,attempt:x.events[0].attempt,first:x.events[0].at,last:x.events.at(-1).at,...operationsOutcome(x.events)})),cadence:stats(intervals),publication:{verified:pub.filter(p=>p.verified).length,unconfirmed:pub.filter(p=>!p.verified).length,missing:rs.length-pub.length},operations:{observed:op.length,failed:op.filter(x=>x.admission==='failed').length,skipped:op.filter(x=>x.admission==='skip').length,recovered:op.filter(x=>x.recovered).length,unknown:op.filter(x=>x.admission==='unknown').length,publication_verified:op.filter(x=>x.publication==='verified').length,publication_unconfirmed:op.filter(x=>x.publication==='unconfirmed').length,publication_unknown:op.filter(x=>x.publication==='unknown').length},sources:Object.fromEntries(Object.entries(sources).map(([s,z])=>[s,{samples:z.samples,attempts:z.attempts,known:z.known,age:stats(z.ages)}]))};
  }).sort((a,b)=>(b.last||'').localeCompare(a.last||''))};
 }
-
-const easternClock=new Intl.DateTimeFormat('en-US',{timeZone:'America/Toronto',year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
-export const easternStamp=at=>T(at)?easternClock.format(new Date(at)):null;
-export function revisionEntries(collections,archives,operations){
- const items=new Map(),record=(revision,at,kind)=>{
-  if(!rev(revision)||!T(at))return;
-  const a=items.get(revision)??{revision,capture:null,snapshot:null,diagnostic:null};
-  if(!a[kind]||at<a[kind])a[kind]=at;
-  items.set(revision,a);
- };
- for(const r of collections)record(r.revision,r.assembled,'capture');
- for(const r of archives)if(r.snapshot)record(r.revision,r.assembled,'snapshot');
- for(const x of operations.values()){const e=x.events[0];record(e.revision,e.at,'diagnostic')}
- return [...items.values()].map(a=>{
-  const kind=a.capture?'capture':a.snapshot?'snapshot':'diagnostic';
-  return {revision:a.revision,at:a[kind],kind};
- }).sort((a,b)=>b.at.localeCompare(a.at)||a.revision.localeCompare(b.revision));
-}
