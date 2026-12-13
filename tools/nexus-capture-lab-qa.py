@@ -506,7 +506,7 @@ try:
     op.locator('#importOpen').click();op.locator('#files').set_input_files(payload('row.json',recs[0]));expect(op.locator('#integrity')).to_contain_text('1 captures')
     assert not errors,errors
     page.locator('#reset').click();expect(page.locator('#integrity')).to_contain_text('0 captures');expect(page.locator('#export')).to_be_disabled()
-    expect(page.locator('#learnScope')).to_contain_text('No selected evidence')
+    nav('assess');expect(page.locator('#learnScope')).to_contain_text('No selected evidence')
     metrics['controlled_requests']=len(req);metrics['validation_environment']='same hosted Chromium; synthetic fixtures; one timing sample per measurement'
     (out/'measurements.json').write_text(json.dumps(metrics,indent=2))
     print('PASS v1 summary parity, 4 destinations, phase/censor statistics, report import, navigation and focus, responsive light/dark 200% text, pagination, revision and refresh recovery, 1536/8 MiB bound, session-only privacy, offline packaging')
