@@ -58,7 +58,7 @@ for(const k of cats)matrix.append(make([labels[k],...['cbp','cbsa'].map(s=>{cons
 }
 export function presentScope(a,rows){
 const start=$('from').value,end=$('to').value,revision=$('revision').value,trigger=$('trigger').value,source=$('source').value;
-$('scopeReadout').textContent=(start||end?(start||'Earliest')+' to '+(end||'Latest')+' UTC':'All loaded dates')+' · '+(source?SOURCE_LABEL[source]||source:'All sources')+' · '+(revision?'Revision '+revision.slice(0,12):'All revisions (partitioned)')+' · '+(trigger||'All triggers')+' · '+($('outcome').value||'All outcomes')+' · '+($('epochSelect').value||'All epochs')+' · '+rows.length+' selected captures';
+$('scopeReadout').textContent=(start||end?(start||'Earliest')+' to '+(end||'Latest')+' UTC':'All loaded dates')+' · '+(source?SOURCE_LABEL[source]||source:'All sources')+' · '+(revision?'Revision '+revision.slice(0,12):'All revisions (descriptive totals)')+' · '+(trigger||'All triggers')+' · '+($('outcome').value||'All outcomes')+' · '+($('epochSelect').value||'All epochs')+' · '+rows.length+' selected captures';
 }
 export function presentCadenceTarget(a,rows){
 const targets=[...new Set(rows.map(r=>r.target).filter(v=>v!==null))].sort((x,y)=>x-y);
@@ -80,9 +80,10 @@ if(previous)svg.append(svgEl('line',{x1:previous[0],y1:previous[1],x2:p[0],y2:p[
 if(tv!==null){const y=py(tv);if(previous&&priorTarget===tv)svg.append(svgEl('line',{x1:previous[0],x2:p[0],y1:y,y2:y,class:'chartTarget'}));else svg.append(svgEl('line',{x1:Math.max(left,p[0]-5),x2:Math.min(right,p[0]+5),y1:y,y2:y,class:'chartTarget'}))}
 svg.append(svgEl('circle',{cx:p[0],cy:p[1],r:2.5,class:'chartPoint'}));previous=p;priorTarget=tv}
 for(const e of markers){const x=Math.max(left,Math.min(right,px(e.start)));const line=svgEl('line',{x1:x,x2:x,y1:top,y2:bottom,class:'chartEpoch','data-epoch':e.id});line.append(svgEl('title',{},e.id+' · '+e.label+' · '+e.start));svg.append(line)}
+for(let i=1;i<a.timeline.length;i++){const r=a.timeline[i];if(r.revision===a.timeline[i-1].revision)continue;const x=px(r.assembled),line=svgEl('line',{x1:x,x2:x,y1:top,y2:bottom,class:'chartEpoch','data-revision':r.revision||'unknown'});line.append(svgEl('title',{},'Revision '+(r.revision||'unknown')));svg.append(line)}
 const tick=t=>t.slice(5,16).replace('T',' ');
 svg.append(svgEl('text',{x:left,y:175,class:'chartText'},tick(a.timeline[0].assembled)),svgEl('text',{x:right,y:175,'text-anchor':'end',class:'chartText'},tick(a.timeline.at(-1).assembled)));target.append(svg);
-target.append(node('small','UTC · solid: observed linked intervals · dashed: recorded target · vertical: epoch boundary.'));for(const e of markers)target.append(node('p',e.id+' · '+e.label+' · '+e.start))
+target.append(node('small','UTC · solid: observed linked intervals · dashed: recorded target · vertical: epoch or revision boundary.'));for(const e of markers)target.append(node('p',e.id+' · '+e.label+' · '+e.start))
 }
 function presentFreshnessGroup(a,element,ids){
 const target=$(element);target.replaceChildren();const rows=Object.entries(a.sources).filter(([s])=>ids.includes(s));const max=Math.max(1,...rows.map(([,x])=>x.age_max.max||0));

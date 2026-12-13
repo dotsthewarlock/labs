@@ -173,3 +173,16 @@ assert.equal(epochOf({...later,assembled:e2.start}),'unknown');assert.equal(epoc
 assert(!linked(later,e2a));assert(linked(e2a,e2b));assert(!linked(e2b,alias));assert.equal(timingResearch([e2a,e2b,alias],new Map(),['cbp']).partitions.length,2);
 assert.deepEqual(epochContext([e2a,e2b,alias],'E2').counts,{E2:3});assert.equal(archiveSummary({archive:[e2a,e2b,alias].map(x=>({...x,observations:{},attribution:'unknown'})),conflicts:0},[],{epoch:'E2'},new Map()).selected_records,3);
 console.log('PASS E2 verified boundary, effective alias, independent revision partitions and archive selection');
+
+import {latestObserved,parseOperations,operationsOutcome,cohortSummary} from '../nexus-capture-lab/cohorts.mjs';
+assert.equal(latestObserved([{collection:e2a},{collection:unclassified},{collection:alias}]).revision,alias.revision);
+const opEvent={schema:'nexus-operations-v1',run_id:'900',attempt:'1',revision:'c'.repeat(40),at:'2026-12-13T20:00:00Z',stage:'admission',reason:'metadata_scan_inconsistent',provider_eligible:false,secret:'discard'};
+const opRaw=JSON.stringify(opEvent),parsedOp=parseOperations(opRaw,opRaw.length);
+assert.equal(operationsOutcome(parsedOp.events).admission,'failed');assert(!('secret' in parsedOp.events[0]));
+assert.throws(()=>parseOperations(opRaw+'\n'+JSON.stringify({...opEvent,attempt:'2'}),1000));
+const cohortReport=cohortSummary([e2a,e2b,alias],new Map(),new Map([[parsedOp.key,parsedOp]]),new Set());
+assert.equal(cohortReport.cohorts.length,3);assert.equal(cohortReport.cohorts.find(x=>x.revision===opEvent.revision).operations.failed,1);assert.equal(cohortReport.cohorts.find(x=>x.revision===e2a.revision).cadence.n,1);
+const ev=(stage,reason,fields={})=>({...opEvent,stage,reason,...fields});
+const recovered=operationsOutcome([ev('metadata','metadata_timeout'),ev('admission','admitted',{provider_eligible:true}),ev('reservation','reservation_verified',{verified:true,provider_eligible:true}),ev('publication','snapshot_generation_mismatch',{verified:false})]);assert.deepEqual(recovered,{admission:'verified',recovered:true,publication:'unconfirmed'});
+assert.equal(operationsOutcome([ev('admission','minimum_interval')]).admission,'skip');assert.equal(operationsOutcome([ev('metadata','metadata_timeout')]).admission,'unknown');
+console.log('PASS adaptive cohorts, separate revision intervals and bounded operational imports');
