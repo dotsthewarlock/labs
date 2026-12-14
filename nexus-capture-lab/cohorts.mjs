@@ -1,6 +1,6 @@
 import {publicationSummary} from './evidence-clock.mjs?v=081';
 import {epochOf} from './epochs.mjs?v=080';
-import {linked} from './analysis.mjs?v=081';
+import {linked} from './analysis.mjs?v=082';
 import {T,rev,id,stats,gap} from './evidence.mjs?v=061';
 
 export function latestObserved(feed){

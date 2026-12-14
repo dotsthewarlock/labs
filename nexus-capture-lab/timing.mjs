@@ -1,7 +1,7 @@
 import {basis,evidenceClock,isNative,nativeLifetime} from './evidence-clock.mjs?v=081';
 import {epochOf} from './epochs.mjs?v=080';
 import {gap,round,stats} from './evidence.mjs?v=031';
-import {linked,timing} from './analysis.mjs?v=081';
+import {linked,timing} from './analysis.mjs?v=082';
 const researchSources=['cbp','cbsa','dwt'], researchCats={cbp:['standard','nexus','ready','commercial','fast'],cbsa:['standard','commercial'],dwt:[]};
 const researchNumber=x=>Number.isFinite(x)&&x>=0;
 const researchSum=a=>a.reduce((n,x)=>n+x,0);

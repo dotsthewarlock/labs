@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'evidence-clock.mjs?v=081',origin+'app.mjs?v=081',origin+'native-evidence.mjs?v=081',origin+'intelligence.mjs?v=081',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=081',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=081',origin+'recommend.mjs?v=081',origin+'analysis.mjs?v=081',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=081'}
+    allowed={origin,origin+'comparison-trace.mjs?v=082',origin+'source-evidence.mjs?v=082',origin+'cbp-parser.mjs?v=082',origin+'cbp-parser-common.mjs?v=082',origin+'evidence-clock.mjs?v=081',origin+'app.mjs?v=082',origin+'native-evidence.mjs?v=082',origin+'intelligence.mjs?v=081',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=082',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=082',origin+'recommend.mjs?v=082',origin+'analysis.mjs?v=082',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=082'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -101,6 +101,8 @@ try:
         expect(np.locator('#revision')).to_have_value(revision)
         expect(np.locator('#epochSelect')).to_have_value('N21')
         got=report(np)
+        assert got['diagnostics']['sources']['cbp']['reconciled'] and got['diagnostics']['sources']['cbp']['qualified']==31 and got['diagnostics']['sources']['cbp']['dispositions']['initial_baseline']==1
+        assert got['diagnostics']['native_traces']['included']==32 and got['diagnostics']['sources']['cbp']['advanced']==31
         assert got['captures']==32 and got['linked_intervals']==31 and got['publication']['verified']==0 and got['publication']['missing']==0 and got['publication']['native_commits']==32
         expect(np.locator('#publicationBrief')).to_contain_text('32 native commits recorded')
         expect(np.locator('#publicationBrief')).not_to_contain_text('0/32')
@@ -113,6 +115,18 @@ try:
         assert got['native_evidence']['records']==32 and got['native_evidence']['captures'][0]['origin']=='nexus-n1'
         assert got['native_evidence']['captures'][0]['evidence_sequence']==1 and len(got['native_evidence']['captures'][0]['run'])==13
         assert len(native_requests)<=9
+        np.locator('[data-view=timing]').click();expect(np.locator('#diagnosticSources')).to_contain_text('31/31 qualified advances')
+        np.locator('[data-view=logs]').click();np.locator('#logFilter').select_option('diagnostic:initial_baseline');expect(np.locator('#logCount')).to_have_text('1–1 of 1');np.locator('#timeline button').first.click();expect(np.locator('#logDetail')).to_contain_text('initial baseline');np.locator('#logFilter').select_option('all')
+        import base64,hashlib
+        body=json.dumps([{'port_name':'Detroit','crossing_name':'Ambassador Bridge','date':'12/14/2026','time':'10:00','extra':'unmapped','passenger_vehicle_lanes':{'standard_lanes':{'delay_minutes':'0','operational_status':'Lanes Open','update_time':'At 10:00 am EST','lanes_open':'1'}}}]).encode()
+        ts='2026-12-14T15:00:00Z'
+        meta={'schema':'nexus-cbp-capture-v1','sequence':1,'run':'1797260400000','revision':revision,'parser':'7c0465bda1ee554623bb24add5c2c2aac06f518c:ec10c20277bc2284468de1b21238e6438e0a75c1','bytes':len(body),'capture':'complete','encoding':'base64','fingerprint':hashlib.sha256(body).hexdigest(),'started_at':ts,'received_at':ts,'committed_at':ts,'snapshot_at':ts,'duration_ms':0,'status':200,'headers':{},'transport':'ok','normalized_state':'ok','normalized_retrieved_at':ts}
+        bundle={'schema':'nexus-source-evidence-v1','source':'cbp','entries':[{'meta':meta,'body':base64.b64encode(body).decode(),'normalized':None}],'next_after':1}
+        np.locator('#files').set_input_files({'name':'private-source.json','mimeType':'application/json','buffer':json.dumps(bundle).encode()})
+        expect(np.locator('#status')).to_contain_text('0 rejected')
+        np.locator('[data-view=compare]').click();np.locator('summary').filter(has_text='Private CBP source evidence').click();expect(np.locator('#sourceEvidenceStatus')).to_contain_text('1 private capture records');np.locator('#analyzeSource').click();expect(np.locator('#sourceAnalysis')).to_contain_text('replayed');expect(np.locator('#sourceAnalysis')).to_contain_text('recognized Detroit records');got_private=report(np);assert got_private['diagnostics']['private_source_evidence']['records']==1 and 'body' not in got_private['diagnostics']['selected_source_analysis'];assert base64.b64encode(body).decode() not in json.dumps(got_private)
+        with np.expect_download() as private_download:np.locator('#exportSource').click()
+        assert json.loads(pathlib.Path(private_download.value.path()).read_text())['entries'][0]['body']==base64.b64encode(body).decode()
         fail_native=True
         np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained accepted records')
         assert report(np)['captures']==32
@@ -133,7 +147,7 @@ try:
                     np.evaluate("document.documentElement.style.fontSize='16px';scrollTo(0,0)")
                     if view=='assess':
                         assert np.locator('#heroKpis .metric strong').evaluate_all("es=>es.filter(e=>e.textContent==='Unknown').every(e=>e.getBoundingClientRect().height<=parseFloat(getComputedStyle(e).lineHeight)+1)")
-                    np.screenshot(path=str(out/f'080-{view}-{w}-{mode}.png'))
+                    np.screenshot(path=str(out/f'082-{view}-{w}-{mode}.png'))
         np.locator('[data-view=logs]').click();expect(np.locator('#logOverview')).to_contain_text('0 missing legacy verification')
         np.locator('#logFilter').select_option('pending');expect(np.locator('#logCount')).to_have_text('No captures')
         assert not errors,errors
