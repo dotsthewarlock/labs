@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=080c',origin+'native-evidence.mjs?v=080c',origin+'intelligence.mjs?v=080b',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=080',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=080',origin+'recommend.mjs?v=080',origin+'analysis.mjs?v=080',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=080'}
+    allowed={origin,origin+'evidence-clock.mjs?v=081',origin+'app.mjs?v=081',origin+'native-evidence.mjs?v=081',origin+'intelligence.mjs?v=081',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=081',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=081',origin+'recommend.mjs?v=081',origin+'analysis.mjs?v=081',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=081'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -78,7 +78,7 @@ try:
         NOW=datetime(2026,12,13,10,tzinfo=timezone.utc)
         state['data']=feed([entry(row(i),paired=i<4) for i in range(5)])
         NOW=original_now
-        data=[native(i) for i in range(1,9)]
+        data=[native(i) for i in range(1,33)]
         fail_native=False
         native_requests=[]
         nc=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
@@ -89,7 +89,7 @@ try:
             assert 'authorization' not in r.request.headers and 'cookie' not in r.request.headers
             native_requests.append(u)
             if fail_native:return r.fulfill(status=503,body='unavailable')
-            if u==native_origin+'/status':v={'schema':'nexus-cold-status-v1','sequence':8,'runtime_revision':revision,'mode':'active'}
+            if u==native_origin+'/status':v={'schema':'nexus-cold-status-v1','sequence':32,'runtime_revision':revision,'mode':'active'}
             else:
                 path=urlparse(u);assert path.path=='/evidence'
                 q=parse_qs(path.query);assert q['limit']==['4']
@@ -97,19 +97,25 @@ try:
                 v={'schema':'nexus-n1-evidence-v1','entries':es,'next_after':es[-1]['id'] if es else None}
             r.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps(v))
         nc.route('**/*',native_route);np=nc.new_page();np.on('pageerror',lambda e:errors.append(str(e)));np.goto(origin)
-        expect(np.locator('#serverStatus')).to_contain_text('Native 8 captures')
+        expect(np.locator('#serverStatus')).to_contain_text('Native 32 captures')
         expect(np.locator('#revision')).to_have_value(revision)
         expect(np.locator('#epochSelect')).to_have_value('N21')
         got=report(np)
-        assert got['captures']==8 and got['linked_intervals']==7 and got['publication']['verified']==0
+        assert got['captures']==32 and got['linked_intervals']==31 and got['publication']['verified']==0 and got['publication']['missing']==0 and got['publication']['native_commits']==32
+        expect(np.locator('#publicationBrief')).to_contain_text('32 native commits recorded')
+        expect(np.locator('#publicationBrief')).not_to_contain_text('0/32')
+        expect(np.locator('#availabilityBrief')).to_contain_text('Native commit availability')
+        av=got['research']['partitions'][0]['sources']['cbp']['availability']
+        assert av['basis']=='native_commit' and av['commit_minutes']==341 and av['categories']['standard']['lower_percent']==100 and av['verified_minutes']==0
+        expect(np.locator('#heroKpis')).to_contain_text('100%')
         prof=got['intelligence']['profiles'][0]
-        assert prof['source']=='cbp' and prof['samples']==8 and prof['eligible']==7 and prof['advances']==7
-        assert got['native_evidence']['records']==8 and got['native_evidence']['captures'][0]['origin']=='nexus-n1'
+        assert prof['source']=='cbp' and prof['samples']==32 and prof['eligible']==31 and prof['advances']==31
+        assert got['native_evidence']['records']==32 and got['native_evidence']['captures'][0]['origin']=='nexus-n1'
         assert got['native_evidence']['captures'][0]['evidence_sequence']==1 and len(got['native_evidence']['captures'][0]['run'])==13
         assert len(native_requests)<=9
         fail_native=True
         np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained accepted records')
-        assert report(np)['captures']==8
+        assert report(np)['captures']==32
         expect(np.locator('#feedBrief')).to_contain_text('Native refresh incomplete; retained evidence.')
         fail_native=False
         np.locator('#reloadHistory').click();expect(np.locator('#feedBrief')).to_contain_text('Loaded.')
@@ -128,6 +134,8 @@ try:
                     if view=='assess':
                         assert np.locator('#heroKpis .metric strong').evaluate_all("es=>es.filter(e=>e.textContent==='Unknown').every(e=>e.getBoundingClientRect().height<=parseFloat(getComputedStyle(e).lineHeight)+1)")
                     np.screenshot(path=str(out/f'080-{view}-{w}-{mode}.png'))
+        np.locator('[data-view=logs]').click();expect(np.locator('#logOverview')).to_contain_text('0 missing legacy verification')
+        np.locator('#logFilter').select_option('pending');expect(np.locator('#logCount')).to_have_text('No captures')
         assert not errors,errors
         assert np.evaluate('localStorage.length===0 && sessionStorage.length===0')
         print('PASS native pagination, selected revision, epoch, profiles, export, failure retention, four workspaces responsive and session-only privacy')

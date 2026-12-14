@@ -1,3 +1,4 @@
+import {publicationText} from './evidence-clock.mjs?v=081';
 import {EPOCHS,epochOf,epochName} from './epochs.mjs?v=080';
 import {P,$,T,gap,sum,round,fmt,pct,states,changes,outcomes,cats} from './evidence.mjs?v=031';
 export function node(tag,t){const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e}export function table(target,head,rows){const el=$(target);el.replaceChildren();if(!rows.length){el.append(node('p','No evidence available.'));return}const t=node('table'),h=node('thead'),tr=node('tr');for(const a of head){const c=node('th',a);c.scope='col';tr.append(c)}h.append(tr);t.append(h);const b=node('tbody');for(const row of rows){const r=node('tr');for(const v of row)r.append(node('td',fmt(v)));b.append(r)}t.append(b);el.append(t)}function metric(label,v){const e=node('div');e.className='metric';e.append(node('small',label),node('strong',fmt(v)));return e}
@@ -11,7 +12,7 @@ export function presentOverview(a){
 const p=a.publication,rows=Object.values(a.sources),known=sum(rows.map(x=>x.known_request_samples)),attempts=sum(rows.map(x=>x.attempts)),all=sum(rows.map(x=>x.samples));
 $('metrics').replaceChildren(
 summaryCard('Observed cadence',val(a.capture_interval_minutes.median,' min'),'P95 '+val(a.capture_interval_minutes.p95,' min')+' · '+a.linked_intervals+' linked intervals'),
-summaryCard('Verified publications',a.captures?p.verified+' / '+a.captures:'—','Verified '+p.verified+' · not verified '+(p.paired-p.verified)+' · missing '+p.missing),
+summaryCard(p.native_captures?'Native commits':'Verified publications',p.native_captures?String(p.native_commits):a.captures?p.verified+' / '+a.captures:'—',publicationText(p,a.captures)),
 summaryCard('Linked evidence',a.linked_intervals?val(round(a.linked_minutes/60),' h'):'—',a.captures+' captures · '+a.unlinked_intervals+' unlinked transitions'),
 summaryCard('Recorded source attempts',known?fmt(attempts):'—',known?val(round(attempts/known))+' per known source row · '+known+'/'+all+' rows known':'No request evidence'));
 $('timingDetail').textContent='Median collection '+val(a.collection_duration_ms.median,' ms')+' (n='+a.collection_duration_ms.n+') · P95 assembly to verification '+val(p.latency_minutes.p95,' min')+' (n='+p.latency_minutes.n+')';
@@ -20,7 +21,7 @@ export function presentAssessment(a,rows){
 const p=a.publication,insufficient=a.captures<12||a.linked_intervals<6,mixed=new Set(rows.map(r=>r.revision)).size>1||new Set(rows.map(epochOf)).size>1;
 $('evidencePeriod').textContent=rows.length?rows[0].assembled.slice(0,16).replace('T',' ')+' – '+rows.at(-1).assembled.slice(0,16).replace('T',' ')+' UTC · '+a.captures+' captures · '+a.linked_intervals+' linked intervals':'No selected observation period.';
 $('assessmentStatus').textContent=!a.captures?'No selected evidence':mixed?'Mixed revisions':insufficient?'Limited evidence':'Review evidence';
-$('policyAssessment').textContent=!a.captures?'No captures in scope. Refresh history, reset filters or import evidence.':mixed?'Mixed revisions or epochs: descriptive evidence only. Select one cohort for assessment.':insufficient?'Insufficient continuous evidence to change polling. Retain current policy.':'Retain current policy: detection delay and comparable-wait availability are not established.';
+$('policyAssessment').textContent=!a.captures?'No captures in scope. Refresh history, reset filters or import evidence.':mixed?'Mixed revisions or epochs: descriptive evidence only. Select one cohort for assessment.':insufficient?'Insufficient continuous evidence to change polling. Retain current policy.':'Retain current policy: changed-policy detection delay and availability are not established.';
 const items=[],c=a.sources.cbsa,d=a.sources.dwt;
 if(c?.normalization_failures)items.push(['CBSA normalization',c.normalization_failures+'/'+c.fallbacks+' recorded fallbacks followed '+(c.html_first?'primary':'CSV')+' normalization failure; investigate parsing.']);
 if(c?.html_first)items.push(['HTML-first retrieval',c.html_single+'/'+c.html_first+' single-request successes; observed evidence only.']);
@@ -30,7 +31,7 @@ if(limited.length)items.push(['Inspection coverage',limited.length+'/'+coverage.
 if(d?.age_max.n)items.push(['DWT observation age',ageValue(d.age_max.median)+' median maximum age across '+d.age_max.n+' captures; separate from inspection waits.']);
 const eligible=a.timeline.filter((r,i)=>r.linked_gap!==null&&rows[i].target!==null),over=eligible.filter(r=>r.linked_gap>rows[a.timeline.indexOf(r)].target);
 if(eligible.length)items.push(['Cadence vs recorded target',over.length+'/'+eligible.length+' linked intervals with a recorded target exceed it. This is not proof of missed runs.']);
-if(p.missing||p.paired>p.verified)items.push(['Publication evidence',p.verified+' verified, '+(p.paired-p.verified)+' not verified, '+p.missing+' missing; newest evidence may arrive next run.']);
+if(p.missing||p.paired>p.verified||p.native_delivery?.not_verified||p.native_commit_unknown)items.push(['Delivery evidence',publicationText(p,a.captures)]);
 for(const [s,x] of Object.entries(a.sources))if(x.rate_limited)items.unshift([SOURCE_LABEL[s]+' rate limits',x.rate_limited+' recorded rate-limit outcomes. Review provider limits.']);
 if(a.captures&&!items.length)items.push(['No highlighted exceptions','Review source metrics and the complete findings below; this does not establish operational reliability.']);
 $('priorityFindings').replaceChildren(...items.map(([k,v])=>{const e=node('div');e.className='priorityRow';e.append(node('strong',k),node('span',v));return e}));

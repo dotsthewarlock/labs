@@ -43,3 +43,35 @@ if(process.argv.includes('--live-readonly')){
  assert(rows.every(e=>e.publication===null&&e.collection.origin==='nexus-n1'));
  console.log('PASS LIVE_READ_ONLY two bounded existing endpoint requests; normalized '+rows.length+' records; CORS; no provider or demand snapshot requests');
 }
+
+import {timingResearch} from '../nexus-capture-lab/timing.mjs';
+import {publicationSummary,nativeLifetime,evidenceClock,publicationText} from '../nexus-capture-lab/evidence-clock.mjs';
+import {linked} from '../nexus-capture-lab/analysis.mjs';
+const normalizeEntries=es=>projectNative(new Map(es.map(e=>[e.id,nativeRecord(e)]))).map(e=>({...e.collection,run:e.collection.id,id:e.collection.id+':1',attempt:1}));
+const shift=(t,m)=>new Date(Date.parse(t)+m*60000).toISOString();
+const first=entry(1),second=entry(2);
+first.snapshot.directions.us.ambassador.standard.observation_at=shift(at(1),-11);
+const nativeRows=normalizeEntries([first,second]);
+const availability=rs=>timingResearch(rs,new Map(),['cbp']).partitions[0].sources.cbp.availability;
+let av=availability(nativeRows);
+assert.equal(av.commit_minutes,11);assert.equal(av.verified_minutes,0);assert.equal(av.categories.standard.lower,9);assert.equal(av.categories.standard.upper,9);assert.equal(av.categories.standard.lower_percent,81.82);
+const count=publicationSummary(nativeRows,new Map());
+assert.equal(count.missing,0);assert.equal(count.native_commits,2);assert.equal(count.native_delivery.unmeasured,2);assert(!publicationText(count,2).includes('0/2'));
+const sidecar={revision, snapshot:nativeRows[0].assembled,checked:nativeRows[0].commit_completed,verified:true,latency:0};
+assert.equal(publicationSummary(nativeRows,new Map([[nativeRows[0].id,sidecar]])).native_delivery.verified,1);
+const legacy={...nativeRows[0],id:'legacy',origin:undefined};
+assert.equal(publicationSummary([legacy,...nativeRows],new Map()).missing,1);
+assert.equal(timingResearch([legacy,...nativeRows],new Map(),['cbp']).partitions.length,2);
+let gapRows=normalizeEntries([first,{...second,id:3}]);assert(!linked(...gapRows));assert.equal(availability(gapRows).categories.standard.unknown_minutes,11);
+const broken=structuredClone(nativeRows);broken[1].previous=null;assert.equal(availability(broken).categories.standard.known_minutes,0);
+const x=structuredClone(nativeRows[0]),c=evidenceClock(x);x.sources.cbp.state='cached';assert.deepEqual(nativeLifetime(x,x.sources.cbp,'standard',c,11),[9,9]);
+x.sources.cbp.state='retained';assert.deepEqual(nativeLifetime(x,x.sources.cbp,'standard',c,11),[0,0]);
+x.sources.cbp.state='fetched';x.sources.cbp.native_clocks.standard={timestamps:[at(1)],uncertain:1};assert.equal(nativeLifetime(x,x.sources.cbp,'standard',c,11),null);
+x.sources.cbp.native_clocks.standard={timestamps:[at(1)],uncertain:0};assert.deepEqual(nativeLifetime(x,x.sources.cbp,'standard',c,11),[0,0]);
+x.sources.cbp.native_clocks.standard={timestamps:[at(1),shift(at(1),-11)],uncertain:1};assert.deepEqual(nativeLifetime(x,x.sources.cbp,'standard',c,11),[9,11]);
+x.sources.cbp.retrieved=shift(at(1),-20);assert.deepEqual(nativeLifetime(x,x.sources.cbp,'standard',c,11),[0,0]);
+const many=normalizeEntries(Array.from({length:32},(_,i)=>entry(i+1)));
+assert.equal(publicationSummary(many,new Map()).native_commits,32);
+const model=timingResearch(many,new Map(),['cbp']).partitions[0].sources.cbp.models;
+assert.equal(model.utility_basis,'native_commit');assert.equal(model.candidates[0].known_utility,model.holdout);assert(model.candidates[0].observed_utility_score>0);assert.equal(model.candidates[0].counterfactual_availability,null);
+console.log('PASS 081 native availability reference 9/11=81.82%, native/legacy separation, gaps, cache/retention, uncertainty, freshness expiry, utility and 32-commit denominator');

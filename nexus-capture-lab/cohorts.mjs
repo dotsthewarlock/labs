@@ -1,5 +1,6 @@
+import {publicationSummary} from './evidence-clock.mjs?v=081';
 import {epochOf} from './epochs.mjs?v=080';
-import {linked} from './analysis.mjs?v=080';
+import {linked} from './analysis.mjs?v=081';
 import {T,rev,id,stats,gap} from './evidence.mjs?v=061';
 
 export function latestObserved(feed){
@@ -41,8 +42,9 @@ export function cohortSummary(rows,publication,operations,conflicts){
  return {schema:'nexus-statistical-cohorts-v1',coverage:'Loaded evidence only; operational imports are not a complete workflow census.',conflicts:conflicts.size,cohorts:[...groups.values()].map(g=>{
   const rs=g.rows.sort((a,b)=>a.assembled.localeCompare(b.assembled)),intervals=g.intervals,pub=rs.flatMap(r=>{const p=publication.get(r.id);return p&&gap(r.assembled,p.checked)>=0?[p]:[]}),op=g.ops.map(x=>operationsOutcome(x.events));
   const sources={};for(const r of rs)for(const [s,v] of Object.entries(r.sources)){const z=sources[s]??={samples:0,attempts:0,known:0,ages:[]};z.samples++;if(v.count!==null&&v.count!==undefined){z.known++;z.attempts+=v.count}z.ages.push(v.age?.max??null)}
+  const p=publicationSummary(rs,publication);
   const times=[...rs.map(r=>r.assembled),...g.ops.flatMap(x=>[x.events[0].at,x.events.at(-1).at])].sort();
-  return {revision:g.revision,epoch:g.epoch,first:times[0]??null,last:times.at(-1)??null,captures:rs.length,capture_ids:rs.map(r=>({run:r.run,attempt:r.attempt,assembled:r.assembled})),operation_runs:g.ops.map(x=>({run:x.events[0].run,attempt:x.events[0].attempt,first:x.events[0].at,last:x.events.at(-1).at,...operationsOutcome(x.events)})),cadence:stats(intervals),publication:{verified:pub.filter(p=>p.verified).length,unconfirmed:pub.filter(p=>!p.verified).length,missing:rs.length-pub.length},operations:{observed:op.length,failed:op.filter(x=>x.admission==='failed').length,skipped:op.filter(x=>x.admission==='skip').length,recovered:op.filter(x=>x.recovered).length,unknown:op.filter(x=>x.admission==='unknown').length,publication_verified:op.filter(x=>x.publication==='verified').length,publication_unconfirmed:op.filter(x=>x.publication==='unconfirmed').length,publication_unknown:op.filter(x=>x.publication==='unknown').length},sources:Object.fromEntries(Object.entries(sources).map(([s,z])=>[s,{samples:z.samples,attempts:z.attempts,known:z.known,age:stats(z.ages)}]))};
+  return {revision:g.revision,epoch:g.epoch,first:times[0]??null,last:times.at(-1)??null,captures:rs.length,capture_ids:rs.map(r=>({run:r.run,attempt:r.attempt,assembled:r.assembled})),operation_runs:g.ops.map(x=>({run:x.events[0].run,attempt:x.events[0].attempt,first:x.events[0].at,last:x.events.at(-1).at,...operationsOutcome(x.events)})),cadence:stats(intervals),publication:{verified:p.verified,unconfirmed:p.paired-p.verified,missing:p.missing,...(p.native_captures?{legacy_captures:p.legacy_captures,native_captures:p.native_captures,native_commits:p.native_commits,native_commit_unknown:p.native_commit_unknown,native_delivery:p.native_delivery}:{})},operations:{observed:op.length,failed:op.filter(x=>x.admission==='failed').length,skipped:op.filter(x=>x.admission==='skip').length,recovered:op.filter(x=>x.recovered).length,unknown:op.filter(x=>x.admission==='unknown').length,publication_verified:op.filter(x=>x.publication==='verified').length,publication_unconfirmed:op.filter(x=>x.publication==='unconfirmed').length,publication_unknown:op.filter(x=>x.publication==='unknown').length},sources:Object.fromEntries(Object.entries(sources).map(([s,z])=>[s,{samples:z.samples,attempts:z.attempts,known:z.known,age:stats(z.ages)}]))};
  }).sort((a,b)=>(b.last||'').localeCompare(a.last||''))};
 }
 

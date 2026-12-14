@@ -1,6 +1,6 @@
 import {epochOf} from './epochs.mjs?v=080';
 import {P,pct,gap} from './evidence.mjs?v=031';
-import {linked} from './analysis.mjs?v=080';
+import {linked} from './analysis.mjs?v=081';
 // Only independently validated comparisons can qualify. v1 imports cannot.
 export function resolvePolicy({risk=false,qualified=false,freshness='unknown',requests='unknown',delayPreserved=false}={}){
 if(risk)return 'BLOCK: review provider protection';

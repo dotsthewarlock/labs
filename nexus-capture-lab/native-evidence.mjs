@@ -8,7 +8,7 @@ const age=(a,b)=>{const n=gap(T(a),T(b));return finite(n)?n:null};
 function observations(s,k){
  const m=s.sources[k],out={};
  if(k==='dwt'){for(const [dir,r] of Object.entries(s.supplemental?.dwt||{})){if(!['us','ca'].includes(dir)||!O(r))continue;for(const [c,v] of Object.entries({...r.lane_counts,operator:r.travel_time_category})){if(v!=null&&['car','nexus','truck','operator'].includes(c))out[dir+'.'+c]={at:T(r.observation_at),value:typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&v.length<=80?v:null,status:'reported',cat:c}}}return out}
- const data=s.directions?.[k==='cbp'?'us':'ca'];
+ const data=s.directions?.[k==='cbp'?'us':'ca'];if(!O(data))return null;
  for(const p of ports)for(const cat of categories[k]){const r=data?.[p]?.[cat];if(!O(r))continue;out[p+'.'+cat]={at:T(r.observation_at),value:Number.isInteger(r.minutes)&&r.minutes>=0&&r.minutes<=720?r.minutes:null,status:/^\s*(temporarily\s+)?closed\b/i.test(data?.[p]?.port_status||'')?'closed':['reported','closed','unavailable','not_applicable','missing','invalid','unpublished'].includes(r.status)?r.status:'missing',cat,lanes:Number.isInteger(r.lanes_open)&&r.lanes_open>=0?r.lanes_open:null}}
  return out;
 }
@@ -19,7 +19,7 @@ function source(s,d,k){
  const valid=a.length<=(k==='cbsa'?2:1)&&a.every(x=>outcomes.includes(x.outcome)&&T(x.at));
  const x={state,retrieved_at:T(m.retrieved_at),last_success_at:T(m.last_success_at),min_check_minutes:mins[k],request_count:valid?a.length:null,attempts:valid?a.map(x=>({outcome:x.outcome,duration_ms:null})):[],change:'unknown'};
  if(!['cbp','cbsa','dwt'].includes(k))return {x,observations:null};
- const obs=observations(s,k),all=Object.values(obs),rs=all.filter(r=>r.status==='reported'&&r.value!==null),known=rs.map(r=>age(r.at,s.generated_at)).filter(v=>v!==null);
+ const obs=observations(s,k);if(!obs)return {x,observations:null};const all=Object.values(obs),rs=all.filter(r=>r.status==='reported'&&r.value!==null),known=rs.map(r=>age(r.at,s.generated_at)).filter(v=>v!==null);
  const currentSource=['fetched','cached'].includes(state)&&age(m.retrieved_at,s.generated_at)!==null&&age(m.retrieved_at,s.generated_at)<=20;
  x.observation_age_minutes={n:known.length,min:known.length?Math.min(...known):null,max:known.length?Math.max(...known):null};
  x.timestamped_recent=rs.filter(r=>{const n=age(r.at,s.generated_at);return n!==null&&n<=20}).length;
@@ -36,7 +36,7 @@ export function nativeRecord(e){
 }
 function compare(a,b,k){
  const p=a?.collection,q=b.collection,x=q.sources[k],y=p?.sources[k],u=a?.observed[k],v=b.observed[k];
- if(!x||!y||!u||!v||p.revision!==q.revision||q.previous_snapshot_at!==p.assembled_at||x.state!=='fetched'||!['fetched','cached'].includes(y.state)||!x.attempts.some(a=>a.outcome==='ok'))return;
+ if(!a||!x||!y||!u||!v||b.id!==a.id+1||p.revision!==q.revision||q.previous_snapshot_at!==p.assembled_at||x.state!=='fetched'||!['fetched','cached'].includes(y.state)||!x.attempts.some(a=>a.outcome==='ok'))return;
  const g=gap(y.retrieved_at,x.retrieved_at);if(!(g>0&&g<=40))return;
  const eligible=r=>r.status==='reported'&&r.value!==null&&!!r.at;
  const keys=Object.keys(u).filter(k=>eligible(u[k])),now=Object.keys(v).filter(k=>eligible(v[k]));
@@ -50,6 +50,7 @@ export function projectNative(records){
  const ordered=[...records.values()].sort((a,b)=>a.id-b.id);
  return ordered.map((r,i)=>{const z={...r,collection:JSON.parse(JSON.stringify(r.collection))};for(const k of ['cbp','cbsa','dwt'])compare(ordered[i-1],z,k);
  const c=normalize(z.collection,new TextEncoder().encode(JSON.stringify(z.collection)).length);
+ for(const k of ['cbp','cbsa','dwt']){const x=c.sources[k],observed=r.observed[k];if(!x||!observed)continue;const cats=k==='dwt'?['operator']:categories[k];x.native_clocks={};for(const cat of cats){const entries=Object.values(observed).filter(o=>k==='dwt'||o.cat===cat),valid=entries.filter(o=>o.status==='reported'&&o.value!==null&&o.at&&gap(o.at,c.assembled)>=0);x.native_clocks[cat]={timestamps:valid.map(o=>o.at),uncertain:entries.filter(o=>['invalid','missing'].includes(o.status)||o.status==='reported'&&!valid.includes(o)).length}}}
  return {attempt:1,collection:{...c,origin:'nexus-n1',evidence_sequence:r.id,commit_completed:r.completed},publication:null}});
 }
 export function mergeNative(legacy,native){
