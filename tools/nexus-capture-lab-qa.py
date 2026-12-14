@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=080b',origin+'native-evidence.mjs?v=080b',origin+'intelligence.mjs?v=080b',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=080',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=080',origin+'recommend.mjs?v=080',origin+'analysis.mjs?v=080',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=080'}
+    allowed={origin,origin+'app.mjs?v=080c',origin+'native-evidence.mjs?v=080c',origin+'intelligence.mjs?v=080b',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=080',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=080',origin+'recommend.mjs?v=080',origin+'analysis.mjs?v=080',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=080'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -71,7 +71,7 @@ try:
             t=(datetime(2026,12,14,10,tzinfo=timezone.utc)+timedelta(minutes=i*11)).isoformat().replace('+00:00','Z')
             prev=(datetime(2026,12,14,10,tzinfo=timezone.utc)+timedelta(minutes=(i-1)*11)).isoformat().replace('+00:00','Z') if i>1 else None
             r={'status':'reported','minutes':0,'observation_at':t,'lanes_open':1}
-            return {'id':i,'snapshot':{'schema':'nexus-live-v2','generated_at':t,'collection':{'engine':'nexus-n1','run_id':str(i),'revision':revision,'previous_snapshot_at':prev,'configured_interval_minutes':11},'sources':{'cbp':{'status':'ok','retrieved_at':t}},'directions':{'us':{'ambassador':{'standard':r},'tunnel':{'standard':r}},'ca':{}},'supplemental':{}},'diagnostics':{'schema':'nexus-n1-diagnostics-v1','run_id':str(i),'revision':revision,'trigger':'schedule','started_at':t,'completed_at':t,'duration_ms':1,'attempts':[{'source':'cbp','outcome':'ok','at':t}]}}
+            return {'id':i,'snapshot':{'schema':'nexus-live-v2','generated_at':t,'collection':{'engine':'nexus-n1','run_id':str(int(datetime.fromisoformat(t.replace('Z','+00:00')).timestamp()*1000)),'revision':revision,'previous_snapshot_at':prev,'configured_interval_minutes':11},'sources':{'cbp':{'status':'ok','retrieved_at':t}},'directions':{'us':{'ambassador':{'standard':r},'tunnel':{'standard':r}},'ca':{}},'supplemental':{}},'diagnostics':{'schema':'nexus-n1-diagnostics-v1','run_id':str(int(datetime.fromisoformat(t.replace('Z','+00:00')).timestamp()*1000)),'revision':revision,'trigger':'schedule','started_at':t,'completed_at':t,'duration_ms':1,'attempts':[{'source':'cbp','outcome':'ok','at':t}]}}
         # Fixed cutover ordering: legacy ends before the native activation boundary.
         # Keep this independent of the hosted runner's current date.
         original_now=NOW
@@ -105,6 +105,7 @@ try:
         prof=got['intelligence']['profiles'][0]
         assert prof['source']=='cbp' and prof['samples']==8 and prof['eligible']==7 and prof['advances']==7
         assert got['native_evidence']['records']==8 and got['native_evidence']['captures'][0]['origin']=='nexus-n1'
+        assert got['native_evidence']['captures'][0]['evidence_sequence']==1 and len(got['native_evidence']['captures'][0]['run'])==13
         assert len(native_requests)<=9
         fail_native=True
         np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained accepted records')

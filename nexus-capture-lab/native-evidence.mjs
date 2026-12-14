@@ -29,7 +29,7 @@ function source(s,d,k){
 }
 export function nativeRecord(e){
  const s=e?.snapshot,d=e?.diagnostics,c=s?.collection;
- if(!Number.isSafeInteger(e?.id)||e.id<1||s?.schema!=='nexus-live-v2'||d?.schema!=='nexus-n1-diagnostics-v1'||c?.engine!=='nexus-n1'||id(d.run_id)!==String(e.id)||d.run_id!==c.run_id||!rev(d.revision)||d.revision!==c.revision||!T(s.generated_at)||!T(d.started_at)||!T(d.completed_at)||gap(T(d.started_at),T(s.generated_at))<0||gap(T(s.generated_at),T(d.completed_at))<0||!O(s.sources)||!Array.isArray(d.attempts)||d.attempts.length>10)throw Error('native identity');
+ if(!Number.isSafeInteger(e?.id)||e.id<1||s?.schema!=='nexus-live-v2'||d?.schema!=='nexus-n1-diagnostics-v1'||c?.engine!=='nexus-n1'||!id(d.run_id)||d.run_id!==c.run_id||!rev(d.revision)||d.revision!==c.revision||!T(s.generated_at)||!T(d.started_at)||!T(d.completed_at)||String(Date.parse(d.started_at))!==d.run_id||(e.at!=null&&e.at!==Date.parse(d.completed_at))||gap(T(d.started_at),T(s.generated_at))<0||gap(T(s.generated_at),T(d.completed_at))<0||!O(s.sources)||!Array.isArray(d.attempts)||d.attempts.length>10)throw Error('native identity');
  const collection={schema:'nexus-capture-diagnostics-v1',run_id:d.run_id,revision:d.revision,trigger:d.trigger==='schedule'?'schedule':'other',started_at:T(d.started_at),assembled_at:T(s.generated_at),previous_snapshot_at:T(c.previous_snapshot_at),configured_interval_minutes:c.configured_interval_minutes,duration_ms:d.duration_ms,sources:{}},observed={};
  for(const k of Object.keys(mins)){const z=source(s,d,k);if(z){collection.sources[k]=z.x;observed[k]=z.observations}}
  return {id:e.id,collection,observed,completed:T(d.completed_at)};
@@ -50,7 +50,7 @@ export function projectNative(records){
  const ordered=[...records.values()].sort((a,b)=>a.id-b.id);
  return ordered.map((r,i)=>{const z={...r,collection:JSON.parse(JSON.stringify(r.collection))};for(const k of ['cbp','cbsa','dwt'])compare(ordered[i-1],z,k);
  const c=normalize(z.collection,new TextEncoder().encode(JSON.stringify(z.collection)).length);
- return {attempt:1,collection:{...c,origin:'nexus-n1',commit_completed:r.completed},publication:null}});
+ return {attempt:1,collection:{...c,origin:'nexus-n1',evidence_sequence:r.id,commit_completed:r.completed},publication:null}});
 }
 export function mergeNative(legacy,native){
  const seen=new Set(legacy.map(e=>e.collection.id+':'+e.attempt)),bad=new Set(),rows=[...legacy];let conflicts=0;
