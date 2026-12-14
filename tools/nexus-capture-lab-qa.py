@@ -72,6 +72,12 @@ try:
             prev=(datetime(2026,12,14,10,tzinfo=timezone.utc)+timedelta(minutes=(i-1)*11)).isoformat().replace('+00:00','Z') if i>1 else None
             r={'status':'reported','minutes':0,'observation_at':t,'lanes_open':1}
             return {'id':i,'snapshot':{'schema':'nexus-live-v2','generated_at':t,'collection':{'engine':'nexus-n1','run_id':str(i),'revision':revision,'previous_snapshot_at':prev,'configured_interval_minutes':11},'sources':{'cbp':{'status':'ok','retrieved_at':t}},'directions':{'us':{'ambassador':{'standard':r},'tunnel':{'standard':r}},'ca':{}},'supplemental':{}},'diagnostics':{'schema':'nexus-n1-diagnostics-v1','run_id':str(i),'revision':revision,'trigger':'schedule','started_at':t,'completed_at':t,'duration_ms':1,'attempts':[{'source':'cbp','outcome':'ok','at':t}]}}
+        # Fixed cutover ordering: legacy ends before the native activation boundary.
+        # Keep this independent of the hosted runner's current date.
+        original_now=NOW
+        NOW=datetime(2026,12,13,10,tzinfo=timezone.utc)
+        state['data']=feed([entry(row(i),paired=i<4) for i in range(5)])
+        NOW=original_now
         data=[native(i) for i in range(1,9)]
         fail_native=False
         native_requests=[]
