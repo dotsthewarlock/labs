@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=072a',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=064',origin+'styles.css?v=070',origin+'views.mjs?v=071',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=064',origin+'recommend.mjs?v=064',origin+'analysis.mjs?v=064',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=072'}
+    allowed={origin,origin+'app.mjs?v=080',origin+'native-evidence.mjs?v=080',origin+'intelligence.mjs?v=080',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=064',origin+'styles.css?v=070',origin+'views.mjs?v=071',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=064',origin+'recommend.mjs?v=064',origin+'analysis.mjs?v=064',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=072'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
