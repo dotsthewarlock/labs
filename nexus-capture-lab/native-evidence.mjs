@@ -36,21 +36,21 @@ export function nativeRecord(e){
 }
 function compare(a,b,k){
  const p=a?.collection,q=b.collection,x=q.sources[k],y=p?.sources[k],u=a?.observed[k],v=b.observed[k];
- if(!a||!x||!y||!u||!v||b.id!==a.id+1||p.revision!==q.revision||q.previous_snapshot_at!==p.assembled_at||x.state!=='fetched'||!['fetched','cached'].includes(y.state)||!x.attempts.some(a=>a.outcome==='ok'))return;
- const g=gap(y.retrieved_at,x.retrieved_at);if(!(g>0&&g<=40))return;
+ if(!a)return 'initial_baseline';if(b.id!==a.id+1||p.revision!==q.revision||q.previous_snapshot_at!==p.assembled_at)return 'continuity_gap';if(!x||!y||!u||!v||x.state!=='fetched'||!['fetched','cached'].includes(y.state)||!x.attempts.some(a=>a.outcome==='ok'))return 'source_unavailable';
+ const g=gap(y.retrieved_at,x.retrieved_at);if(!(g>0&&g<=40))return 'comparison_ineligible';
  const eligible=r=>r.status==='reported'&&r.value!==null&&!!r.at;
  const keys=Object.keys(u).filter(k=>eligible(u[k])),now=Object.keys(v).filter(k=>eligible(v[k]));
  const common=keys.filter(k=>Object.hasOwn(v,k)&&eligible(v[k]));
- if(!common.length||common.length!==keys.length||common.length!==now.length)return;
+ if(!common.length||common.length!==keys.length||common.length!==now.length){const missing=[...Object.values(u),...Object.values(v)].some(o=>o.status==='reported'&&o.value!==null&&!o.at);return !common.length&&missing?'clock_invalid':'coverage_changed'}
  const advanced=common.filter(k=>v[k].at>u[k].at).length,regressed=common.filter(k=>v[k].at<u[k].at).length,changed=common.some(k=>v[k].value!==u[k].value||v[k].lanes!==u[k].lanes);
  x.comparison={previous_successful_check_at:y.retrieved_at,gap_minutes:g,matched:common.length,advanced,regressed,missing:0,new:0};
- x.change=regressed?'regressed':advanced?'advanced':changed?'value_only':'unchanged';
+ x.change=regressed?'regressed':advanced?'advanced':changed?'value_only':'unchanged';return regressed?'clock_regressed':advanced?'advanced':changed?'value_only':'unchanged';
 }
 export function projectNative(records){
  const ordered=[...records.values()].sort((a,b)=>a.id-b.id);
- return ordered.map((r,i)=>{const z={...r,collection:JSON.parse(JSON.stringify(r.collection))};for(const k of ['cbp','cbsa','dwt'])compare(ordered[i-1],z,k);
+ return ordered.map((r,i)=>{const z={...r,collection:JSON.parse(JSON.stringify(r.collection))};const reasons={};for(const k of ['cbp','cbsa','dwt'])reasons[k]=compare(ordered[i-1],z,k);
  const c=normalize(z.collection,new TextEncoder().encode(JSON.stringify(z.collection)).length);
- for(const k of ['cbp','cbsa','dwt']){const x=c.sources[k],observed=r.observed[k];if(!x||!observed)continue;const cats=k==='dwt'?['operator']:categories[k];x.native_clocks={};for(const cat of cats){const entries=Object.values(observed).filter(o=>k==='dwt'||o.cat===cat),valid=entries.filter(o=>o.status==='reported'&&o.value!==null&&o.at&&gap(o.at,c.assembled)>=0);x.native_clocks[cat]={timestamps:valid.map(o=>o.at),uncertain:entries.filter(o=>['invalid','missing'].includes(o.status)||o.status==='reported'&&!valid.includes(o)).length}}}
+ for(const k of ['cbp','cbsa','dwt']){const x=c.sources[k],observed=r.observed[k];if(!x)continue;x.native_comparison_reason=reasons[k];if(!observed)continue;x.native_comparison_flags=[...(Object.values(observed).some(o=>o.status==='reported'&&o.value!==null&&!o.at)?['missing_clock']:[]),...(Object.values(observed).some(o=>o.at&&gap(c.assembled,o.at)>0)?['future_clock']:[])];const cats=k==='dwt'?['operator']:categories[k];x.native_clocks={};for(const cat of cats){const entries=Object.values(observed).filter(o=>k==='dwt'||o.cat===cat),valid=entries.filter(o=>o.status==='reported'&&o.value!==null&&o.at&&gap(o.at,c.assembled)>=0);x.native_clocks[cat]={timestamps:valid.map(o=>o.at),uncertain:entries.filter(o=>['invalid','missing'].includes(o.status)||o.status==='reported'&&!valid.includes(o)).length}}}
  return {attempt:1,collection:{...c,origin:'nexus-n1',evidence_sequence:r.id,commit_completed:r.completed},publication:null}});
 }
 export function mergeNative(legacy,native){
