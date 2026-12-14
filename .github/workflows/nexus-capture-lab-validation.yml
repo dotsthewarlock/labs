@@ -1,59 +1,40 @@
-name: Nexus standalone capture lab acceptance
+name: Nexus Capture Lab 0.8.1 exact public delivery
 on:
   push:
-    branches: ['validate-nexus-capture-lab-081']
+    branches: ['verify-nexus-capture-lab-081-delivery']
 permissions:
   contents: read
 jobs:
-  validate:
+  verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 2
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: '6477528f0a7984fb7447f65de67584c4a58e1d79'
           persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: '3.12'
-      - name: Exact artifact and cheap analytical preflight
+      - name: Exact published static runtime identity
         run: |
-          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git merge-base --is-ancestor "408c7512d33de8d795b742c5d8ff129c5bf1e342" HEAD
-          git diff --name-only "408c7512d33de8d795b742c5d8ff129c5bf1e342" HEAD | grep -vE '^(nexus-capture-lab/|tools/nexus-capture-lab-(qa\.py|unit\.mjs|080-unit\.mjs|pack\.py|pack-test\.py)$|tools/nexus-recovery-correlation(-test)?\.py$|\.github/workflows/nexus-capture-lab-validation\.yml$)' > /tmp/unexpected || true
-          test ! -s /tmp/unexpected
-          for f in nexus-capture-lab/*.mjs; do node --check "$f"; done
-          node tools/nexus-capture-lab-unit.mjs
-          node tools/nexus-capture-lab-080-unit.mjs
-          python tools/nexus-capture-lab-pack-test.py
-          python tools/nexus-recovery-correlation-test.py
+          test "$(git rev-parse HEAD)" = "6477528f0a7984fb7447f65de67584c4a58e1d79"
           python - <<'PY'
-          from pathlib import Path
-          files=list(Path('nexus-capture-lab').iterdir())
-          total=sum(p.stat().st_size for p in files if p.is_file() and p.suffix in ('.html','.css','.js','.mjs'))
-          print("RUNTIME_BYTES_ADVISORY", total)
+          import concurrent.futures, hashlib, pathlib, urllib.request
+          root = pathlib.Path('nexus-capture-lab')
+          assets = sorted(p for p in root.iterdir() if p.is_file() and p.suffix in {'.html','.css','.js','.mjs'})
+          assert 1 <= len(assets) <= 32
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          def verify(p):
+              local = p.read_bytes()
+              url = 'https://dotsthewarlock.github.io/labs/nexus-capture-lab/' + p.name + '?verify=6477528f0a7984fb7447f65de67584c4a58e1d79'
+              req = urllib.request.Request(url, headers={'Accept-Encoding':'identity','Cache-Control':'no-cache','User-Agent':'Labs-release-static-verification'})
+              with urllib.request.build_opener(NoRedirect()).open(req, timeout=10) as response:
+                  assert response.status == 200
+                  live = response.read(len(local) + 1)
+              assert live == local, 'Live bytes differ: ' + p.name
+              return p.name + ' ' + hashlib.sha256(live).hexdigest()
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+              for result in pool.map(verify, assets):
+                  print(result)
+          print('PASS EXACT_LIVE_IDENTITY', len(assets), 'static assets; no collector or provider requests')
           PY
-      - name: Maintained pinned browser environment
-        run: |
-          python -m venv /tmp/labs-validate
-          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: pip==26.3
-          /tmp/labs-validate/bin/python -m pip install --only-binary=:all: -r tools/requirements.txt
-          /tmp/labs-validate/bin/python -m pip check
-          echo /tmp/labs-validate/bin >> "$GITHUB_PATH"
-      - name: Bounded headless-only Chromium
-        run: |
-          if timeout --kill-after=5s 90s python -m playwright install --only-shell chromium && python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); b=p.chromium.launch(); assert b.version=="159.0.8154.6"; b.close(); p.stop()'; then
-            echo HEADLESS_ONLY_COMPATIBILITY=pass
-          else
-            timeout --kill-after=5s 120s python -m playwright install --with-deps chromium
-          fi
-      - name: Targeted revision selector acceptance
-        run: python tools/nexus-capture-lab-qa.py --revision-only
-      - name: Native intelligence and responsive workspace acceptance
-        run: python tools/nexus-capture-lab-qa.py --080
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: always()
-        with:
-          name: capture-lab-081-synthetic-acceptance
-          path: /tmp/capture-lab-qa
-          if-no-files-found: ignore
