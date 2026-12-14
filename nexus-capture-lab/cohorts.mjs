@@ -1,5 +1,5 @@
-import {epochOf} from './epochs.mjs?v=064';
-import {linked} from './analysis.mjs?v=064';
+import {epochOf} from './epochs.mjs?v=080';
+import {linked} from './analysis.mjs?v=080';
 import {T,rev,id,stats,gap} from './evidence.mjs?v=061';
 
 export function latestObserved(feed){

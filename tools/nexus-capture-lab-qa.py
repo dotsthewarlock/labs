@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=080',origin+'native-evidence.mjs?v=080',origin+'intelligence.mjs?v=080',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=064',origin+'styles.css?v=070',origin+'views.mjs?v=071',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=064',origin+'recommend.mjs?v=064',origin+'analysis.mjs?v=064',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=072'}
+    allowed={origin,origin+'app.mjs?v=080',origin+'native-evidence.mjs?v=080',origin+'intelligence.mjs?v=080',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=070',origin+'views.mjs?v=080',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=080',origin+'recommend.mjs?v=080',origin+'analysis.mjs?v=080',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=080'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -63,6 +63,63 @@ try:
     def report(pg=page):
         with pg.expect_download() as d:pg.locator('#export').click()
         return json.loads(pathlib.Path(d.value.path()).read_text())
+    if '--080' in sys.argv:
+        from urllib.parse import urlparse,parse_qs
+        native_origin='https://nexus-collector-n1.dotsthewarlock.workers.dev'
+        revision='adb9b778d81300c4a3969721d3cae6d6d51165bf'
+        def native(i):
+            t=(datetime(2026,12,14,10,tzinfo=timezone.utc)+timedelta(minutes=i*11)).isoformat().replace('+00:00','Z')
+            prev=(datetime(2026,12,14,10,tzinfo=timezone.utc)+timedelta(minutes=(i-1)*11)).isoformat().replace('+00:00','Z') if i>1 else None
+            r={'status':'reported','minutes':0,'observation_at':t,'lanes_open':1}
+            return {'id':i,'snapshot':{'schema':'nexus-live-v2','generated_at':t,'collection':{'engine':'nexus-n1','run_id':str(i),'revision':revision,'previous_snapshot_at':prev,'configured_interval_minutes':11},'sources':{'cbp':{'status':'ok','retrieved_at':t}},'directions':{'us':{'ambassador':{'standard':r},'tunnel':{'standard':r}},'ca':{}},'supplemental':{}},'diagnostics':{'schema':'nexus-n1-diagnostics-v1','run_id':str(i),'revision':revision,'trigger':'schedule','started_at':t,'completed_at':t,'duration_ms':1,'attempts':[{'source':'cbp','outcome':'ok','at':t}]}}
+        data=[native(i) for i in range(1,9)]
+        fail_native=False
+        native_requests=[]
+        nc=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
+        def native_route(r):
+            u=r.request.url
+            if u in allowed or u==feed_url:return route(r)
+            assert u.startswith(native_origin+'/'),u
+            assert 'authorization' not in r.request.headers and 'cookie' not in r.request.headers
+            native_requests.append(u)
+            if fail_native:return r.fulfill(status=503,body='unavailable')
+            if u==native_origin+'/status':v={'schema':'nexus-cold-status-v1','sequence':8,'runtime_revision':revision,'mode':'active'}
+            else:
+                path=urlparse(u);assert path.path=='/evidence'
+                q=parse_qs(path.query);assert q['limit']==['4']
+                es=[e for e in data if e['id']>int(q['after'][0])][:4]
+                v={'schema':'nexus-n1-evidence-v1','entries':es,'next_after':es[-1]['id'] if es else None}
+            r.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps(v))
+        nc.route('**/*',native_route);np=nc.new_page();np.on('pageerror',lambda e:errors.append(str(e)));np.goto(origin)
+        expect(np.locator('#serverStatus')).to_contain_text('Native 8 captures')
+        expect(np.locator('#revision')).to_have_value(revision)
+        expect(np.locator('#epochSelect')).to_have_value('N21')
+        got=report(np)
+        assert got['captures']==8 and got['linked_intervals']==7 and got['publication']['verified']==0
+        prof=got['intelligence']['profiles'][0]
+        assert prof['source']=='cbp' and prof['samples']==8 and prof['eligible']==7 and prof['advances']==7
+        assert got['native_evidence']['records']==8 and got['native_evidence']['captures'][0]['origin']=='nexus-n1'
+        assert len(native_requests)<=9
+        fail_native=True
+        np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained accepted records')
+        assert report(np)['captures']==8
+        for mode in ['light','dark']:
+            np.emulate_media(color_scheme=mode)
+            for w in [390,768,1280]:
+                np.set_viewport_size({'width':w,'height':900})
+                for view in ['assess','timing','compare','logs']:
+                    np.locator('[data-view='+view+']').click()
+                    expect(np.locator('[data-panel='+view+']')).to_be_visible()
+                    assert np.locator('[data-panel]:visible').count()==1
+                    for size in ['16px','32px']:
+                        np.evaluate('(s)=>document.documentElement.style.fontSize=s',size)
+                        assert np.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(mode,w,view,size)
+                    np.evaluate("document.documentElement.style.fontSize='16px';scrollTo(0,0)")
+                    np.screenshot(path=str(out/f'080-{view}-{w}-{mode}.png'))
+        assert not errors,errors
+        assert np.evaluate('localStorage.length===0 && sessionStorage.length===0')
+        print('PASS native pagination, selected revision, epoch, profiles, export, failure retention, four workspaces responsive and session-only privacy')
+        browser.close();sys.exit(0)
     if '--revision-only' in sys.argv:
         from zoneinfo import ZoneInfo
         def local(t):

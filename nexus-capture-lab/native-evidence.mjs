@@ -7,9 +7,9 @@ const finite=n=>Number.isFinite(n)&&n>=0;
 const age=(a,b)=>{const n=gap(T(a),T(b));return finite(n)?n:null};
 function observations(s,k){
  const m=s.sources[k],out={};
- if(k==='dwt'){for(const [dir,r] of Object.entries(s.supplemental?.dwt||{})){if(!['us','ca'].includes(dir)||!O(r))continue;for(const [c,v] of Object.entries({...r.lane_counts,operator:r.travel_time_category})){if(v!=null&&['car','nexus','truck','operator'].includes(c))out[dir+'.'+c]={at:T(r.observation_at),value:v,status:'reported',cat:c}}}return out}
+ if(k==='dwt'){for(const [dir,r] of Object.entries(s.supplemental?.dwt||{})){if(!['us','ca'].includes(dir)||!O(r))continue;for(const [c,v] of Object.entries({...r.lane_counts,operator:r.travel_time_category})){if(v!=null&&['car','nexus','truck','operator'].includes(c))out[dir+'.'+c]={at:T(r.observation_at),value:typeof v==='number'&&Number.isFinite(v)?v:typeof v==='string'&&v.length<=80?v:null,status:'reported',cat:c}}}return out}
  const data=s.directions?.[k==='cbp'?'us':'ca'];
- for(const p of ports)for(const cat of categories[k]){const r=data?.[p]?.[cat];if(!O(r))continue;out[p+'.'+cat]={at:T(r.observation_at),value:Number.isInteger(r.minutes)&&r.minutes>=0&&r.minutes<=720?r.minutes:null,status:r.status,cat,lanes:r.lanes_open??null}}
+ for(const p of ports)for(const cat of categories[k]){const r=data?.[p]?.[cat];if(!O(r))continue;out[p+'.'+cat]={at:T(r.observation_at),value:Number.isInteger(r.minutes)&&r.minutes>=0&&r.minutes<=720?r.minutes:null,status:/^\s*(temporarily\s+)?closed\b/i.test(data?.[p]?.port_status||'')?'closed':['reported','closed','unavailable','not_applicable','missing','invalid','unpublished'].includes(r.status)?r.status:'missing',cat,lanes:Number.isInteger(r.lanes_open)&&r.lanes_open>=0?r.lanes_open:null}}
  return out;
 }
 function source(s,d,k){
@@ -52,9 +52,9 @@ export function projectNative(records){
  return {attempt:1,collection:{...c,origin:'nexus-n1',commit_completed:r.completed},publication:null}});
 }
 export function mergeNative(legacy,native){
- const seen=new Set(legacy.map(e=>e.collection.id+':'+e.attempt)),rows=[...legacy];let conflicts=0;
- for(const e of projectNative(native)){if(seen.has(e.collection.id+':'+e.attempt)){conflicts++;continue}rows.push(e)}
- return {rows:rows.sort((a,b)=>a.collection.assembled.localeCompare(b.collection.assembled)||a.collection.id.localeCompare(b.collection.id)),conflicts};
+ const seen=new Set(legacy.map(e=>e.collection.id+':'+e.attempt)),bad=new Set(),rows=[...legacy];let conflicts=0;
+ for(const e of projectNative(native)){const k=e.collection.id+':'+e.attempt;if(seen.has(k)){conflicts++;bad.add(k);continue}rows.push(e)}
+ return {rows:rows.filter(e=>!bad.has(e.collection.id+':'+e.attempt)).sort((a,b)=>a.collection.assembled.localeCompare(b.collection.assembled)||a.collection.id.localeCompare(b.collection.id)),conflicts};
 }
 async function get(fetcher,path,signal,cap){
  const response=await fetcher(ORIGIN+path,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
@@ -86,7 +86,7 @@ export async function readNative(fetcher,prior,{signal,older=false,now=Date.now(
    for(const r of batch){if(r.id>=stop||bad.has(r.id))continue;if(records.has(r.id)&&JSON.stringify(records.get(r.id))!==JSON.stringify(r)){records.delete(r.id);bad.add(r.id)}else if(records.size+bad.size<NATIVE_CAP)records.set(r.id,r)}
    cursor=next;if(cursor>=stop||page.entries.length<4)break;
   }
-  return {records,bad,status,retry,message:'Native evidence loaded; bounded window, gaps may remain.'};
+  return {records,bad,status,retry,message:records.size+bad.size>=NATIVE_CAP?'Native session cap reached; export or clear before loading more.':'Native evidence loaded; bounded window, gaps may remain.'};
  }catch(e){if(signal?.aborted)throw e;retry=e.retry||retry;return {records,bad,status,retry,message:'Native evidence incomplete; retained accepted records.'}}
 }
 export const newNative=()=>({records:new Map(),bad:new Set(),status:null,retry:0,message:'Native evidence not loaded.'});

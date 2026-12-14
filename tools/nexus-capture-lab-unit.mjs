@@ -145,7 +145,7 @@ console.log('PASS endpoint-order historical exact report parity, HTML single-req
 import {EPOCHS,CURRENT_EPOCH,epochOf,epochMatches,epochContext} from '../nexus-capture-lab/epochs.mjs';
 import {linked} from '../nexus-capture-lab/analysis.mjs';
 const marker=EPOCHS.find(e=>e.id==='E1'),e2=EPOCHS.find(e=>e.id==='E2');
-assert.equal(CURRENT_EPOCH,'E2');assert.equal(marker.run,'48605106685');assert.equal(e2.run,'48709013199');
+assert.equal(CURRENT_EPOCH,'N21');assert.equal(marker.run,'48605106685');assert.equal(e2.run,'48709013199');
 assert(EPOCHS.filter(e=>e.status==='planned').every(e=>e.start===null));
 const past={...r(1),revision:marker.revision,assembled:'2026-12-10T17:31:13.999Z'};
 const current={...r(2),revision:marker.revision,assembled:marker.start,previous:past.assembled};
