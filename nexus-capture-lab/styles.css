@@ -222,3 +222,6 @@ h1{font-size:1.4rem}
 @media(max-width:759px){.logBack{display:block}.hero .decision{font-size:.9rem}.feed{padding:6px 10px}.heroGrid .metric{padding:8px}.heroGrid .metric strong{margin:3px 0}}
 @media(min-width:1050px){.heroGrid{grid-template-columns:repeat(4,minmax(0,1fr))}#sourceQuick{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:759px){.heroGrid .metric strong{font-size:1.08rem}#sourceQuick{grid-template-columns:minmax(0,1fr)}.epochScope{grid-template-columns:repeat(auto-fit,minmax(min(8rem,100%),1fr))}.hero .sectionHead h2{margin:0}.hero{padding:10px}.hero .statusLine{line-height:1.35}.phasePlan{grid-template-columns:repeat(auto-fit,minmax(min(max(9%,1.8rem),100%),1fr))}.plannedCell{overflow-wrap:anywhere}.readinessLine span{min-width:min(8em,100%)}}
+
+/* Keep readable KPI words at intermediate workspace widths and text scaling. */
+@media(min-width:760px){.heroGrid{grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr))}}

@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'app.mjs?v=080',origin+'native-evidence.mjs?v=080',origin+'intelligence.mjs?v=080',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=070',origin+'views.mjs?v=080',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=080',origin+'recommend.mjs?v=080',origin+'analysis.mjs?v=080',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=080'}
+    allowed={origin,origin+'app.mjs?v=080b',origin+'native-evidence.mjs?v=080b',origin+'intelligence.mjs?v=080b',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=080',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=080',origin+'recommend.mjs?v=080',origin+'analysis.mjs?v=080',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=080'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -109,6 +109,9 @@ try:
         fail_native=True
         np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained accepted records')
         assert report(np)['captures']==8
+        expect(np.locator('#feedBrief')).to_contain_text('Native refresh incomplete; retained evidence.')
+        fail_native=False
+        np.locator('#reloadHistory').click();expect(np.locator('#feedBrief')).to_contain_text('Loaded.')
         for mode in ['light','dark']:
             np.emulate_media(color_scheme=mode)
             for w in [390,768,1280]:
@@ -121,6 +124,8 @@ try:
                         np.evaluate('(s)=>document.documentElement.style.fontSize=s',size)
                         assert np.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(mode,w,view,size)
                     np.evaluate("document.documentElement.style.fontSize='16px';scrollTo(0,0)")
+                    if view=='assess':
+                        assert np.locator('#heroKpis .metric strong').evaluate_all("es=>es.filter(e=>e.textContent==='Unknown').every(e=>e.getBoundingClientRect().height<=parseFloat(getComputedStyle(e).lineHeight)+1)")
                     np.screenshot(path=str(out/f'080-{view}-{w}-{mode}.png'))
         assert not errors,errors
         assert np.evaluate('localStorage.length===0 && sessionStorage.length===0')

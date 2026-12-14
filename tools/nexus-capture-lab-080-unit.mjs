@@ -12,3 +12,30 @@ const n=await readNative(mock,newNative());assert.equal(n.records.size,2);assert
 const cool=await readNative(async()=>new Response('',{status:429,headers:{'Retry-After':'7200'}}),newNative(),{now:Date.now()});assert(cool.retry>Date.now()+3600000);
 let invoked=false;await readNative(async()=>{invoked=true},cool);assert.equal(invoked,false);
 console.log('PASS native identity, zero wait, comparable coverage, linked advances, read-only bounds and backoff');
+
+const closed=entry(1),closed2=entry(2);
+for(const e of [closed,closed2])e.snapshot.directions.us.gordie={standard:{status:'closed',minutes:null,observation_at:e.snapshot.generated_at}};
+const withClosed=projectNative(new Map([closed,closed2].map(e=>[e.id,nativeRecord(e)])));
+assert.equal(withClosed[1].collection.sources.cbp.comparison.advanced,2);
+assert.equal(withClosed[1].collection.sources.cbp.age.n,2);
+assert.equal(withClosed[1].collection.sources.cbp.coverage.standard.current,2);
+const changed=entry(2);changed.snapshot.directions.us.tunnel.standard.status='closed';
+assert.equal(projectNative(new Map([entry(1),changed].map(e=>[e.id,nativeRecord(e)])))[1].collection.sources.cbp.change,'unknown');
+console.log('PASS closed category exclusion, valid-report denominator, and coverage-change abstention');
+if(process.argv.includes('--live-readonly')){
+ const get=async(path,cap)=>{
+  const response=await fetch(ORIGIN+path,{redirect:'error',credentials:'omit',headers:{Origin:'https://dotsthewarlock.github.io'},signal:AbortSignal.timeout(12000)});
+  assert.equal(response.status,200);assert.equal(response.headers.get('access-control-allow-origin'),'*');
+  const reader=response.body.getReader(),chunks=[];let n=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>cap){await reader.cancel();throw Error('bounded response exceeded')}chunks.push(value)}}finally{reader.releaseLock()}
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ };
+ const status=await get('/status',16384);
+ assert.equal(status.schema,'nexus-cold-status-v1');assert(Number.isSafeInteger(status.sequence)&&status.sequence>0);
+ const p=await get('/evidence?after='+Math.max(0,status.sequence-4)+'&limit=4',1200000);
+ assert.equal(p.schema,'nexus-n1-evidence-v1');assert(p.entries.length>0&&p.entries.length<=4);
+ const records=new Map(p.entries.map(e=>[e.id,nativeRecord(e)]));
+ const rows=projectNative(records);assert.equal(rows.length,p.entries.length);
+ assert(rows.every(e=>e.publication===null&&e.collection.origin==='nexus-n1'));
+ console.log('PASS LIVE_READ_ONLY two bounded existing endpoint requests; normalized '+rows.length+' records; CORS; no provider or demand snapshot requests');
+}

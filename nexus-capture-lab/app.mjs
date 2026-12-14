@@ -1,6 +1,6 @@
 import {EPOCHS,CURRENT_EPOCH,epochOf,epochName,epochMatches,epochContext} from './epochs.mjs?v=080';
-import {newNative,readNative,mergeNative} from './native-evidence.mjs?v=080';
-import {intelligence} from './intelligence.mjs?v=080';
+import {newNative,readNative,mergeNative} from './native-evidence.mjs?v=080b';
+import {intelligence} from './intelligence.mjs?v=080b';
 import {parsePhaseReport,phaseIdentity} from './phase-report.mjs?v=060';
 import {parseArchive,mergeArchive,archiveSummary,ARCHIVE_CAP,ARCHIVE_BYTES} from './archive.mjs?v=080';
 import {timingResearch} from './timing.mjs?v=080';
@@ -41,7 +41,7 @@ const newStores=()=>({collection:new Map(),publication:new Map(),snapshot:new Ma
 let nativeState=newNative(),legacyRows=[],legacyMeta=null;
 function presentIntelligence(a){
  const profiles=a.intelligence.profiles;
- $('intelligenceSummary').textContent=profiles.length?profiles[0].source.toUpperCase()+' · '+profiles[0].action+' — '+profiles[0].reason:'No selected provider evidence.';
+ const lead=profiles.find(p=>p.samples>0);$('intelligenceSummary').textContent=lead?lead.source.toUpperCase()+' · '+lead.action+' — '+lead.reason:'No selected provider evidence.';
  $('intelligenceEvidence').textContent=a.intelligence.limitations;
  const host=$('profileCards');host.replaceChildren();
  for(const p of profiles){const card=node('article');card.className='learnCard';card.append(node('h3',p.source.toUpperCase()+' · '+p.strength),node('strong',p.action),node('p',p.reason),node('p',p.samples+' captures · '+p.attempts+' recorded attempts / '+p.known_request_rows+' known rows · '+p.advances+'/'+p.eligible+' qualified advances'),node('p','Median maximum observation age: '+fmt(p.age.median)+' min · detection median '+fmt(p.detection?.median)+' min'),node('p',p.coverage.map(c=>c.category+': '+c.comparable+'/'+c.known+' comparable').join(' · ')||'No inspection category evidence'),node('p',p.model?'Holdout scored '+p.model.scored+'/'+p.model.holdout+' · phase/constant Brier '+fmt(p.model.brier_phase)+' / '+fmt(p.model.brier_constant):'No single-cohort model'));
@@ -51,7 +51,8 @@ function serverStatus(prefix){
  const legacy=legacyMeta?'Legacy '+legacyRows.length+' captures · '+legacyMeta.updated:'Legacy not loaded';
  const native='Native '+nativeState.records.size+' captures · '+nativeState.message;
  $('serverStatus').textContent=prefix+' '+legacy+' · '+native;
- $('feedBrief').textContent=prefix+' '+legacyRows.length+' historical / '+nativeState.records.size+' current captures';
+ const loaded=prefix==='Loaded.';const headline=loaded?(!legacyMeta?'Historical feed unavailable. ':'' )+(nativeState.health==='ok'?'Loaded.':nativeState.health==='backoff'?'Native refresh cooling down; retained evidence.':'Native refresh incomplete; retained evidence.'):prefix;
+ $('feedBrief').textContent=headline+' '+legacyRows.length+' historical / '+nativeState.records.size+' current captures';
  $('serverCoverage').textContent='Frozen legacy and bounded native evidence; native commit evidence is not independent publication verification. '+nativeState.bad.size+' native conflicts quarantined. '+(nativeState.status?'Collector '+nativeState.status.mode+' · sequence '+nativeState.status.sequence+' · revision '+nativeState.status.revision.slice(0,12):'Collector status unavailable.');
 }
 async function loadHistory(older=false){

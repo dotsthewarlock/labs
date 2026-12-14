@@ -19,11 +19,11 @@ function source(s,d,k){
  const valid=a.length<=(k==='cbsa'?2:1)&&a.every(x=>outcomes.includes(x.outcome)&&T(x.at));
  const x={state,retrieved_at:T(m.retrieved_at),last_success_at:T(m.last_success_at),min_check_minutes:mins[k],request_count:valid?a.length:null,attempts:valid?a.map(x=>({outcome:x.outcome,duration_ms:null})):[],change:'unknown'};
  if(!['cbp','cbsa','dwt'].includes(k))return {x,observations:null};
- const obs=observations(s,k),rs=Object.values(obs),known=rs.map(r=>age(r.at,s.generated_at)).filter(v=>v!==null);
+ const obs=observations(s,k),all=Object.values(obs),rs=all.filter(r=>r.status==='reported'&&r.value!==null),known=rs.map(r=>age(r.at,s.generated_at)).filter(v=>v!==null);
  const currentSource=['fetched','cached'].includes(state)&&age(m.retrieved_at,s.generated_at)!==null&&age(m.retrieved_at,s.generated_at)<=20;
  x.observation_age_minutes={n:known.length,min:known.length?Math.min(...known):null,max:known.length?Math.max(...known):null};
  x.timestamped_recent=rs.filter(r=>{const n=age(r.at,s.generated_at);return n!==null&&n<=20}).length;
- x.timestamped_historical=known.length-x.timestamped_recent;x.timestamped_unavailable=rs.length-known.length;
+ x.timestamped_historical=known.length-x.timestamped_recent;x.timestamped_unavailable=all.length-known.length;
  if(k!=='dwt'){x.inspection_coverage={};for(const cat of categories[k]){const current=rs.filter(r=>r.cat===cat&&r.status==='reported'&&r.value!==null&&currentSource&&age(r.at,s.generated_at)!==null&&age(r.at,s.generated_at)<=20).length;x.inspection_coverage[cat]={current,comparable:current>=2}}}
  return {x,observations:obs};
 }
@@ -38,8 +38,9 @@ function compare(a,b,k){
  const p=a?.collection,q=b.collection,x=q.sources[k],y=p?.sources[k],u=a?.observed[k],v=b.observed[k];
  if(!x||!y||!u||!v||p.revision!==q.revision||q.previous_snapshot_at!==p.assembled_at||x.state!=='fetched'||!['fetched','cached'].includes(y.state)||!x.attempts.some(a=>a.outcome==='ok'))return;
  const g=gap(y.retrieved_at,x.retrieved_at);if(!(g>0&&g<=40))return;
- const keys=Object.keys(u),now=Object.keys(v);
- const common=keys.filter(k=>Object.hasOwn(v,k)&&u[k].at&&v[k].at&&u[k].status==='reported'&&v[k].status==='reported');
+ const eligible=r=>r.status==='reported'&&r.value!==null&&!!r.at;
+ const keys=Object.keys(u).filter(k=>eligible(u[k])),now=Object.keys(v).filter(k=>eligible(v[k]));
+ const common=keys.filter(k=>Object.hasOwn(v,k)&&eligible(v[k]));
  if(!common.length||common.length!==keys.length||common.length!==now.length)return;
  const advanced=common.filter(k=>v[k].at>u[k].at).length,regressed=common.filter(k=>v[k].at<u[k].at).length,changed=common.some(k=>v[k].value!==u[k].value||v[k].lanes!==u[k].lanes);
  x.comparison={previous_successful_check_at:y.retrieved_at,gap_minutes:g,matched:common.length,advanced,regressed,missing:0,new:0};
@@ -67,7 +68,7 @@ async function get(fetcher,path,signal,cap){
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }
 export async function readNative(fetcher,prior,{signal,older=false,now=Date.now()}={}){
- if(prior.retry>now)return {...prior,message:'Native evidence cooling down; retained records.'};
+ if(prior.retry>now)return {...prior,health:'backoff',message:'Native evidence cooling down; retained records.'};
  let retry=prior.retry||0,records=new Map(prior.records),bad=new Set(prior.bad),pages=0,status=prior.status||null;
  try{
   const st=await get(fetcher,'/status',signal,16384);
@@ -86,7 +87,7 @@ export async function readNative(fetcher,prior,{signal,older=false,now=Date.now(
    for(const r of batch){if(r.id>=stop||bad.has(r.id))continue;if(records.has(r.id)&&JSON.stringify(records.get(r.id))!==JSON.stringify(r)){records.delete(r.id);bad.add(r.id)}else if(records.size+bad.size<NATIVE_CAP)records.set(r.id,r)}
    cursor=next;if(cursor>=stop||page.entries.length<4)break;
   }
-  return {records,bad,status,retry,message:records.size+bad.size>=NATIVE_CAP?'Native session cap reached; export or clear before loading more.':'Native evidence loaded; bounded window, gaps may remain.'};
- }catch(e){if(signal?.aborted)throw e;retry=e.retry||retry;return {records,bad,status,retry,message:'Native evidence incomplete; retained accepted records.'}}
+  return {records,bad,status,retry,health:'ok',message:records.size+bad.size>=NATIVE_CAP?'Native session cap reached; export or clear before loading more.':'Native evidence loaded; bounded window, gaps may remain.'};
+ }catch(e){if(signal?.aborted)throw e;retry=e.retry||retry;return {records,bad,status,retry,health:'incomplete',message:'Native evidence incomplete; retained accepted records.'}}
 }
-export const newNative=()=>({records:new Map(),bad:new Set(),status:null,retry:0,message:'Native evidence not loaded.'});
+export const newNative=()=>({records:new Map(),bad:new Set(),status:null,retry:0,health:'unknown',message:'Native evidence not loaded.'});
