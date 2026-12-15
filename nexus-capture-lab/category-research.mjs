@@ -56,10 +56,10 @@ function exactRecord(records,r){const n=records.get(r?.evidence_sequence);return
 function freshAgg(){return {captures:0,fresh:0,not_fresh:0,unknown:0,known_minutes:0,unknown_minutes:0,lower:0,upper:0}}
 function freshFinish(a){return {...a,capture_reconciled:a.captures===a.fresh+a.not_fresh+a.unknown,lower_percent:a.known_minutes?100*a.lower/a.known_minutes:null,upper_percent:a.known_minutes?100*a.upper/a.known_minutes:null}}
 export function categoryResearch(rows,records,srcs,whole){
- const sources={},partitions=new Map(),byId=new Map();
+ const sources={},byId=new Map();
  for(const s of srcs.filter(s=>Object.hasOwn(cats,s))){
   const keys=keyset(s),groupCats=cats[s],freshCats=s==='dwt'?['operator']:groupCats,source=newAgg(),categories=Object.fromEntries(groupCats.map(k=>[k,newAgg()])),observations=Object.fromEntries(keys.map(k=>[k,newAgg()])),sensitivity=Object.fromEntries(thresholds.map(t=>[t,Object.fromEntries(freshCats.map(k=>[k,freshAgg()]))]));
-  const recovered={captures:0,advanced:0,observations:0},part=new Map();let last=null;
+  const recovered={captures:0,advanced:0,observations:0},part=new Map(),windows=[];let last=null,windowCount=0,legacyRows=0,omittedPartitions=0,omittedPhaseRows=0;
   for(let i=0;i<rows.length;i++){
    const row=rows[i],prior=rows[i-1],cur=exactRecord(records,row),old=exactRecord(records,prior),x=row.sources[s],y=prior?.sources[s],con=linked(prior,row);
    const fetched=x?.state==='fetched'&&!!T(x.retrieved)&&x.count>0&&x.attempts.some(a=>a.outcome==='ok');
@@ -81,14 +81,19 @@ export function categoryResearch(rows,records,srcs,whole){
    if(wholeCode==='coverage_changed'){recovered.captures++;if(advanced.length){recovered.advanced++;recovered.observations+=advanced.length}}
    if(row.origin==='nexus-n1'){const q=byId.get(row.id)??{};q[s]={code,whole:wholeCode,categories:categoryCodes,observations:items.map(({key,code,flags})=>({key,code,flags}))};byId.set(row.id,q)}
    if(fetched)last=at;else if(gate!=='cache_reused')last=null;
-   const partKey=(row.revision??'unknown')+'@'+epochOf(row)+'@'+row.origin;
-   const p=part.get(partKey)??{revision:row.revision,epoch:epochOf(row),origin:row.origin??'legacy',captures:0,source:newAgg(),categories:Object.fromEntries(groupCats.map(k=>[k,newAgg()]))};part.set(partKey,p);p.captures++;add(p.source,code,meta,advanced);for(const k of groupCats)add(p.categories[k],categoryCodes[k],meta,advanced.filter(a=>a.key.endsWith('.'+k)));
+   if(advanced.length){windowCount++;windows.push({sequence:row.evidence_sequence,revision:row.revision,from:prevRetrieved,through:at,commit,observations:advanced.map(v=>({key:v.key,previous_clock:v.previous.at,current_clock:v.current.at}))});if(windows.length>128)windows.shift()}
+   if(row.origin==='nexus-n1'){
+    const partKey=(row.revision??'unknown')+'@'+epochOf(row)+'@'+row.origin;
+    let p=part.get(partKey);
+    if(!p){if(part.size>=32){const key=part.keys().next().value,old=part.get(key);omittedPartitions++;omittedPhaseRows+=old.captures;part.delete(key)}p={revision:row.revision,epoch:epochOf(row),origin:row.origin,captures:0,source:newAgg(),categories:Object.fromEntries(groupCats.map(k=>[k,newAgg()]))};part.set(partKey,p)}
+    p.captures++;add(p.source,code,meta,advanced);for(const k of groupCats)add(p.categories[k],categoryCodes[k],meta,advanced.filter(a=>a.key.endsWith('.'+k)));
+   }else legacyRows++;
    const prevCommit=nativeClock(prior),span=prevCommit&&commit?gap(prevCommit,commit):gap(prior?.assembled,row.assembled);
    for(const t of thresholds)for(const k of freshCats){const a=sensitivity[t][k];a.captures++;const state=cur?nativeFreshness(row,x,k,{basis:'native_commit',checked:commit},t):null;if(state===true)a.fresh++;else if(state===false)a.not_fresh++;else a.unknown++;
     if(i&&span>0){const bounds=con&&old&&cur&&prevCommit&&commit?nativeLifetime(prior,y,k,{basis:'native_commit',checked:prevCommit},span,t):null;if(bounds){a.known_minutes+=span;a.lower+=bounds[0];a.upper+=bounds[1]}else a.unknown_minutes+=span}
    }
   }
-  sources[s]={overlapping:finish(source),categories:Object.fromEntries(Object.entries(categories).map(([k,a])=>[k,finish(a)])),observations:Object.fromEntries(Object.entries(observations).map(([k,a])=>[k,finish(a)])),whole_source_coverage_exclusions:recovered,sensitivity:Object.fromEntries(thresholds.map(t=>[t,Object.fromEntries(Object.entries(sensitivity[t]).map(([k,a])=>[k,freshFinish(a)]))])),phase_partitions:[...part.values()].map(p=>({...p,source:finish(p.source,true),categories:Object.fromEntries(Object.entries(p.categories).map(([k,a])=>[k,finish(a,true)]))}))};
+  sources[s]={overlapping:finish(source),categories:Object.fromEntries(Object.entries(categories).map(([k,a])=>[k,finish(a)])),observations:Object.fromEntries(Object.entries(observations).map(([k,a])=>[k,finish(a)])),whole_source_coverage_exclusions:recovered,sensitivity:Object.fromEntries(thresholds.map(t=>[t,Object.fromEntries(Object.entries(sensitivity[t]).map(([k,a])=>[k,freshFinish(a)]))])),detection_windows:{included:windows.length,omitted:windowCount-windows.length,windows},phase_scope:{included_partitions:part.size,omitted_partition_segments:omittedPartitions,omitted_native_captures:omittedPhaseRows,legacy_detail_unavailable:legacyRows},phase_partitions:[...part.values()].map(p=>({...p,source:finish(p.source,true),categories:Object.fromEntries(Object.entries(p.categories).map(([k,a])=>[k,finish(a,true)]))}))};
  }
- return {report:{schema:'nexus-category-research-v1',sources,thresholds,decision:'HOLD',method:'Observation = fixed crossing/category slot per selected capture, category/source = one capture with any qualifying overlap. No bridging gaps or filters. A clock after retrieval is invalid for this stricter research. Source requests counted once; category and observation attempts are nonadditive. Observation phase counts distinct advanced clocks per qualified capture within each population. Lag is detection minus normalized clock, not publication lag; detection window is previous/current retrieval. Phase models chronological 70/30, minimum 30 train/15 holdout/15 scored, >=5 training per phase, no counterfactual or policy action. Freshness is native commit evidence only, unknown legacy and intervals; DWT operator is a supplemental proxy.'},byId};
+ return {report:{schema:'nexus-category-research-v1',sources,thresholds,decision:'HOLD',method:'Observation = fixed crossing/category slot per selected capture, category/source = one capture with any qualifying overlap. No bridging gaps or filters. A clock after retrieval is invalid for this stricter research. Source requests counted once; category and observation attempts are nonadditive. Observation phase counts distinct advanced clocks per qualified capture within each population. Lag is detection minus normalized clock, not publication lag; detection window is previous/current retrieval. Latest 128 source detection windows and up to 32 retained native phase partitions; omitted counts explicit, aggregate denominators complete. Phase models chronological 70/30, minimum 30 train/15 holdout/15 scored, >=5 training per phase, no counterfactual or policy action. Freshness is native commit evidence only, unknown legacy and intervals; DWT operator is a supplemental proxy.'},byId};
 }
