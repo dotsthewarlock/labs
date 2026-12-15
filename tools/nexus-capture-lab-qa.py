@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'comparison-trace.mjs?v=082',origin+'source-evidence.mjs?v=082',origin+'cbp-parser.mjs?v=082',origin+'cbp-parser-common.mjs?v=082',origin+'evidence-clock.mjs?v=081',origin+'app.mjs?v=083',origin+'category-research.mjs?v=083',origin+'evidence-clock.mjs?v=083',origin+'native-evidence.mjs?v=082',origin+'intelligence.mjs?v=081',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=082',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=082',origin+'recommend.mjs?v=082',origin+'analysis.mjs?v=082',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=082'}
+    allowed={origin,origin+'comparison-trace.mjs?v=082',origin+'source-evidence.mjs?v=082',origin+'cbp-parser.mjs?v=082',origin+'cbp-parser-common.mjs?v=082',origin+'evidence-clock.mjs?v=081',origin+'app.mjs?v=084',origin+'discovery-evidence.mjs?v=084',origin+'discovery-ontario.mjs?v=084',origin+'category-research.mjs?v=083',origin+'evidence-clock.mjs?v=083',origin+'native-evidence.mjs?v=082',origin+'intelligence.mjs?v=081',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=082',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=082',origin+'recommend.mjs?v=082',origin+'analysis.mjs?v=082',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=082'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -130,6 +130,23 @@ try:
         np.locator('[data-view=compare]').click();np.locator('summary').filter(has_text='Private CBP source evidence').click();expect(np.locator('#sourceEvidenceStatus')).to_contain_text('1 private capture records');np.locator('#analyzeSource').click();expect(np.locator('#sourceAnalysis')).to_contain_text('replayed');expect(np.locator('#sourceAnalysis')).to_contain_text('recognized Detroit records');got_private=report(np);assert got_private['diagnostics']['private_source_evidence']['records']==1 and 'body' not in got_private['diagnostics']['selected_source_analysis'];assert base64.b64encode(body).decode() not in json.dumps(got_private)
         with np.expect_download() as private_download:np.locator('#exportSource').click()
         assert json.loads(pathlib.Path(private_download.value.path()).read_text())['entries'][0]['body']==base64.b64encode(body).decode()
+        import hashlib
+        body2=b'[{"Direction":"Windsor to Detroit","DetailsDate":"12/14/2026 11:05:00 AM","CarLaneCount":4,"NexusLaneCount":2,"TruckLaneCount":1,"DetailsTravelTime":"Slow"}]'
+        h2=hashlib.sha256(body2).hexdigest();start=1797264000000
+        trial={'id':'d'*40,'start':start,'end':start+48*3600000,'expires':start+9*86400000,'sources':['dwt']}
+        m={'schema':'nexus-source-capture-v2','trial':trial['id'],'source':'dwt','sequence':1,'attempt':1,'revision':'a'*40,'run':'12345','started':start+1,'received':start+2,'bytes':len(body2),'http':200,'transport':'ok','normalization':'ok','reason':'complete','hash':h2,'parser':'7c0465bda1ee554623bb24add5c2c2aac06f518c:ec10c20277bc2284468de1b21238e6438e0a75c1'}
+        manifest={'schema':'nexus-source-manifest-v2','trial':trial,'entries':[{'id':1,'meta':m}]}
+        np.locator('#files').set_input_files({'name':'discovery.json','mimeType':'application/json','buffer':json.dumps(manifest).encode()})
+        expect(np.locator('#discoveryStatus')).to_contain_text('1 imported retrievals')
+        np.locator('#discoveryPanel > summary').click()
+        np.locator('#discoveryChunks').set_input_files({'name':'dwt-'+h2+'-0.bin','mimeType':'application/octet-stream','buffer':body2})
+        expect(np.locator('#discoveryAnalysis')).to_contain_text('replayed')
+        with np.expect_download() as d2:np.locator('#discoveryExport').click()
+        assert pathlib.Path(d2.value.path()).read_bytes()==body2
+        assert report(np)['diagnostics']['comprehensive_discovery']['records']==1
+        np.locator('#discoveryPanel').scroll_into_view_if_needed();np.screenshot(path=str(out/'084-discovery-1280-light.png'))
+        np.set_viewport_size({'width':390,'height':844});np.emulate_media(color_scheme='dark');np.locator('#discoveryPanel').scroll_into_view_if_needed();np.screenshot(path=str(out/'084-discovery-390-dark.png'))
+        np.locator('#discoveryPanel > summary').click();np.set_viewport_size({'width':1280,'height':900});np.emulate_media(color_scheme='light')
         np.locator('#freshnessPanel > summary').click();np.locator('#freshnessThreshold').select_option('30');expect(np.locator('#categoryFreshness')).to_contain_text('30-minute research threshold')
         np.locator('#phasePanel > summary').click();expect(np.locator('#categoryPhase')).to_contain_text('hourly phase evidence')
         assert report(np)['category_research']['selected_threshold']==30

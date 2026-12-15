@@ -36,3 +36,7 @@ Comparison dispositions emitted by unchanged timing eligibility pass; counts rec
 
 ## v0.8.3 Category-Level Analytical Integrity
 Additive category-research-v1, native identity and selected adjacency required, fixed observation slots, mutually exclusive dispositions, nonadditive observation/category attempt counts. Whole-source metrics, recommendation and canonical 20-minute threshold unchanged. Research thresholds 10/20/30/60 use native commit clock, uncertainty and bounded linked expiry; legacy detailed evidence unknown. UTC observation/retrieval phase and chronological holdout descriptive only, no policy activation. Diagnostic capture remains independent and gated. Rollback 78f0441491bcb49273e088e4825bacb7f1f39b1a. G8 HOLD.
+
+## v0.8.4 Comprehensive Source Discovery — candidate
+
+Additive session-only private v2 manifest/compact import, selected body chunk validation, exact SHA-256, bounded structural inventory, identity-aware differences and parser replay with known parser identity. One selected raw body; no automatic provider or authenticated export retrieval. Retain v1 CBP imports and all historical normalized metrics. D1 assess actual omission and retention utility; v0.8.5 rationalize only demonstrated useful fields; v0.9.0 empirically qualify scheduling; conditional v1.0 optimization only after separate G8 authorization. Producer trial, resource headroom, permissions and live owner export remain gated. No deployment or publication under this candidate.

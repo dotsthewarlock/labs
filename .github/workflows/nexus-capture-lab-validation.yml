@@ -1,7 +1,7 @@
 name: Nexus standalone capture lab acceptance
 on:
   push:
-    branches: ['validate-nexus-capture-lab-083']
+    branches: ['validate-nexus-capture-lab-084']
 permissions:
   contents: read
 jobs:
@@ -20,13 +20,14 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git merge-base --is-ancestor "78f0441491bcb49273e088e4825bacb7f1f39b1a" HEAD
-          git diff --name-only "78f0441491bcb49273e088e4825bacb7f1f39b1a" HEAD | grep -vE '^(nexus-capture-lab/|tools/nexus-capture-lab-(qa\.py|unit\.mjs|080-unit\.mjs|082-unit\.mjs|083-unit\.mjs|pack\.py|pack-test\.py)$|tools/nexus-recovery-correlation(-test)?\.py$|\.github/workflows/nexus-capture-lab-validation\.yml$)' > /tmp/unexpected || true
+          git diff --name-only "78f0441491bcb49273e088e4825bacb7f1f39b1a" HEAD | grep -vE '^(nexus-capture-lab/|tools/nexus-capture-lab-(qa\.py|unit\.mjs|080-unit\.mjs|082-unit\.mjs|083-unit\.mjs|084-unit\.mjs|pack\.py|pack-test\.py)$|tools/nexus-recovery-correlation(-test)?\.py$|\.github/workflows/nexus-capture-lab-validation\.yml$)' > /tmp/unexpected || true
           test ! -s /tmp/unexpected
           for f in nexus-capture-lab/*.mjs; do node --check "$f"; done
           node tools/nexus-capture-lab-unit.mjs
           node tools/nexus-capture-lab-080-unit.mjs
           node tools/nexus-capture-lab-082-unit.mjs
           node tools/nexus-capture-lab-083-unit.mjs
+          node tools/nexus-capture-lab-084-unit.mjs
           python tools/nexus-capture-lab-pack-test.py
           python tools/nexus-recovery-correlation-test.py
           python - <<'PY'
@@ -56,6 +57,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: capture-lab-083-synthetic-acceptance
+          name: capture-lab-084-synthetic-acceptance
           path: /tmp/capture-lab-qa
           if-no-files-found: ignore
