@@ -42,18 +42,31 @@ export function publicationText(p,captures){
 }
 // Exact category clocks. Absent category in a valid direction is not delivered;
 // invalid/future reported timestamps remain uncertain.
-export function nativeLifetime(r,x,k,clock,span){
+export function nativeLifetime(r,x,k,clock,span,threshold=20){
  if(!clock||clock.basis!=='native_commit'||!Number.isFinite(span)||span<0||!x)return null;
  if(['failed','retained'].includes(x.state))return [0,0];
  if(!['fetched','cached'].includes(x.state))return null;
  const raw=x.native_clocks?.[k];if(!raw||!Array.isArray(raw.timestamps)||!Number.isInteger(raw.uncertain)||raw.uncertain<0)return null;
  const lag=gap(r.assembled,clock.checked),retr=gap(x.retrieved,clock.checked);
  if(!x.retrieved||lag===null||retr===null||lag<0||retr<0||gap(x.retrieved,r.assembled)<0)return null;
- const cap=Math.max(0,Math.min(span,20-lag,20-retr));
+ const cap=Math.max(0,Math.min(span,threshold-lag,threshold-retr));
  if(!cap)return [0,0];
- const times=raw.timestamps.filter(at=>T(at)&&gap(at,r.assembled)>=0).map(at=>Math.max(0,Math.min(cap,20-gap(at,clock.checked)))).sort((a,b)=>b-a);
+ const times=raw.timestamps.filter(at=>T(at)&&gap(at,r.assembled)>=0).map(at=>Math.max(0,Math.min(cap,threshold-gap(at,clock.checked)))).sort((a,b)=>b-a);
  const need=k==='operator'?1:2,unknown=raw.uncertain+raw.timestamps.length-times.length;
  if(times.length<need)return times.length+unknown<need?[0,0]:null;
  const lo=times[need-1],upper=[...times,...Array(unknown).fill(cap)].sort((a,b)=>b-a)[need-1];
  return [lo,upper];
+}
+
+// Capture-based freshness uses the same native clock and coverage contract, inclusive at the exact threshold.
+export function nativeFreshness(r,x,k,clock,threshold=20){
+ if(!clock||clock.basis!=='native_commit'||!T(clock.checked)||!x)return null;
+ if(['failed','retained'].includes(x.state))return false;
+ if(!['fetched','cached'].includes(x.state))return null;
+ const raw=x.native_clocks?.[k];if(!raw||!Array.isArray(raw.timestamps)||!Number.isInteger(raw.uncertain)||raw.uncertain<0)return null;
+ const lag=gap(r.assembled,clock.checked),retr=gap(x.retrieved,clock.checked);
+ if(!x.retrieved||lag===null||retr===null||lag<0||retr<0||gap(x.retrieved,r.assembled)<0)return null;
+ if(lag>threshold||retr>threshold)return false;
+ const times=raw.timestamps.filter(at=>T(at)&&gap(at,r.assembled)>=0),need=k==='operator'?1:2,known=times.filter(at=>gap(at,clock.checked)<=threshold).length,unknown=raw.uncertain+raw.timestamps.length-times.length;
+ return known>=need?true:known+unknown<need?false:null;
 }

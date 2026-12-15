@@ -36,7 +36,7 @@ try:
     browser=p.chromium.launch();assert browser.version=='159.0.8154.6',browser.version
     context=browser.new_context(viewport={'width':390,'height':844},accept_downloads=True)
     req=[];errors=[]
-    allowed={origin,origin+'comparison-trace.mjs?v=082',origin+'source-evidence.mjs?v=082',origin+'cbp-parser.mjs?v=082',origin+'cbp-parser-common.mjs?v=082',origin+'evidence-clock.mjs?v=081',origin+'app.mjs?v=082',origin+'native-evidence.mjs?v=082',origin+'intelligence.mjs?v=081',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=082',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=082',origin+'recommend.mjs?v=082',origin+'analysis.mjs?v=082',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=082'}
+    allowed={origin,origin+'comparison-trace.mjs?v=082',origin+'source-evidence.mjs?v=082',origin+'cbp-parser.mjs?v=082',origin+'cbp-parser-common.mjs?v=082',origin+'evidence-clock.mjs?v=081',origin+'app.mjs?v=083',origin+'category-research.mjs?v=083',origin+'evidence-clock.mjs?v=083',origin+'native-evidence.mjs?v=082',origin+'intelligence.mjs?v=081',origin+'epochs.mjs?v=080',origin+'evidence.mjs?v=061',origin+'archive.mjs?v=080',origin+'styles.css?v=080',origin+'views.mjs?v=082',origin+'phase-report.mjs?v=060',origin+'timing.mjs?v=082',origin+'recommend.mjs?v=082',origin+'analysis.mjs?v=082',origin+'epochs.mjs?v=064',origin+'evidence.mjs?v=031',origin+'cohorts.mjs?v=082'}
     def route(r):
         req.append(r.request.url)
         if r.request.url in allowed:r.continue_()
@@ -103,6 +103,9 @@ try:
         got=report(np)
         assert got['diagnostics']['sources']['cbp']['reconciled'] and got['diagnostics']['sources']['cbp']['qualified']==31 and got['diagnostics']['sources']['cbp']['dispositions']['initial_baseline']==1
         assert got['diagnostics']['native_traces']['included']==32 and got['diagnostics']['sources']['cbp']['advanced']==31
+        assert got['category_research']['sources']['cbp']['overlapping']['qualified']==31 and got['category_research']['sources']['cbp']['categories']['standard']['advanced']==31
+        assert got['category_research']['sources']['cbp']['observations']['ambassador.standard']['reconciled']
+        assert got['category_research']['sources']['cbp']['sensitivity']['20']['standard']['lower_percent']==100
         assert got['captures']==32 and got['linked_intervals']==31 and got['publication']['verified']==0 and got['publication']['missing']==0 and got['publication']['native_commits']==32
         expect(np.locator('#publicationBrief')).to_contain_text('32 native commits recorded')
         expect(np.locator('#publicationBrief')).not_to_contain_text('0/32')
@@ -127,6 +130,10 @@ try:
         np.locator('[data-view=compare]').click();np.locator('summary').filter(has_text='Private CBP source evidence').click();expect(np.locator('#sourceEvidenceStatus')).to_contain_text('1 private capture records');np.locator('#analyzeSource').click();expect(np.locator('#sourceAnalysis')).to_contain_text('replayed');expect(np.locator('#sourceAnalysis')).to_contain_text('recognized Detroit records');got_private=report(np);assert got_private['diagnostics']['private_source_evidence']['records']==1 and 'body' not in got_private['diagnostics']['selected_source_analysis'];assert base64.b64encode(body).decode() not in json.dumps(got_private)
         with np.expect_download() as private_download:np.locator('#exportSource').click()
         assert json.loads(pathlib.Path(private_download.value.path()).read_text())['entries'][0]['body']==base64.b64encode(body).decode()
+        np.locator('#freshnessPanel > summary').click();np.locator('#freshnessThreshold').select_option('30');expect(np.locator('#categoryFreshness')).to_contain_text('30-minute research threshold')
+        np.locator('#phasePanel > summary').click();expect(np.locator('#categoryPhase')).to_contain_text('hourly phase evidence')
+        assert report(np)['category_research']['selected_threshold']==30
+        np.locator('#freshnessPanel > summary').click();np.locator('#phasePanel > summary').click()
         fail_native=True
         np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained accepted records')
         assert report(np)['captures']==32
@@ -147,7 +154,11 @@ try:
                     np.evaluate("document.documentElement.style.fontSize='16px';scrollTo(0,0)")
                     if view=='assess':
                         assert np.locator('#heroKpis .metric strong').evaluate_all("es=>es.filter(e=>e.textContent==='Unknown').every(e=>e.getBoundingClientRect().height<=parseFloat(getComputedStyle(e).lineHeight)+1)")
-                    np.screenshot(path=str(out/f'082-{view}-{w}-{mode}.png'))
+                    np.screenshot(path=str(out/f'083-{view}-{w}-{mode}.png'))
+                    if view=='timing':
+                        np.locator('#categoryPanel > summary').click();np.locator('#categorySources > details').first.locator('summary').first.click();np.locator('#categoryPanel').scroll_into_view_if_needed();np.screenshot(path=str(out/f'083-category-{w}-{mode}.png'));np.locator('#categoryPanel > summary').click()
+                    if view=='compare':
+                        np.locator('#freshnessPanel > summary').click();np.locator('#categoryFreshness > details').first.locator('summary').click();np.locator('#freshnessPanel').scroll_into_view_if_needed();np.screenshot(path=str(out/f'083-freshness-{w}-{mode}.png'));np.locator('#freshnessPanel > summary').click()
         np.locator('[data-view=logs]').click();expect(np.locator('#logOverview')).to_contain_text('0 missing legacy verification')
         np.locator('#logFilter').select_option('pending');expect(np.locator('#logCount')).to_have_text('No captures')
         assert not errors,errors
