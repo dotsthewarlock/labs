@@ -144,8 +144,28 @@ try:
         with np.expect_download() as d2:np.locator('#discoveryExport').click()
         assert pathlib.Path(d2.value.path()).read_bytes()==body2
         assert report(np)['diagnostics']['comprehensive_discovery']['records']==1
-        np.locator('#discoveryPanel').scroll_into_view_if_needed();np.screenshot(path=str(out/'084-discovery-1280-light.png'))
-        np.set_viewport_size({'width':390,'height':844});np.emulate_media(color_scheme='dark');np.locator('#discoveryPanel').scroll_into_view_if_needed();np.screenshot(path=str(out/'084-discovery-390-dark.png'))
+        for mode in ['light','dark']:
+            np.emulate_media(color_scheme=mode)
+            for width in [390,768,1280]:
+                height=844 if width==390 else 900
+                np.set_viewport_size({'width':width,'height':height})
+                panel=np.locator('#discoveryPanel')
+                expect(panel).to_be_visible()
+                assert panel.evaluate('e=>e.open')
+                expect(np.locator('#discoveryAnalysis')).to_contain_text('replayed')
+                assert np.evaluate('innerWidth')==width
+                for font in ['16px','32px']:
+                    np.evaluate('(s)=>document.documentElement.style.fontSize=s',font)
+                    assert np.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(width,mode,font)
+                    assert panel.evaluate('e=>e.scrollWidth<=e.clientWidth+1'),(width,mode,font,'panel')
+                np.evaluate("document.documentElement.style.fontSize='16px'")
+                panel.scroll_into_view_if_needed()
+                np.screenshot(path=str(out/f'084-discovery-{width}-{mode}.png'))
+        if '--084-targeted' in sys.argv:
+            assert not errors,errors
+            assert np.evaluate('localStorage.length===0 && sessionStorage.length===0')
+            print('PASS 084 discovery open, imported and replayed at exact 390/768/1280 viewports in light/dark, 100/200 percent text, no horizontal overflow, no private retrieval')
+            browser.close();sys.exit(0)
         np.locator('#discoveryPanel > summary').click();np.set_viewport_size({'width':1280,'height':900});np.emulate_media(color_scheme='light')
         np.locator('#freshnessPanel > summary').click();np.locator('#freshnessThreshold').select_option('30');expect(np.locator('#categoryFreshness')).to_contain_text('30-minute research threshold')
         np.locator('#phasePanel > summary').click();expect(np.locator('#categoryPhase')).to_contain_text('hourly phase evidence')
