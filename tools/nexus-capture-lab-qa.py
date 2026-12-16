@@ -67,9 +67,9 @@ try:
         from urllib.parse import urlparse,parse_qs
         native_origin='https://nexus-collector-n1.dotsthewarlock.workers.dev'
         revision='adb9b778d81300c4a3969721d3cae6d6d51165bf'
-        def native(i):
-            t=(datetime(2026,12,14,10,tzinfo=timezone.utc)+timedelta(minutes=i*11)).isoformat().replace('+00:00','Z')
-            prev=(datetime(2026,12,14,10,tzinfo=timezone.utc)+timedelta(minutes=(i-1)*11)).isoformat().replace('+00:00','Z') if i>1 else None
+        def native(i,base=datetime(2026,12,14,10,tzinfo=timezone.utc)):
+            t=(base+timedelta(minutes=i*11)).isoformat().replace('+00:00','Z')
+            prev=(base+timedelta(minutes=(i-1)*11)).isoformat().replace('+00:00','Z') if i>1 else None
             r={'status':'reported','minutes':0,'observation_at':t,'lanes_open':1}
             return {'id':i,'snapshot':{'schema':'nexus-live-v2','generated_at':t,'collection':{'engine':'nexus-n1','run_id':str(int(datetime.fromisoformat(t.replace('Z','+00:00')).timestamp()*1000)),'revision':revision,'previous_snapshot_at':prev,'configured_interval_minutes':11},'sources':{'cbp':{'status':'ok','retrieved_at':t}},'directions':{'us':{'ambassador':{'standard':r},'tunnel':{'standard':r}},'ca':{}},'supplemental':{}},'diagnostics':{'schema':'nexus-n1-diagnostics-v1','run_id':str(int(datetime.fromisoformat(t.replace('Z','+00:00')).timestamp()*1000)),'revision':revision,'trigger':'schedule','started_at':t,'completed_at':t,'duration_ms':1,'attempts':[{'source':'cbp','outcome':'ok','at':t}]}}
         # Fixed cutover ordering: legacy ends before the native activation boundary.
@@ -89,14 +89,14 @@ try:
             assert 'authorization' not in r.request.headers and 'cookie' not in r.request.headers
             native_requests.append(u)
             if fail_native:return r.fulfill(status=503,body='unavailable')
-            if u==native_origin+'/status':v={'schema':'nexus-cold-status-v1','sequence':32,'runtime_revision':revision,'mode':'active'}
+            if u==native_origin+'/status':v={'schema':'nexus-cold-status-v1','sequence':data[-1]['id'] if data else 0,'runtime_revision':revision,'mode':'active'}
             else:
                 path=urlparse(u);assert path.path=='/evidence'
                 q=parse_qs(path.query);assert q['limit']==['4']
                 es=[e for e in data if e['id']>int(q['after'][0])][:4]
                 v={'schema':'nexus-n1-evidence-v1','entries':es,'next_after':es[-1]['id'] if es else None}
             r.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps(v))
-        nc.route('**/*',native_route);np=nc.new_page();np.on('pageerror',lambda e:errors.append(str(e)));np.goto(origin)
+        nc.route('**/*',native_route);np=nc.new_page();np.on('pageerror',lambda e:errors.append(str(e)));np.clock.set_fixed_time(datetime(2026,12,15,12,tzinfo=timezone.utc));np.goto(origin)
         expect(np.locator('#feedBrief')).to_contain_text('Window covered');expect(np.locator('#serverStatus')).to_contain_text('Native 32 captures')
         expect(np.locator('#revision')).to_have_value(revision)
         expect(np.locator('#epochSelect')).to_have_value('N21')
@@ -172,7 +172,7 @@ try:
         assert report(np)['category_research']['selected_threshold']==30
         np.locator('#freshnessPanel > summary').click();np.locator('#phasePanel > summary').click()
         fail_native=True
-        np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained accepted records')
+        np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained evidence')
         assert report(np)['captures']==32
         expect(np.locator('#feedBrief')).to_contain_text('Partial / unverified scope')
         fail_native=False
@@ -200,6 +200,32 @@ try:
         np.locator('#logFilter').select_option('pending');expect(np.locator('#logCount')).to_have_text('No captures')
         assert not errors,errors
         assert np.evaluate('localStorage.length===0 && sessionStorage.length===0')
+        # Larger complete seven-date window, actual browser acquisition and incremental refresh.
+        base=datetime(2026,12,14,23,49,tzinfo=timezone.utc)
+        data=[native(i,base) for i in range(1,917)]
+        native_requests.clear()
+        large=nc.new_page();large.on('pageerror',lambda e:errors.append(str(e)))
+        large.clock.set_fixed_time(datetime(2026,12,21,23,59,tzinfo=timezone.utc))
+        t0=time.monotonic();large.goto(origin)
+        expect(large.locator('#feedBrief')).to_contain_text('Window covered',timeout=180000)
+        expect(large.locator('#publicationBrief')).to_contain_text('916 native commits selected')
+        elapsed=time.monotonic()-t0
+        full=report(large)
+        assert full['native_evidence']['records']==916 and full['native_evidence']['window']['complete']
+        assert full['native_evidence']['window']['available']==916 and full['native_evidence']['selected']==916
+        assert full['publication']['native_commits']==916 and full['linked_intervals']==915
+        assert full['diagnostics']['sources']['cbp']['qualified']==915
+        assert len(native_requests)<=320 and full['native_evidence']['window']['decoded_bytes']<=32*1024*1024
+        large.screenshot(path=str(out/'084-full-window-390-light.png'))
+        prior=len(native_requests);data.append(native(917,base))
+        large.locator('#reloadHistory').click()
+        expect(large.locator('#feedBrief')).to_contain_text('917 native loaded',timeout=20000)
+        expect(large.locator('#feedBrief')).to_contain_text('Window covered')
+        assert len(native_requests)-prior==2
+        assert report(large)['native_evidence']['records']==917
+        large.close()
+        assert not errors,errors
+        print('PASS 916-record browser enumeration, selected and qualified coverage, incremental refresh; elapsed %.3fs'%elapsed)
         print('PASS native pagination, selected revision, epoch, profiles, export, failure retention, four workspaces responsive and session-only privacy')
         browser.close();sys.exit(0)
     if '--revision-only' in sys.argv:

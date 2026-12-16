@@ -56,12 +56,12 @@ export function rebuild({stores,manual,serverRows}){
  return mergeWarnings;
 }
 
-export async function boundedJSON(response){
+export async function boundedJSON(response,onChunk=()=>{}){
  if(!response.ok||response.type==='opaqueredirect')throw Error('feed unavailable');
  const declared=Number(response.headers.get('content-length'));if(declared>FEED_BYTES)throw Error('feed exceeds limit');
  if(!response.body)throw Error('stream unavailable');
  const reader=response.body.getReader(),chunks=[];let n=0;
- try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>FEED_BYTES){await reader.cancel();throw Error('feed exceeds limit')}chunks.push(value)}}
+ try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;onChunk(value.byteLength);if(n>FEED_BYTES){await reader.cancel();throw Error('feed exceeds limit')}chunks.push(value)}}
  finally{reader.releaseLock()}
  const bytes=new Uint8Array(n);let at=0;for(const chunk of chunks){bytes.set(chunk,at);at+=chunk.length}
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))

@@ -90,10 +90,10 @@ export function windowCoverage(state,scope={}){
  const complete=enumerated&&state.health==='ok'&&gaps===0&&!conflicts&&!w.clockConflict;
  return {state:state.health,complete,enumerated,sequence:state.status?.sequence??null,available:enumerated&&state.health==='ok'?verified:null,verified_available:verified,loaded:state.records.size,window_loaded:chosen.length,from,to,scanned_from:w?.lower??null,scanned_through:w?.head??null,sequence_gaps:gaps,conflicts,clock_conflict:!!w?.clockConflict,requests:state.usage?.requests??0,decoded_bytes:state.usage?.bytes??0,reason:state.message};
 }
-export async function readNative(fetcher,prior,{signal,older=false,now=Date.now(),window=utcWindow(now),onBatch=()=>{},deadline=Date.now()+WINDOW_MS}={}){
+export async function readNative(fetcher,prior,{signal,older=false,now=Date.now(),window=utcWindow(now),onBatch=()=>{},deadline=Date.now()+WINDOW_MS,initialUsage={requests:0,bytes:0}}={}){
  if(prior.retry>now)return {...prior,health:'backoff',message:'Native evidence cooling down; retained records.'};
  let retry=prior.retry||0,records=new Map(prior.records),bad=new Set(prior.bad),status=prior.status||null,w=cloneWindow(prior.window);
- const budget={requests:0,bytes:0,deadline};
+ const budget={requests:initialUsage.requests,bytes:initialUsage.bytes,deadline};
  const state=(health,message)=>({records:new Map(records),bad:new Set(bad),status,retry,window:cloneWindow(w),usage:{requests:budget.requests,bytes:budget.bytes},health,message});
  let progress=0;
  function publish(){onBatch(state('loading','Loading available evidence; assessment provisional.'));progress=0}
@@ -103,13 +103,18 @@ export async function readNative(fetcher,prior,{signal,older=false,now=Date.now(
   if(st.schema!=='nexus-cold-status-v1'||!Number.isSafeInteger(st.sequence)||st.sequence<0||!rev(st.runtime_revision))throw Error('native status identity');
   status={sequence:st.sequence,revision:st.runtime_revision,mode:typeof st.mode==='string'?st.mode:'unknown',at:Number.isFinite(st.at)?new Date(st.at).toISOString():null,snapshot:T(st.snapshot_at)};
   if(w&&st.sequence<w.head)throw Error('sequence changed; clear session');
-  if(!w||w.from!==window.from||w.to!==window.to){
+  if(!w){
    w={...window,head:st.sequence,lower:st.sequence,seen:new Set(),done:false,clockConflict:false,queue:[]};
+  }else{
+   if(window.from<w.from&&w.lower>0&&!([...records.values()].some(r=>w.seen.has(r.id)&&dateOf(r)<window.from)&&!w.clockConflict))w.done=false;
+   w.from=window.from;w.to=window.to;
   }
   if(w.head<st.sequence){
    w.queue.unshift({low:w.head,high:st.sequence,cursor:w.head,kind:'new'});
    w.head=st.sequence;
   }
+  // On explicit refresh, repair only an unobserved tail position; the lease may have committed since the last scan.
+  if(w.done&&!w.queue.length&&w.head>w.lower&&!w.seen.has(w.head))w.queue.push({low:w.head-1,high:w.head,cursor:w.head-1,kind:'new'});
   if(older&&w.done&&w.lower>0){w.done=false;w.extend=true}
   publish();
   while(true){
@@ -148,6 +153,8 @@ export async function readNative(fetcher,prior,{signal,older=false,now=Date.now(
    }
    if(progress>=BAND||!w.queue.length)publish();
   }
+  const ordered=[...records.values()].filter(r=>w.seen.has(r.id)).sort((a,b)=>a.id-b.id);
+  w.clockConflict=ordered.some((r,i)=>i>0&&Date.parse(r.collection.assembled_at)<Date.parse(ordered[i-1].collection.assembled_at));
   return state('ok','Window enumeration finished; inspect gaps and selection.');
  }catch(e){
   retry=e.retry||retry;
