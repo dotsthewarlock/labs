@@ -75,3 +75,25 @@ assert.equal(publicationSummary(many,new Map()).native_commits,32);
 const model=timingResearch(many,new Map(),['cbp']).partitions[0].sources.cbp.models;
 assert.equal(model.utility_basis,'native_commit');assert.equal(model.candidates[0].known_utility,model.holdout);assert(model.candidates[0].observed_utility_score>0);assert.equal(model.candidates[0].counterfactual_availability,null);
 console.log('PASS 081 native availability reference 9/11=81.82%, native/legacy separation, gaps, cache/retention, uncertainty, freshness expiry, utility and 32-commit denominator');
+
+import {utcWindow,windowCoverage,WINDOW_REQUESTS,WINDOW_BYTES} from '../nexus-capture-lab/native-evidence.mjs';
+const fixed=Date.parse(at(916)),win=utcWindow(fixed),scope=win;
+function fixture(n,omit=new Set()){
+ const es=Array.from({length:n},(_,i)=>entry(i+1)).filter(e=>!omit.has(e.id));let calls=[],head=n,failAt=Infinity;
+ return {calls,set head(x){head=x},set failAt(x){failAt=x},get:async(url,opt)=>{calls.push(url);assert.equal(opt.credentials,'omit');if(calls.length===failAt)return new Response('',{status:429,headers:{'Retry-After':'7200'}});const u=new URL(url);if(u.pathname==='/status')return new Response(JSON.stringify({schema:'nexus-cold-status-v1',sequence:head,runtime_revision:revision,mode:'active'}));assert.equal(u.pathname,'/evidence');assert.equal(u.searchParams.get('limit'),'4');const a=Number(u.searchParams.get('after')),p=es.filter(e=>e.id>a&&e.id<=head).slice(0,4);return new Response(JSON.stringify({schema:'nexus-n1-evidence-v1',entries:p,next_after:p.at(-1)?.id??null}))}};
+}
+for(const count of [32,221,916]){
+ const f=fixture(count),batches=[],w=utcWindow(Date.parse(at(count))),s=await readNative(f.get,newNative(),{window:w,onBatch:x=>batches.push(x.records.size)});
+ assert.equal(s.health,'ok');assert.equal(s.records.size,count);assert.equal(windowCoverage(s,w).complete,true);assert.equal(windowCoverage(s,w).available,[...s.records.values()].filter(r=>r.collection.assembled_at.slice(0,10)>=w.from).length);
+ assert(f.calls.length<=WINDOW_REQUESTS);assert(s.usage.bytes<WINDOW_BYTES);assert(batches.includes(Math.min(count,32)));
+ const before=f.calls.length,r=await readNative(f.get,s,{window:w});assert.equal(f.calls.length-before,1);assert.equal(r.records.size,count);
+ console.log('WINDOW',count,s.usage.requests,s.usage.bytes);
+}
+const sf=fixture(221,new Set([199,200])),sw=utcWindow(Date.parse(at(221))),ss=await readNative(sf.get,newNative(),{window:sw});
+assert.equal(windowCoverage(ss,sw).sequence_gaps,2);assert.equal(windowCoverage(ss,sw).available,219);assert.equal(windowCoverage(ss,sw).complete,false);
+const cf=fixture(221),ctrl=new AbortController(),cs=await readNative(cf.get,newNative(),{window:sw,signal:ctrl.signal,onBatch:s=>{if(s.records.size>=32)ctrl.abort()}});
+assert.equal(cs.health,'cancelled');assert.equal(cs.records.size,32);const resumed=await readNative(cf.get,cs,{window:sw});assert.equal(resumed.records.size,221);
+const rf=fixture(221);rf.failAt=10;const rs=await readNative(rf.get,newNative(),{window:sw});assert.equal(rs.records.size,32);assert.equal(rs.health,'backoff');const rc=rf.calls.length;await readNative(rf.get,rs,{window:sw});assert.equal(rf.calls.length,rc);
+const full=fixture(1150),fw={from:'2026-12-14',to:'2026-12-20'},fs=await readNative(full.get,newNative(),{window:fw});assert(fs.records.size<=1120);assert(fs.usage.requests<=WINDOW_REQUESTS);
+const inc=fixture(222);inc.head=221;const old=await readNative(inc.get,newNative(),{window:sw});inc.head=222;const before=inc.calls.length,updated=await readNative(inc.get,old,{window:sw});assert.equal(updated.records.size,222);assert.equal(inc.calls.length-before,2);
+console.log('PASS progressive window, gaps, resume, cooldown, cap and incremental refresh');

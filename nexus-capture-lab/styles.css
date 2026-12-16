@@ -225,3 +225,6 @@ h1{font-size:1.4rem}
 
 /* Keep readable KPI words at intermediate workspace widths and text scaling. */
 @media(min-width:760px){.heroGrid{grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr))}}
+
+/* Affected evidence coverage controls; no global restyling. */
+.feed{display:grid;gap:4px}.coverageActions{display:flex;justify-content:flex-end}.coverageActions button{min-height:48px}.feed progress{width:100%;height:8px;accent-color:var(--accent)}#coverageCounts{font-variant-numeric:tabular-nums}#discoverySource,#discoverySample{width:100%}#discoveryPanel label+label{margin-top:8px}#coverageState{margin-block:4px}

@@ -97,7 +97,7 @@ try:
                 v={'schema':'nexus-n1-evidence-v1','entries':es,'next_after':es[-1]['id'] if es else None}
             r.fulfill(status=200,content_type='application/json',headers={'Access-Control-Allow-Origin':'*'},body=json.dumps(v))
         nc.route('**/*',native_route);np=nc.new_page();np.on('pageerror',lambda e:errors.append(str(e)));np.goto(origin)
-        expect(np.locator('#serverStatus')).to_contain_text('Native 32 captures')
+        expect(np.locator('#feedBrief')).to_contain_text('Window covered');expect(np.locator('#serverStatus')).to_contain_text('Native 32 captures')
         expect(np.locator('#revision')).to_have_value(revision)
         expect(np.locator('#epochSelect')).to_have_value('N21')
         got=report(np)
@@ -107,7 +107,7 @@ try:
         assert got['category_research']['sources']['cbp']['observations']['ambassador.standard']['reconciled']
         assert got['category_research']['sources']['cbp']['sensitivity']['20']['standard']['lower_percent']==100
         assert got['captures']==32 and got['linked_intervals']==31 and got['publication']['verified']==0 and got['publication']['missing']==0 and got['publication']['native_commits']==32
-        expect(np.locator('#publicationBrief')).to_contain_text('32 native commits recorded')
+        expect(np.locator('#publicationBrief')).to_contain_text('32 native commits selected')
         expect(np.locator('#publicationBrief')).not_to_contain_text('0/32')
         expect(np.locator('#availabilityBrief')).to_contain_text('Native commit availability')
         av=got['research']['partitions'][0]['sources']['cbp']['availability']
@@ -127,7 +127,7 @@ try:
         bundle={'schema':'nexus-source-evidence-v1','source':'cbp','entries':[{'meta':meta,'body':base64.b64encode(body).decode(),'normalized':None}],'next_after':1}
         np.locator('#files').set_input_files({'name':'private-source.json','mimeType':'application/json','buffer':json.dumps(bundle).encode()})
         expect(np.locator('#status')).to_contain_text('0 rejected')
-        np.locator('[data-view=compare]').click();np.locator('summary').filter(has_text='Private CBP source evidence').click();expect(np.locator('#sourceEvidenceStatus')).to_contain_text('1 private capture records');np.locator('#analyzeSource').click();expect(np.locator('#sourceAnalysis')).to_contain_text('replayed');expect(np.locator('#sourceAnalysis')).to_contain_text('recognized Detroit records');got_private=report(np);assert got_private['diagnostics']['private_source_evidence']['records']==1 and 'body' not in got_private['diagnostics']['selected_source_analysis'];assert base64.b64encode(body).decode() not in json.dumps(got_private)
+        np.locator('[data-view=timing]').click();np.locator('summary').filter(has_text='Private CBP source evidence').click();expect(np.locator('#sourceEvidenceStatus')).to_contain_text('1 private capture records');np.locator('#analyzeSource').click();expect(np.locator('#sourceAnalysis')).to_contain_text('replayed');expect(np.locator('#sourceAnalysis')).to_contain_text('recognized Detroit records');got_private=report(np);assert got_private['diagnostics']['private_source_evidence']['records']==1 and 'body' not in got_private['diagnostics']['selected_source_analysis'];assert base64.b64encode(body).decode() not in json.dumps(got_private)
         with np.expect_download() as private_download:np.locator('#exportSource').click()
         assert json.loads(pathlib.Path(private_download.value.path()).read_text())['entries'][0]['body']==base64.b64encode(body).decode()
         import hashlib
@@ -166,7 +166,7 @@ try:
             assert np.evaluate('localStorage.length===0 && sessionStorage.length===0')
             print('PASS 084 discovery open, imported and replayed at exact 390/768/1280 viewports in light/dark, 100/200 percent text, no horizontal overflow, no private retrieval')
             browser.close();sys.exit(0)
-        np.locator('#discoveryPanel > summary').click();np.set_viewport_size({'width':1280,'height':900});np.emulate_media(color_scheme='light')
+        np.locator('#discoveryPanel > summary').click();np.locator('[data-view=compare]').click();np.set_viewport_size({'width':1280,'height':900});np.emulate_media(color_scheme='light')
         np.locator('#freshnessPanel > summary').click();np.locator('#freshnessThreshold').select_option('30');expect(np.locator('#categoryFreshness')).to_contain_text('30-minute research threshold')
         np.locator('#phasePanel > summary').click();expect(np.locator('#categoryPhase')).to_contain_text('hourly phase evidence')
         assert report(np)['category_research']['selected_threshold']==30
@@ -174,9 +174,9 @@ try:
         fail_native=True
         np.locator('#reloadHistory').click();expect(np.locator('#serverStatus')).to_contain_text('retained accepted records')
         assert report(np)['captures']==32
-        expect(np.locator('#feedBrief')).to_contain_text('Native refresh incomplete; retained evidence.')
+        expect(np.locator('#feedBrief')).to_contain_text('Partial / unverified scope')
         fail_native=False
-        np.locator('#reloadHistory').click();expect(np.locator('#feedBrief')).to_contain_text('Loaded.')
+        np.locator('#reloadHistory').click();expect(np.locator('#feedBrief')).to_contain_text('Window covered')
         for mode in ['light','dark']:
             np.emulate_media(color_scheme=mode)
             for w in [390,768,1280]:

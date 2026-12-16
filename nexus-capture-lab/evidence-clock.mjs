@@ -36,7 +36,7 @@ export function publicationSummary(rows,pubs){
 export function publicationText(p,captures){
  if(!captures)return 'No selected evidence';
  const native=p.native_captures||0,legacy=p.legacy_captures??captures,parts=[];
- if(native){const d=p.native_delivery;parts.push(p.native_commits+' native commits recorded');if(p.native_commit_unknown)parts.push(p.native_commit_unknown+' commit clocks unknown');parts.push(d.paired?'Native independent delivery: '+d.verified+'/'+d.paired+' checks verified · '+d.not_verified+' not verified · '+d.unmeasured+' unmeasured':'Independent delivery verification: not measured')}
+ if(native){const d=p.native_delivery;parts.push(p.native_commits+' native commits selected');if(p.native_commit_unknown)parts.push(p.native_commit_unknown+' commit clocks unknown');parts.push(d.paired?'Native independent delivery: '+d.verified+'/'+d.paired+' checks verified · '+d.not_verified+' not verified · '+d.unmeasured+' unmeasured':'Independent delivery verification: not measured')}
  if(legacy)parts.push((native?'Legacy: ':'')+p.verified+'/'+legacy+' independently verified · '+(p.paired-p.verified)+' not verified · '+p.missing+' missing');
  return parts.join(' · ');
 }

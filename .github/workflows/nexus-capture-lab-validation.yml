@@ -1,4 +1,4 @@
-name: Nexus 0.8.4 targeted discovery visual closure
+name: Nexus 0.8.4 evidence and UX alignment
 on:
   push:
     branches: ['validate-nexus-capture-lab-084-closeout']
@@ -7,7 +7,7 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -16,13 +16,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.12'
-      - name: Exact previously accepted runtime; targeted evidence only
+      - name: Exact candidate and affected analytical boundaries
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git merge-base --is-ancestor "bb597772d4dce5688db6900412ffaf82d0ebaf77" HEAD
-          git diff --exit-code "bb597772d4dce5688db6900412ffaf82d0ebaf77" HEAD -- nexus-capture-lab ':(exclude)nexus-capture-lab/ARCHIVE.md'
-          git diff --name-only "bb597772d4dce5688db6900412ffaf82d0ebaf77" HEAD | grep -vE '^(nexus-capture-lab/ARCHIVE\.md|tools/nexus-capture-lab-qa\.py|\.github/workflows/nexus-capture-lab-validation\.yml)$' > /tmp/unexpected || true
+          git merge-base --is-ancestor 391ad3dff5c7bbdf64e9ef27e2277088e82fb7f3 HEAD
+          git diff --name-only 391ad3dff5c7bbdf64e9ef27e2277088e82fb7f3 HEAD | grep -vE '^(nexus-capture-lab/(native-evidence\.mjs|app\.mjs|index\.html|styles\.css|evidence-clock\.mjs|ARCHIVE\.md)|tools/nexus-capture-lab-(qa\.py|080-unit\.mjs)$|\.github/workflows/nexus-capture-lab-validation\.yml)$' > /tmp/unexpected || true
           test ! -s /tmp/unexpected
+          for f in nexus-capture-lab/*.mjs; do node --check "$f"; done
+          node tools/nexus-capture-lab-080-unit.mjs
+          node tools/nexus-capture-lab-083-unit.mjs
+          node tools/nexus-capture-lab-084-unit.mjs
       - name: Maintained pinned browser environment
         run: |
           python -m venv /tmp/labs-validate
@@ -37,11 +40,11 @@ jobs:
           else
             timeout --kill-after=5s 120s python -m playwright install --with-deps chromium
           fi
-      - name: Targeted populated discovery visual acceptance
-        run: python tools/nexus-capture-lab-qa.py --080 --084-targeted
+      - name: Affected native workspace and private discovery acceptance
+        run: python tools/nexus-capture-lab-qa.py --080
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: capture-lab-084-targeted-visual-closure
+          name: capture-lab-084-evidence-ux
           path: /tmp/capture-lab-qa
           if-no-files-found: ignore

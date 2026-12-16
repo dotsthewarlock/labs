@@ -58,37 +58,100 @@ export function mergeNative(legacy,native){
  for(const e of projectNative(native)){const k=e.collection.id+':'+e.attempt;if(seen.has(k)){conflicts++;bad.add(k);continue}rows.push(e)}
  return {rows:rows.filter(e=>!bad.has(e.collection.id+':'+e.attempt)).sort((a,b)=>a.collection.assembled.localeCompare(b.collection.assembled)||a.collection.id.localeCompare(b.collection.id)),conflicts};
 }
-async function get(fetcher,path,signal,cap){
+// Sequential, bounded read-only enumeration; sequence positions are not record counts.
+export const WINDOW_REQUESTS=320, WINDOW_BYTES=32*1024*1024, WINDOW_MS=300000;
+const DAY=86400000,BAND=PAGE_LIMIT*PAGES;
+export const utcWindow=(now=Date.now())=>({from:new Date(Math.floor(now/DAY)*DAY-6*DAY).toISOString().slice(0,10),to:new Date(now).toISOString().slice(0,10)});
+async function get(fetcher,path,signal,cap,budget){
+ if(signal?.aborted)throw Error('cancelled');
+ if(budget.requests>=WINDOW_REQUESTS||Date.now()>=budget.deadline||budget.bytes>=WINDOW_BYTES)throw Error('budget');
+ budget.requests++;
  const response=await fetcher(ORIGIN+path,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal});
  if(response.status===429){const h=response.headers.get('Retry-After'),n=Number(h),wait=h&&Number.isFinite(n)?n*1000:Date.parse(h)-Date.now();const e=Error('rate limited');e.retry=Date.now()+Math.max(3600000,Number.isFinite(wait)?wait:0);throw e}
  if(!response.ok||!response.body)throw Error('native unavailable');
- if(Number(response.headers.get('content-length'))>cap)throw Error('native size');
+ const remaining=Math.min(cap,WINDOW_BYTES-budget.bytes);
+ if(Number(response.headers.get('content-length'))>remaining){await response.body.cancel();throw Error('budget')}
  const reader=response.body.getReader();let n=0;const chunks=[];
- try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>cap){await reader.cancel();throw Error('native size')}chunks.push(value)}}finally{reader.releaseLock()}
+ try{while(true){if(signal?.aborted||Date.now()>=budget.deadline){await reader.cancel();throw Error('cancelled')}const {done,value}=await reader.read();if(done)break;n+=value.byteLength;budget.bytes+=value.byteLength;if(n>remaining){await reader.cancel();throw Error('budget')}chunks.push(value)}}finally{reader.releaseLock()}
  const bytes=new Uint8Array(n);let at=0;for(const c of chunks){bytes.set(c,at);at+=c.length}
  return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
 }
-export async function readNative(fetcher,prior,{signal,older=false,now=Date.now()}={}){
+const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s));
+const dateOf=r=>r.collection.assembled_at.slice(0,10);
+const cloneWindow=w=>w?{...w,seen:new Set(w.seen),queue:w.queue.map(b=>({...b}))}:null;
+export function windowCoverage(state,scope={}){
+ const w=state.window,from=scope.from||null,to=scope.to||null;
+ const within=!!w&&!!from&&!!to&&from>=w.from&&to<=w.to;
+ const chosen=[...state.records.values()].filter(r=>(!from||dateOf(r)>=from)&&(!to||dateOf(r)<=to));
+ const verified=w?chosen.filter(r=>w.seen.has(r.id)&&dateOf(r)>=w.from&&dateOf(r)<=w.to).length:0;
+ const gaps=w&&w.done&&!w.queue.length?Math.max(0,w.head-w.lower-w.seen.size):null;
+ const conflicts=w?[...state.bad].filter(i=>w.seen.has(i)).length:0;
+ const enumerated=within&&!!w?.done&&!w.queue.length;
+ const complete=enumerated&&state.health==='ok'&&gaps===0&&!conflicts&&!w.clockConflict;
+ return {state:state.health,complete,enumerated,sequence:state.status?.sequence??null,available:enumerated&&state.health==='ok'?verified:null,verified_available:verified,loaded:state.records.size,window_loaded:chosen.length,from,to,scanned_from:w?.lower??null,scanned_through:w?.head??null,sequence_gaps:gaps,conflicts,clock_conflict:!!w?.clockConflict,requests:state.usage?.requests??0,decoded_bytes:state.usage?.bytes??0,reason:state.message};
+}
+export async function readNative(fetcher,prior,{signal,older=false,now=Date.now(),window=utcWindow(now),onBatch=()=>{},deadline=Date.now()+WINDOW_MS}={}){
  if(prior.retry>now)return {...prior,health:'backoff',message:'Native evidence cooling down; retained records.'};
- let retry=prior.retry||0,records=new Map(prior.records),bad=new Set(prior.bad),pages=0,status=prior.status||null;
+ let retry=prior.retry||0,records=new Map(prior.records),bad=new Set(prior.bad),status=prior.status||null,w=cloneWindow(prior.window);
+ const budget={requests:0,bytes:0,deadline};
+ const state=(health,message)=>({records:new Map(records),bad:new Set(bad),status,retry,window:cloneWindow(w),usage:{requests:budget.requests,bytes:budget.bytes},health,message});
+ let progress=0;
+ function publish(){onBatch(state('loading','Loading available evidence; assessment provisional.'));progress=0}
  try{
-  const st=await get(fetcher,'/status',signal,16384);
+  if(!validDate(window.from)||!validDate(window.to)||window.from>window.to||Date.parse(window.to)-Date.parse(window.from)>6*DAY)throw Error('window');
+  const st=await get(fetcher,'/status',signal,16384,budget);
   if(st.schema!=='nexus-cold-status-v1'||!Number.isSafeInteger(st.sequence)||st.sequence<0||!rev(st.runtime_revision))throw Error('native status identity');
   status={sequence:st.sequence,revision:st.runtime_revision,mode:typeof st.mode==='string'?st.mode:'unknown',at:Number.isFinite(st.at)?new Date(st.at).toISOString():null,snapshot:T(st.snapshot_at)};
-  const ids=[...records.keys(),...bad],first=ids.length?Math.min(...ids):null,last=ids.length?Math.max(...ids):null;
-  let cursor=older&&first!==null?Math.max(0,first-PAGES*PAGE_LIMIT-1):last??Math.max(0,st.sequence-PAGES*PAGE_LIMIT);
-  const stop=older&&first!==null?first:Infinity;
-  for(;pages<PAGES&&records.size+bad.size<NATIVE_CAP;pages++){
-   const page=await get(fetcher,'/evidence?after='+cursor+'&limit=4',signal,1200000);
-   if(page.schema!=='nexus-n1-evidence-v1'||!Array.isArray(page.entries)||page.entries.length>4)throw Error('native page');
-   if(!page.entries.length){if(page.next_after!==null)throw Error('native cursor');break}
-   let next=cursor;const batch=[];
-   for(const e of page.entries){if(!Number.isSafeInteger(e.id)||e.id<=next)throw Error('native cursor');next=e.id;batch.push(nativeRecord(e))}
-   if(page.next_after!==next)throw Error('native cursor');
-   for(const r of batch){if(r.id>=stop||bad.has(r.id))continue;if(records.has(r.id)&&JSON.stringify(records.get(r.id))!==JSON.stringify(r)){records.delete(r.id);bad.add(r.id)}else if(records.size+bad.size<NATIVE_CAP)records.set(r.id,r)}
-   cursor=next;if(cursor>=stop||page.entries.length<4)break;
+  if(w&&st.sequence<w.head)throw Error('sequence changed; clear session');
+  if(!w||w.from!==window.from||w.to!==window.to){
+   w={...window,head:st.sequence,lower:st.sequence,seen:new Set(),done:false,clockConflict:false,queue:[]};
   }
-  return {records,bad,status,retry,health:'ok',message:records.size+bad.size>=NATIVE_CAP?'Native session cap reached; export or clear before loading more.':'Native evidence loaded; bounded window, gaps may remain.'};
- }catch(e){if(signal?.aborted)throw e;retry=e.retry||retry;return {records,bad,status,retry,health:'incomplete',message:'Native evidence incomplete; retained accepted records.'}}
+  if(w.head<st.sequence){
+   w.queue.unshift({low:w.head,high:st.sequence,cursor:w.head,kind:'new'});
+   w.head=st.sequence;
+  }
+  if(older&&w.done&&w.lower>0){w.done=false;w.extend=true}
+  publish();
+  while(true){
+   if(signal?.aborted)throw Error('cancelled');
+   if(!w.queue.length){
+    if(w.done)break;
+    if(w.lower===0){w.done=true;break}
+    const low=Math.max(0,w.lower-BAND);
+    w.queue.push({low,high:w.lower,cursor:low,kind:'older'});
+   }
+   const b=w.queue[0];
+   const page=await get(fetcher,'/evidence?after='+b.cursor+'&limit='+PAGE_LIMIT,signal,1200000,budget);
+   if(page.schema!=='nexus-n1-evidence-v1'||!Array.isArray(page.entries)||page.entries.length>PAGE_LIMIT)throw Error('native page');
+   let next=b.cursor;const batch=[];
+   for(const e of page.entries){if(!Number.isSafeInteger(e.id)||e.id<=next)throw Error('native cursor');next=e.id;if(e.id<=b.high)batch.push(nativeRecord(e))}
+   if(page.next_after!==(page.entries.length?next:null))throw Error('native cursor');
+   const additions=batch.filter(r=>!records.has(r.id)&&!bad.has(r.id)).length;
+   if(records.size+bad.size+additions>NATIVE_CAP)throw Error('session cap');
+   for(const r of batch){
+    w.seen.add(r.id);
+    if(bad.has(r.id))continue;
+    if(records.has(r.id)&&JSON.stringify(records.get(r.id))!==JSON.stringify(r)){records.delete(r.id);bad.add(r.id)}
+    else records.set(r.id,r);
+   }
+   progress+=batch.length;
+   b.cursor=Math.min(next,b.high);
+   if(!page.entries.length||next>=b.high||page.entries.length<PAGE_LIMIT){
+    if(b.kind==='older'){
+     w.lower=b.low;
+     const rs=[...records.values()].filter(r=>w.seen.has(r.id)).sort((a,b)=>a.id-b.id);
+     w.clockConflict=rs.some((r,i)=>i>0&&Date.parse(r.collection.assembled_at)<Date.parse(rs[i-1].collection.assembled_at));
+     // Stop at witnessed earlier UTC date, not an assumed polling cadence.
+     if(w.lower===0||rs.some(r=>dateOf(r)<w.from)&&!w.clockConflict||w.extend){w.done=true;w.extend=false}
+    }
+    w.queue.shift();
+   }
+   if(progress>=BAND||!w.queue.length)publish();
+  }
+  return state('ok','Window enumeration finished; inspect gaps and selection.');
+ }catch(e){
+  retry=e.retry||retry;
+  return state(signal?.aborted?'cancelled':e.retry?'backoff':'incomplete',signal?.aborted?'Acquisition cancelled; accepted records retained.':e.retry?'Native refresh cooling down; retained evidence.':'Native refresh incomplete; retained evidence ('+(['budget','session cap','sequence changed; clear session'].includes(e.message)?e.message:'read or identity failure')+').');
+ }
 }
-export const newNative=()=>({records:new Map(),bad:new Set(),status:null,retry:0,health:'unknown',message:'Native evidence not loaded.'});
+export const newNative=()=>({records:new Map(),bad:new Set(),status:null,retry:0,window:null,usage:null,health:'unknown',message:'Native evidence not loaded.'});
