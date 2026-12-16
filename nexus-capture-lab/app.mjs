@@ -2,7 +2,7 @@ import {categoryResearch} from './category-research.mjs?v=083';
 import {comparisonAudit,diagnosticText,traceNative,exportAudit,label as diagnosticLabel,codes as diagnosticCodes} from './comparison-trace.mjs?v=082';
 import {SourceEvidence,analyzeSource} from './source-evidence.mjs?v=082';
 import {DiscoveryEvidence,verifyBody,inspectResponse} from './discovery-evidence.mjs?v=084';
-import {publicationText,basisLabel} from './evidence-clock.mjs?v=081';
+import {publicationText,basisLabel} from './evidence-clock.mjs?v=084a';
 import {EPOCHS,CURRENT_EPOCH,epochOf,epochName,epochMatches,epochContext} from './epochs.mjs?v=080';
 import {newNative,readNative,mergeNative,utcWindow,windowCoverage,WINDOW_MS} from './native-evidence.mjs?v=084a';
 import {intelligence} from './intelligence.mjs?v=081';
@@ -10,10 +10,10 @@ import {parsePhaseReport,phaseIdentity} from './phase-report.mjs?v=060';
 import {parseArchive,mergeArchive,archiveSummary,ARCHIVE_CAP,ARCHIVE_BYTES} from './archive.mjs?v=080';
 import {timingResearch} from './timing.mjs?v=082';
 import {recommend} from './recommend.mjs?v=082';
-import {S,P,$,O,N,I,E,id,rev,T,gap,sum,round,fmt,pct,stats,states,changes,outcomes,cats,LIMIT,BYTES,FEED_BYTES,FEED_CAP,FEED_PATH} from './evidence.mjs?v=061';
-import {normalize,add,rebuild,boundedJSON,parseFeed,recoveryReport} from './evidence.mjs?v=061';
+import {S,P,$,O,N,I,E,id,rev,T,gap,sum,round,fmt,pct,stats,states,changes,outcomes,cats,LIMIT,BYTES,FEED_BYTES,FEED_CAP,FEED_PATH} from './evidence.mjs?v=084a';
+import {normalize,add,rebuild,boundedJSON,parseFeed,recoveryReport} from './evidence.mjs?v=084a';
 import {summarize} from './analysis.mjs?v=082';
-import {node,table,presentOverview,presentAssessment,presentScope,presentSources,presentCadenceTarget,presentCadence,presentFreshness,presentScenarios,presentTiming,presentLearn} from './views.mjs?v=082';
+import {node,table,presentOverview,presentAssessment,presentScope,presentSources,presentCadenceTarget,presentCadence,presentFreshness,presentScenarios,presentTiming,presentLearn} from './views.mjs?v=084a';
 
 import {latestObserved,parseOperations,cohortSummary,revisionEntries,easternStamp} from './cohorts.mjs?v=082';
 const currentRevision=()=>{const e=EPOCHS.find(x=>x.id===CURRENT_EPOCH);return e?.aliases?.slice().sort((a,b)=>a.from.localeCompare(b.from)).at(-1)?.revision||e?.revision||''};
@@ -58,12 +58,12 @@ function serverStatus(prefix){
  $('serverStatus').textContent=prefix+' Legacy '+legacyRows.length+' captures · Native '+c.loaded+' captures · '+nativeState.message;
  const label=c.complete?'Window covered':nativeState.health==='loading'?'Loading · provisional':nativeState.health==='backoff'?'Cooling down · partial':'Partial / unverified scope';
  $('feedBrief').textContent=label+' · '+legacyRows.length+' historical · '+c.loaded+' native loaded';
- $('coverageCounts').textContent='Collector sequence '+seq+' · Available '+(c.available===null?'unknown ('+c.verified_available+' verified so far)':c.available)+' · '+c.window_loaded+' in selected dates';
+ $('coverageCounts').textContent='Collector sequence '+seq+' · Verified available '+(c.available===null?'unknown ('+c.verified_available+' verified so far)':c.available)+' · '+c.window_loaded+' in selected dates';
  $('coverageProgress').hidden=nativeState.health!=='loading';
  $('serverCoverage').textContent='Window '+(nativeState.window?.from??'unknown')+' – '+(nativeState.window?.to??'unknown')+' UTC. Native evidence only; no independent delivery proof. '+(c.sequence_gaps??'Unknown')+' unobserved sequence positions in scanned bands · '+c.conflicts+' conflicts · '+c.requests+' requests · '+fmt(c.decoded_bytes/1048576)+' MiB decoded. '+nativeState.message;
- $('coverageState').textContent=c.complete?'Selected dates covered · eligibility still applies.':'Provisional assessment · complete selected-window coverage not established.';
+ $('coverageState').textContent=c.complete?'Selected dates enumerated through the inspected sequence · eligibility still applies.':'Provisional assessment · complete selected-window coverage not established.';
  $('coverageState').className='statusLine '+(c.complete?'statusGood':'statusCaution');
- $('cancelHistory').disabled=!serverController;
+ $('cancelHistory').disabled=!serverController;$('cancelHistory').hidden=!serverController;
 }
 function acquisitionWindow(){
  const d=utcWindow(),to=$('to').value||d.to,from=$('from').value||d.from;
@@ -76,7 +76,7 @@ async function loadHistory(older=false){
  if(serverController)return;
  if(!['http:','https:'].includes(location.protocol)){serverStatus('Offline — import JSON files.');return}
  const token=++serverEpoch,controller=new AbortController();serverController=controller;$('reloadHistory').disabled=$('olderHistory').disabled=true;
- const deadline=Date.now()+WINDOW_MS,timeout=setTimeout(()=>controller.abort(),WINDOW_MS),initialUsage={requests:0,bytes:0};nativeState={...nativeState,health:'loading',message:'Loading available evidence; assessment provisional.'};serverStatus('Loading…');
+ const deadline=Date.now()+WINDOW_MS,timeout=setTimeout(()=>controller.abort(),WINDOW_MS),initialUsage={requests:0,bytes:0};nativeState={...nativeState,health:'loading',message:'Loading available evidence; assessment provisional.'};render();serverStatus('Loading…');
  const apply=next=>{
   if(token!==serverEpoch)return;
   nativeState=next;

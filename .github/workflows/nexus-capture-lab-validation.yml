@@ -20,7 +20,7 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           git merge-base --is-ancestor 391ad3dff5c7bbdf64e9ef27e2277088e82fb7f3 HEAD
-          git diff --name-only 391ad3dff5c7bbdf64e9ef27e2277088e82fb7f3 HEAD | grep -vE '^(nexus-capture-lab/(native-evidence\.mjs|app\.mjs|index\.html|styles\.css|evidence-clock\.mjs|evidence\.mjs|ARCHIVE\.md)|tools/nexus-capture-lab-(qa\.py|080-unit\.mjs)$|\.github/workflows/nexus-capture-lab-validation\.yml)$' > /tmp/unexpected || true
+          git diff --name-only 391ad3dff5c7bbdf64e9ef27e2277088e82fb7f3 HEAD | grep -vE '^(nexus-capture-lab/(native-evidence\.mjs|app\.mjs|index\.html|styles\.css|evidence-clock\.mjs|evidence\.mjs|views\.mjs|ARCHIVE\.md)|tools/nexus-capture-lab-(qa\.py|080-unit\.mjs)$|\.github/workflows/nexus-capture-lab-validation\.yml)$' > /tmp/unexpected || true
           test ! -s /tmp/unexpected
           for f in nexus-capture-lab/*.mjs; do node --check "$f"; done
           node tools/nexus-capture-lab-080-unit.mjs
