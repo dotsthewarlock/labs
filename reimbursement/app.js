@@ -151,9 +151,10 @@ function showReview(proposed,data,migrate=false){
 }
 async function importFile(file){
  if(!file)return;if(file.size>MAX_BYTES)throw new Error('File exceeds 1 MB limit');
- const data=parse(await file.text()),proposed=merge(state,data);
+ const {updated_at,...workspace}=JSON.parse(await file.text());
+ const data=validate(workspace),proposed=merge(state,data);
  if(proposed.conflicts.length){showReview(proposed,data);return;}
- await commit(s=>merge(s,data).state,false,{notify:false});undo=null;await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');
+ await commit(s=>merge(s,data).state,false,{notify:false});undo=null;await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');return true;
 }
 function kindOptions(select,kind){select.replaceChildren(...ID_KINDS.map(k=>{const o=el('option','',ID_LABELS[k]);o.value=k;return o;}));select.value=kind;}
 function identifierEditorRow(item){
@@ -210,3 +211,33 @@ $('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? 
 if(route()==='detail'){render();history.back();}
 else{history.replaceState({[NAV_KEY]:'list'},'');history.scrollRestoration='manual';render();}
 if(state&&!blocked&&state.records.some(needsLegacyReview)){const proposed=merge(null,state);showReview(proposed,state,true);}
+
+const refreshDrive=el('button','','Refresh'),syncStatus=el('span','version','Manual');
+refreshDrive.type='button';
+syncStatus.setAttribute('role','status');
+$('workspace').before(refreshDrive,syncStatus);
+refreshDrive.onclick=()=>{
+ refreshDrive.disabled=true;
+ syncStatus.textContent='Refreshing…';
+ enqueue(async()=>{
+  try{
+   const response=await fetch('https://drive.usercontent.google.com/download?id=1DARPX0HUPg75bQk7aYpxEUH2tcN4NwiP&export=download&confirm=t',{
+    credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)
+   });
+   if(!response.ok)throw new Error('Drive returned HTTP '+response.status);
+   const file=await response.blob();
+   if(file.size>MAX_BYTES)throw new Error('Manifest exceeds 1 MB limit');
+   const manifest=JSON.parse(await file.text());
+   const stamp=typeof manifest?.updated_at==='string'?new Date(manifest.updated_at):null;
+   if(!stamp||!Number.isFinite(stamp.getTime()))throw new Error('Manifest timestamp missing or invalid');
+   if(await importFile(file)){
+    syncStatus.textContent='Synced · '+stamp.toLocaleString();
+    syncStatus.title=stamp.toISOString();
+   }else{syncStatus.textContent='Review required';syncStatus.removeAttribute('title');}
+  }catch(e){
+   syncStatus.textContent='Sync failed';
+   syncStatus.removeAttribute('title');
+   say(e.message);
+  }finally{refreshDrive.disabled=false;}
+ });
+};
