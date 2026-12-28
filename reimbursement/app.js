@@ -162,7 +162,7 @@ async function importFile(file){
   });
  }
  const data=validate(workspace),proposed=merge(state,data);
- if(proposed.conflicts.length){showReview(proposed,data);return;}
+ if(proposed.conflicts.length){showReview(proposed,data);if(file.publicSnapshot&&pending)pending.syncStamp=updated_at;return;}
  await commit(s=>merge(s,data).state,false,{notify:false});undo=null;await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');return true;
 }
 function kindOptions(select,kind){select.replaceChildren(...ID_KINDS.map(k=>{const o=el('option','',ID_LABELS[k]);o.value=k;return o;}));select.value=kind;}
@@ -203,7 +203,7 @@ wireDialogs();
 $('workspace').onclick=()=>$('workspaceDialog').showModal();
 $('firstImport').onclick=()=>$('workspaceDialog').showModal();
 $('importFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';$('workspaceDialog').close();enqueue(()=>importFile(f));});
-$('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;});};
+$('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;if(p.syncStamp)showSynced(new Date(p.syncStamp));});};
 $('cancelMerge').onclick=()=>{pending=null;$('review').close();say('Import cancelled; existing records unchanged.');};
 $('review').addEventListener('cancel',()=>{pending=null;say('Import cancelled; existing records unchanged.');});
 $('outstanding').onclick=()=>nav('collect');$('all').onclick=()=>nav('all');$('claims').onclick=()=>nav('claims');
@@ -225,6 +225,10 @@ const refreshDrive=el('button','','Refresh'),syncStatus=el('span','version','Man
 refreshDrive.type='button';
 syncStatus.setAttribute('role','status');
 $('workspace').before(refreshDrive,syncStatus);
+function showSynced(stamp){
+ syncStatus.textContent='Synced · '+stamp.toLocaleString();
+ syncStatus.title=stamp.toISOString();
+}
 refreshDrive.onclick=()=>{
  refreshDrive.disabled=true;
  syncStatus.textContent='Refreshing…';
@@ -240,8 +244,7 @@ refreshDrive.onclick=()=>{
    const stamp=typeof manifest?.updated_at==='string'?new Date(manifest.updated_at):null;
    if(!stamp||!Number.isFinite(stamp.getTime()))throw new Error('Manifest timestamp missing or invalid');
    if(await importFile({size:file.size,text:()=>file.text(),publicSnapshot:true})){
-    syncStatus.textContent='Synced · '+stamp.toLocaleString();
-    syncStatus.title=stamp.toISOString();
+    showSynced(stamp);
    }else{syncStatus.textContent='Review required';syncStatus.removeAttribute('title');}
   }catch(e){
    syncStatus.textContent='Sync failed';
