@@ -221,35 +221,31 @@ if(route()==='detail'){render();history.back();}
 else{history.replaceState({[NAV_KEY]:'list'},'');history.scrollRestoration='manual';render();}
 if(state&&!blocked&&state.records.some(needsLegacyReview)){const proposed=merge(null,state);showReview(proposed,state,true);}
 
+const sourceKey='labs.reimbursement.driveSource';
 const refreshDrive=el('button','','Refresh'),syncStatus=el('span','version','Manual');
-refreshDrive.type='button';
-syncStatus.setAttribute('role','status');
+const source=el('input'),saveSource=el('button','','Save Drive link'),openDrive=el('button','','Open Drive');
+source.type='url';source.placeholder='Google Drive JSON link';source.setAttribute('aria-label','Google Drive JSON source');
+source.value=localStorage.getItem(sourceKey)||'';
+function driveUrl(){const u=new URL(source.value.trim());if(u.origin!=='https://drive.google.com'||!/^\/file\/d\/[A-Za-z0-9_-]+\/view\/?$/.test(u.pathname))throw Error('Enter a Google Drive file link');return u;}
+saveSource.onclick=()=>{try{localStorage.setItem(sourceKey,driveUrl().href);say('Drive source saved locally.');}catch(e){say(e.message);}};
+openDrive.onclick=()=>{try{window.open(driveUrl().href,'_blank','noopener,noreferrer');}catch(e){say(e.message);}};
+$('importFile').closest('label').before(source,saveSource,openDrive);
 $('workspace').before(refreshDrive,syncStatus);
-function showSynced(stamp){
- syncStatus.textContent='Synced · '+stamp.toLocaleString();
- syncStatus.title=stamp.toISOString();
-}
+syncStatus.setAttribute('role','status');
+function showSynced(stamp){syncStatus.textContent='Synced · '+stamp.toLocaleString();syncStatus.title=stamp.toISOString();}
 refreshDrive.onclick=()=>{
- refreshDrive.disabled=true;
- syncStatus.textContent='Refreshing…';
- enqueue(async()=>{
-  try{
-   const response=await fetch('./dashboard-snapshot.json',{
-    credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)
-   });
-   if(!response.ok)throw new Error('Drive returned HTTP '+response.status);
-   const file=await response.blob();
-   if(file.size>MAX_BYTES)throw new Error('Manifest exceeds 1 MB limit');
-   const manifest=JSON.parse(await file.text());
-   const stamp=typeof manifest?.updated_at==='string'?new Date(manifest.updated_at):null;
-   if(!stamp||!Number.isFinite(stamp.getTime()))throw new Error('Manifest timestamp missing or invalid');
-   if(await importFile({size:file.size,text:()=>file.text(),publicSnapshot:true})){
-    showSynced(stamp);
-   }else{syncStatus.textContent='Review required';syncStatus.removeAttribute('title');}
-  }catch(e){
-   syncStatus.textContent='Sync failed';
-   syncStatus.removeAttribute('title');
-   say(e.message);
-  }finally{refreshDrive.disabled=false;}
- });
+ if(!source.value.trim()){$('workspaceDialog').showModal();source.focus();return;}
+ refreshDrive.disabled=true;syncStatus.textContent='Refreshing…';
+ enqueue(async()=>{try{
+ const u=driveUrl();localStorage.setItem(sourceKey,u.href);
+ const id=u.pathname.split('/')[3];
+ const response=await fetch('https://drive.google.com/uc?export=download&id='+encodeURIComponent(id),{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!response.ok)throw Error('Drive HTTP '+response.status);
+ const file=await response.blob();if(file.size>MAX_BYTES)throw Error('Manifest exceeds 1 MB');
+ const manifest=JSON.parse(await file.text());
+ const stamp=manifest.updated_at?new Date(manifest.updated_at):null;
+ if(await importFile(file)){if(stamp&&Number.isFinite(stamp.getTime()))showSynced(stamp);else syncStatus.textContent='Imported';}
+ else{if(pending&&stamp&&Number.isFinite(stamp.getTime()))pending.syncStamp=stamp.toISOString();syncStatus.textContent='Review required';}
+ }catch(e){syncStatus.textContent='Sync failed';syncStatus.removeAttribute('title');say('Direct Drive retrieval failed. Open Drive, download JSON, then Import JSON. Existing data retained.');$('workspaceDialog').showModal();}
+ finally{refreshDrive.disabled=false;}});
 };
