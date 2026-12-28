@@ -152,6 +152,15 @@ function showReview(proposed,data,migrate=false){
 async function importFile(file){
  if(!file)return;if(file.size>MAX_BYTES)throw new Error('File exceeds 1 MB limit');
  const {updated_at,...workspace}=JSON.parse(await file.text());
+ if(file.publicSnapshot && state?.dataset_id===workspace.dataset_id){
+  const local=new Map(state.records.map(r=>[r.id,r]));
+  workspace.records=workspace.records.map(r=>{
+   const previous=local.get(r.id);
+   if(!previous)return r;
+   const {confirmation,booking_identifiers,identifiers,references,details,purchase_date,route,booking_agency,provider_id}=previous;
+   return {...r,confirmation,booking_identifiers,identifiers,references,details,purchase_date,route,booking_agency,provider_id};
+  });
+ }
  const data=validate(workspace),proposed=merge(state,data);
  if(proposed.conflicts.length){showReview(proposed,data);return;}
  await commit(s=>merge(s,data).state,false,{notify:false});undo=null;await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');return true;
@@ -221,7 +230,7 @@ refreshDrive.onclick=()=>{
  syncStatus.textContent='Refreshing…';
  enqueue(async()=>{
   try{
-   const response=await fetch('https://drive.usercontent.google.com/download?id=1DARPX0HUPg75bQk7aYpxEUH2tcN4NwiP&export=download&confirm=t',{
+   const response=await fetch('./dashboard-snapshot.json',{
     credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)
    });
    if(!response.ok)throw new Error('Drive returned HTTP '+response.status);
@@ -230,7 +239,7 @@ refreshDrive.onclick=()=>{
    const manifest=JSON.parse(await file.text());
    const stamp=typeof manifest?.updated_at==='string'?new Date(manifest.updated_at):null;
    if(!stamp||!Number.isFinite(stamp.getTime()))throw new Error('Manifest timestamp missing or invalid');
-   if(await importFile(file)){
+   if(await importFile({size:file.size,text:()=>file.text(),publicSnapshot:true})){
     syncStatus.textContent='Synced · '+stamp.toLocaleString();
     syncStatus.title=stamp.toISOString();
    }else{syncStatus.textContent='Review required';syncStatus.removeAttribute('title');}
