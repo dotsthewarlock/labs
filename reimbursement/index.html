@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://drive.google.com https://drive.usercontent.google.com https://*.googleusercontent.com; base-uri 'none'; object-src 'none'; form-action 'none'">
 <link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r22"><link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r22">
 <title>Reimbursement | Labs</title>
 </head>
@@ -38,4 +38,4 @@
 <label class="field"><span>Amount basis</span><select id="editBasis"><option value="estimated">Estimated</option><option value="documented">Documented</option></select></label>
 </div><label class="check"><input id="editLocated" type="checkbox"> Booking located; official receipt still needed</label><p id="bookingError" role="alert" hidden></p><button class="primary" type="submit">Save booking details</button></form></dialog>
 <footer>Purchase values are not reimbursement entitlements. Confirm employer eligibility separately.</footer>
-</main><script type="module" src="./app.js?v=20261228-snapshot"></script></body></html>
+</main><script type="module" src="./app.js?v=20261228-drive"></script></body></html>
