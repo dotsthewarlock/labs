@@ -67,6 +67,14 @@ export function detail(r,handlers,mode){
  root.append(ident);
  const notes=section('Working notes'),label=el('label','field note'),ta=el('textarea');ta.value=r.notes;ta.rows=3;ta.maxLength=4000;ta.placeholder='Search results, follow-up, claim notes';ta.setAttribute('aria-label','Working notes '+r.id);ta.addEventListener('input',()=>edit(r.id,'notes',ta.value,false));label.append(el('span','sr-only','Working notes'),ta);notes.append(label);root.append(notes);
  const controls=section(mode==='claims'?'Claim review':'Status and evidence');const doc=field('Document status','select',effectiveStatus(r),v=>edit(r.id,'document_status',v,true),opts(DOC,docLabels)),claim=field('Claim status','select',r.claim_status,v=>edit(r.id,'claim_status',v,true),opts(CLAIM,claimLabels));doc.querySelector('select').setAttribute('aria-label','Document status '+r.id);claim.querySelector('select').setAttribute('aria-label','Claim status '+r.id);controls.append(mode==='claims'?claim:doc,mode==='claims'?doc:claim);
- if(r.references.length){const d=el('details','refs');d.append(el('summary','','Archive references ('+r.references.length+')'));const ul=el('ul');for(const ref of r.references)ul.append(el('li','',ref));d.append(ul);controls.append(d);}
+ if(r.references.length){const d=el('details','refs');d.append(el('summary','','Archive references ('+r.references.length+')'));const ul=el('ul');for(const ref of r.references){
+  const li=el('li','',ref);
+  if(/^https:\/\/drive\.google\.com\/file\/d\/[A-Za-z0-9_-]+\/view(?:[?#][^\s]*)?$/.test(ref)){
+   const link=el('a','',ref);
+   link.href=ref;link.target='_blank';link.rel='noopener noreferrer';
+   li.replaceChildren(link);
+  }
+  ul.append(li);
+ }d.append(ul);controls.append(d);}
  root.append(controls);return root;
 }
