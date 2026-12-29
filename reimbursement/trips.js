@@ -1,5 +1,5 @@
-import {rateFor,cents} from './fx.js?v=20261228-r241';
-import {effectiveStatus} from './model.js?v=20261228-r241';
+import {rateFor,cents} from './fx.js?v=20261229-r242';
+import {effectiveStatus} from './model.js?v=20261229-r242';
 
 export {cents};
 export const eventName=r=>r.event+' · '+r.location;

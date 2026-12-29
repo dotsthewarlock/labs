@@ -5,7 +5,7 @@ main{max-width:1440px;padding:0 clamp(8px,2vw,24px) 28px}
 .topbar{display:flex;align-items:center;gap:4px;min-height:56px}
 .topbar>div{flex:1;min-width:0;overflow-wrap:anywhere}
 h1{font-size:1.25rem;line-height:1.2}
-#sync{font-size:.8rem;color:var(--muted)}
+#sync{display:block;overflow-wrap:anywhere;max-width:min(52vw,28rem);font-size:.8rem;color:var(--muted)}
 button,select,.file,dialog input:not([type=checkbox]),.legacy-choice,footer a,.detail-section a{min-height:48px}
 button{min-width:48px}
 .topbar button{display:grid;place-items:center;width:48px;padding:0;border:none;font-size:1.55rem}
@@ -152,3 +152,5 @@ dialog[open]>*{min-width:0}
  .doc-info small{font-size:.77rem}
  .headline{font-size:.8rem}
 }
+#publisher input{display:block;width:100%;margin-block:.5rem}
+

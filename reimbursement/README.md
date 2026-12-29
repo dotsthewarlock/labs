@@ -1,6 +1,14 @@
-# Reimbursement R2.4.1 — Trip workspace
+# Reimbursement R2.4.2 — Publish Workspace
 
-Static, browser-local Labs app. No runtime dependencies, analytics, receipt uploads, account automation or private data in GitHub. Import private JSON locally; export workspace backups regularly. Archive PDFs are not stored here. Shared-origin localStorage is not encrypted or isolated.
+Static, browser-local Labs app. No runtime dependencies, analytics, receipt uploads or account automation. Import private JSON locally; export workspace backups regularly. Archive PDFs are not stored here. Shared-origin localStorage is not encrypted or isolated.
+
+## Publication
+
+Startup and Refresh read reimbursement/workspace.json on main via the GitHub Contents API. Offline recovery uses local storage when the app can open. Cancel replacement to preserve local edits, export them, and reconcile before publishing. A missing base permits creation only. Conflicts require Refresh. After an uncertain write, refresh before retrying.
+
+Publish Workspace requires a short-lived fine-grained token for dotsthewarlock/labs with Contents read/write. It grants repository-wide content access. Only enter it on a trusted deployment. Disconnect clears the in-memory credential. Revoke on GitHub if exposed.
+
+G7 requires separate explicit authorization for deployment and public disclosure. Publishing writes validated schema 1 data with the existing updated_at transport field. This includes notes, history, identifiers, filenames and Drive references. Anyone with a shared link may gain access under existing Drive permissions. Rolling back to R2.4.1 restores the previous UI but cannot undo disclosure or remove Git history. Export before upgrading.
 
 ## Workflow
 Use filters for collection and claims. Collection placeholders need an official receipt, missing records need booking discovery. Select a row for merchant-specific receipt/history links, typed identifiers and Copy & Open (clipboard only; no private URL parameters). Some agency-issued tickets require agency receipts. Mark Receipt acquired only when authoritative evidence exists; Undo restores the previous status during the current session. Resolve booking stores local overrides, not changes to source evidence. Workspace contains import/export/clear; malformed, oversized and conflicting imports do not replace existing data without review.
@@ -18,10 +26,10 @@ Export a private R2.4.0 backup before upgrading. To roll back, export newer edit
 ## Data and compatibility
 Schema version 1, stable dataset ID and record IDs. R1 evidence_status, status_origin, document_status, claim_status, notes and references remain. R2 adds provider_id, booking_agency, booking_identifiers (kind/value pairs) and booking_overrides. Source values and local overrides remain distinct. Imports of v01/v02 normalize merchant and typed identifiers, preserve explicit statuses, notes and local overrides, and review conflicts. Unknown values remain unknown. The original R1 localStorage key is retained; old R1 code cannot read new R2 fields after an R2 save. Export a pre-upgrade backup if rollback to R1 is needed; code rollback alone does not reverse local schema evolution. R2 backups retain local edits and can be reimported in R2.
 
-Web Locks and a raw-byte comparison protect against stale writes. Storage failures preserve an exportable draft when a valid proposed state exists. No cross-device sync; close stale tabs before editing. On failure use Workspace > Export unsaved draft; do not clear until a backup has been checked.
+Web Locks and a raw-byte comparison protect against stale writes. Storage failures preserve an exportable draft when a valid proposed state exists. Changes stay local until publication; close stale tabs before editing. On failure use Workspace > Export unsaved draft; do not clear until a backup has been checked.
 
 ## Verification
-Run `python tools/toolkit.py check reimbursement --root .` and `python reimbursement/tests/smoke.py` with maintained development dependencies. The existing Labs CI runs synthetic checks only. Review actual Chromium screenshots before promotion. Release asset revision 20261228-r241. Merchant URLs are public fixed destinations verified against official help; authenticated receipt retrieval is manual.
+Run `python tools/toolkit.py check reimbursement --root .` and `python reimbursement/tests/smoke.py` with maintained development dependencies. The existing Labs CI runs synthetic checks only. Review actual Chromium screenshots before promotion. Release asset revision 20261229-r242. Merchant URLs are public fixed destinations verified against official help; authenticated receipt retrieval is manual.
 
 ## R2.1 identifiers
 Additional types: historical_ticket, folio_window, room, suite, floor, online_booking. Typed values remain strings. The editor supports multiple entries; source and effective values are reconciled, with durable identifier_removals preserving explicit deletions. Export R2.1 backups before rollback; R2 cannot read extended types. Copy & Open never uses room or historical ticket as a generic fallback.
@@ -44,7 +52,7 @@ Optional fields on a private schema 1 record (synthetic example)
 
 A file may supply a Drive file view URL in `url` instead of an ID. Include `resourcekey` if required. Existing Drive file view links in `references` remain usable. The display deduplicates by file ID. Open and Download use Drive permissions and may prompt for sign-in. The app does not host documents. These fields never mark receipts acquired. Keep file links, folder URLs, private references, identifiers, notes and backups out of public snapshots.
 
-Refresh retains the existing Drive source and manual JSON fallback. The timestamp describes the incoming source. Omitted file fields and empty attachment lists retain prior private links. Review nonempty replacements before applying. Use a private backup before upgrading. For rollback, retain the latest private backup separately and restore the pre-upgrade backup in a clean R2.2 workspace. R2.2 rejects records containing the new fields. Reconcile later edits before resuming work.
+Manual import retains prior private links for omitted file fields and empty attachment lists. Published refresh replaces the validated workspace as a unit.
 
 ## R2.4.0 trips and USD totals
 

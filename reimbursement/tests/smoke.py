@@ -302,28 +302,19 @@ def files_flow(browser,url):
         with p.expect_download() as d:p.locator('#export').click()
         saved_data=json.loads(pathlib.Path(d.value.path()).read_text())
         check(saved_data==json.loads(original),'Backup lost files')
-        p.locator('input[type=url]').fill(drive+'file/d/ExampleSource/view')
-        p.get_by_role('button',name='Save Drive link').click();p.keyboard.press('Escape')
-        snap=visual_fixture();snap['updated_at']='2026-12-01T12:00:00Z'
+        p.keyboard.press('Escape')
+        snap=visual_fixture()
         for r in snap['records']:
             r.update(confirmation=None,identifiers=[],references=[],details='',purchase_date=None,route='',notes='')
         snap['records'][0]['amount']=456
-        def answer(route):
-            route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=snap)
-        p.route(drive+'**',answer)
-        p.locator('#refresh').click();expect(p.locator('#review')).to_be_visible()
+        inject(p,snap);expect(p.locator('#review')).to_be_visible()
         p.locator('#cancelMerge').click();check(stored(p)==original,'Cancelled review changed data')
-        p.locator('#refresh').click();p.locator('#applyMerge').click()
-        expect(p.locator('#sync')).to_contain_text('Synced')
-        p.reload();expect(p.locator('#sync')).to_contain_text('Synced')
+        inject(p,snap);p.locator('#applyMerge').click()
+        expect(p.locator('#sync')).to_contain_text('Local edits')
         after=stored(p);first=json.loads(after)['records'][0]
         for key in ['files','references','event_folder_url','notes','claim_status','document_status','booking_identifiers','confirmation']:
             check(first[key]==saved_data['records'][0][key],'Lost '+key)
         check(first['amount']==456,'Review not applied')
-        p.route(drive+'**',lambda route:route.abort())
-        p.locator('#refresh').click();expect(p.locator('#sync')).to_contain_text('Sync failed')
-        check(stored(p)==after,'Failed refresh changed data')
-        p.keyboard.press('Escape')
         check(not errors,str(errors))
     with context(browser,url,390,844,'dark') as c:
         p=c.new_page();p.set_default_timeout(4500);p.goto(url+'reimbursement/')
@@ -338,7 +329,7 @@ def files_flow(browser,url):
         shot(p,SHOTS,'r24-claims')
         p.locator('#back').click();select(p,'SYNTH-02')
         expect(p.locator('#detail .files')).to_have_count(0)
-    print('PASS R24 file actions, keyboard, event scope, deduplication, invalid links, backup, reduced refresh, completion and claims',flush=True)
+    print('PASS R24 file actions, keyboard, event scope, deduplication, invalid links, backup, reduced import, completion and claims',flush=True)
 
 def trip_flow(browser,url,live=False):
     data=fixture()
@@ -381,10 +372,78 @@ def trip_flow(browser,url,live=False):
         check(stored(p)==original,'Failed FX changed workspace')
     print('PASS trip grouping, USD and FX totals, cache reuse, offline, holiday and weekend, scoped actions',flush=True)
 
+def publication_flow(browser,url):
+    import base64
+    api='https://api.github.com/repos/dotsthewarlock/labs/contents/reimbursement/workspace.json'
+    secret='synthetic-test-credential'
+    remote=None
+    writes=[]
+    failure=None
+    def answer(route):
+        nonlocal remote
+        req=route.request
+        if req.method=='GET':
+            assert req.url==api+'?ref=main' and 'authorization' not in req.headers
+            if failure=='offline':return route.abort()
+            return route.fulfill(status=200 if remote else 404,json=remote or {})
+        assert req.method=='PUT' and req.url==api and req.headers['authorization']=='Bearer '+secret
+        body=req.post_data_json
+        data=json.loads(base64.b64decode(body['content']))
+        assert body['branch']=='main' and secret not in str(data)
+        assert set(data)=={'schema_version','dataset_id','records','updated_at'}
+        writes.append(body.get('sha'))
+        if failure:return route.fulfill(status=failure,json={})
+        remote=dict(sha=str(len(writes))*40,content=body['content'],encoding='base64')
+        route.fulfill(status=201,json=dict(content=dict(sha=remote['sha'])))
+    with context(browser,url,320,740,'dark') as c:
+        p=c.new_page();p.set_default_timeout(5000);p.route(api+'*',answer)
+        errors=[];record(p,errors,url)
+        def status(label):
+            expect(p.locator('#sync')).to_contain_text(label)
+            expect(p.locator('#refresh')).to_be_enabled()
+        def publish(first=False):
+            workspace(p);p.locator('#publish').click()
+            if first:
+                p.locator('#token').fill(secret)
+                no_overflow(p)
+                p.locator('#confirmPublish').click()
+        p.goto(url+'reimbursement/');status('unpublished')
+        data=fixture();data['records'][0]['notes']='Montréal ✈'
+        inject(p,data);status('Local edits')
+        original=stored(p)
+        publish(True);status('Synced');no_overflow(p)
+        assert secret not in p.evaluate('JSON.stringify([localStorage,sessionStorage,document.body.innerHTML])')
+        publish();status('Synced')
+        assert writes==[None,'1'*40]
+        failure=409;publish();status('Conflict');assert writes[-1]=='2'*40
+        failure=401;publish();status('Check token')
+        workspace(p);p.locator('#publish').click();expect(p.locator('#token')).to_have_value('')
+        p.keyboard.press('Escape')
+        assert stored(p)==original
+        failure=None;p.evaluate('localStorage.clear()');p.reload();status('Synced')
+        assert stored(p)==original
+        def change_remote():
+            data=json.loads(base64.b64decode(remote['content']))
+            data['records'][0]['notes']+=' new'
+            remote.update(sha='a'*40,content=base64.b64encode(json.dumps(data).encode()).decode())
+        change_remote();p.reload();status('Synced')
+        assert '✈ new' in stored(p)
+        select(p,'TEST-A');p.get_by_label('Working notes TEST-A',exact=True).fill('local only')
+        status('Local edits');edited=stored(p);assert 'local only' in edited
+        change_remote();remote['sha']='b'*40
+        p.once('dialog',lambda d:d.dismiss());p.reload();status('refresh to review')
+        assert stored(p)==edited
+        failure='offline';p.reload();status('Offline');assert stored(p)==edited
+        failure=None;p.once('dialog',lambda d:d.accept());p.locator('#refresh').click();status('Synced')
+        assert 'new new' in stored(p)
+        before=stored(p);remote['content']='invalid';p.reload();status('Invalid file')
+        assert stored(p)==before and not errors,errors
+        print('PASS synthetic publication, token isolation, stale SHA, startup, recovery and refresh',flush=True)
+
 if __name__=='__main__':
     with serve(ROOT) as url,sync_playwright() as pw:
         options={'headless':True}
         if os.getenv('CHROMIUM_EXECUTABLE'):options['executable_path']=os.environ['CHROMIUM_EXECUTABLE']
         b=pw.chromium.launch(**options)
-        try:run(b,url);files_flow(b,url);trip_flow(b,url)
+        try:publication_flow(b,url);run(b,url);files_flow(b,url);trip_flow(b,url)
         finally:b.close()

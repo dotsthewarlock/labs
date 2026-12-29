@@ -1,10 +1,11 @@
-import {trips} from './trips.js?v=20261228-r241';
-import {ensureRates} from './fx.js?v=20261228-r241';
-import {$,el,wireDialogs} from '../shared/ui.js?v=20261228-r241';
-import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261228-r241';
-import {retainPrivate,KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261228-r241';
-import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261228-r241';
-import {spanDates,tripView,updateAmounts,needsClaim,detail,summary,documentLabel} from './views.js?v=20261228-r241';
+import {connectWorkspace} from './publication.js?v=20261229-r242';
+import {trips} from './trips.js?v=20261229-r242';
+import {ensureRates} from './fx.js?v=20261229-r242';
+import {$,el,wireDialogs} from '../shared/ui.js?v=20261229-r242';
+import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261229-r242';
+import {retainPrivate,KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261229-r242';
+import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261229-r242';
+import {spanDates,tripView,updateAmounts,needsClaim,detail,summary,documentLabel} from './views.js?v=20261229-r242';
 const openTrips=new Set();
 let groups=[];
 let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null,selected=null,detailOpen=false,mode='all',undo=null,draft=null,bookingId=null;
@@ -127,6 +128,7 @@ async function commit(make,redraw=true,{notify=true,focus=false}={}){
   try{if(next===null)localStorage.removeItem(KEY);else writeLocal(KEY,checked);}
   catch(e){if(checked)draft=checked;stop('Workspace write failed.');$('draftExport').hidden=!draft;throw e;}
   raw=localStorage.getItem(KEY);state=next===null?null:checked;
+  sync.changed();
  });
  clearError();if(redraw)await refreshView({focus});if(notify)say('Saved locally.');
 }
@@ -182,14 +184,13 @@ function showReview(proposed,data,migrate=false){
  }
  $('review').showModal();
 }
-async function importFile(file,refresh=false){
+async function importFile(file){
  if(!file)return;if(file.size>MAX_BYTES)throw new Error('File exceeds 1 MB limit');
  const {updated_at,...workspace}=JSON.parse(await file.text());
- const stamp=typeof updated_at==='string'&&Number.isFinite(Date.parse(updated_at))?new Date(updated_at):null;
  const incoming=retainPrivate(workspace,state,!!file.publicSnapshot);
  const data=validate(incoming),proposed=merge(state,data);
- if(proposed.conflicts.length){showReview(proposed,data);pending.stamp=stamp;pending.refresh=refresh;syncStatus.textContent='Review required';return;}
- await commit(s=>merge(s,data).state,false,{notify:false});undo=null;setSource(stamp,refresh);await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');return true;
+ if(proposed.conflicts.length){showReview(proposed,data);$('sync').textContent='Review required';return;}
+ await commit(s=>merge(s,data).state,false,{notify:false});undo=null;await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');return true;
 }
 function kindOptions(select,kind){select.replaceChildren(...ID_KINDS.map(k=>{const o=el('option','',ID_LABELS[k]);o.value=k;return o;}));select.value=kind;}
 function identifierEditorRow(item){
@@ -234,9 +235,9 @@ window.addEventListener('online',()=>{if(state)ensureRates(state.records.map(eff
 $('workspace').onclick=()=>$('workspaceDialog').showModal();
 $('firstImport').onclick=()=>$('workspaceDialog').showModal();
 $('importFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';$('workspaceDialog').close();enqueue(()=>importFile(f));});
-$('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{showSource();if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;if(!p.migrate)setSource(p.stamp,p.refresh);});};
-$('cancelMerge').onclick=()=>{pending=null;showSource();$('review').close();say('Import cancelled; existing records unchanged.');};
-$('review').addEventListener('cancel',()=>{pending=null;showSource();say('Import cancelled; existing records unchanged.');});
+$('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{sync.status();if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;});};
+$('cancelMerge').onclick=()=>{pending=null;sync.status();$('review').close();say('Import cancelled; existing records unchanged.');};
+$('review').addEventListener('cancel',()=>{pending=null;sync.status();say('Import cancelled; existing records unchanged.');});
 $('back').onclick=()=>enqueue(()=>leaveDetail({restore:true,focus:true}));
 $('search').addEventListener('input',e=>{const v=e.target.value;enqueue(async()=>{filters.query=v;await leaveDetail({scroll:false});});});
 $('sort').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.sort=v;await refreshView();});};
@@ -244,7 +245,7 @@ $('filter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.status
 $('eventFilter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.event=v;await leaveDetail({scroll:false});});};
 $('export').onclick=()=>enqueue(async()=>{if(state){const m=await backup('reimbursement-backup.json',state,true);say(m||'Export cancelled.');}});
 $('draftExport').onclick=()=>enqueue(async()=>{if(draft){const m=await backup('reimbursement-unsaved-draft.json',draft,true);say(m||'Export cancelled.');}});
-$('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? Export a backup first.'))enqueue(async()=>{await commit(()=>null,false,{notify:false});$('workspaceDialog').close();undo=null;selected=null;openTrips.clear();mode='all';filters.query=filters.event=$('search').value='';filters.status='all';await leaveDetail({scroll:false});detailRoute=null;listRoute=null;setSource(null,false);say('Local workspace cleared.');});};
+$('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? Export a backup first.'))enqueue(async()=>{await commit(()=>null,false,{notify:false});$('workspaceDialog').close();undo=null;selected=null;openTrips.clear();mode='all';filters.query=filters.event=$('search').value='';filters.status='all';await leaveDetail({scroll:false});detailRoute=null;listRoute=null;say('Local workspace cleared.');});};
 // A full reload has no in-memory record context. Return to the preceding
 // owned list entry instead of accumulating duplicate history entries.
 if(route()==='detail'){render();history.back();}
@@ -257,45 +258,12 @@ if(state&&!blocked&&state.dataset_id==='2026-reimbursement'){
 }
 if(state&&!blocked&&state.records.some(needsLegacyReview)){const proposed=merge(null,state);showReview(proposed,state,true);}
 
-const sourceKey='labs.reimbursement.driveSource';
-const refreshDrive=$('refresh'),syncStatus=$('sync');
-const source=el('input'),saveSource=el('button','','Save Drive link'),openDrive=el('button','','Open Drive');
-source.type='url';source.placeholder='Google Drive JSON link';source.setAttribute('aria-label','Google Drive JSON source');
-source.value=localStorage.getItem(sourceKey)||'';
-function driveUrl(){const u=new URL(source.value.trim());if(u.origin!=='https://drive.google.com'||!/^\/file\/d\/[A-Za-z0-9_-]+\/view\/?$/.test(u.pathname))throw Error('Enter a Google Drive file link');return u;}
-saveSource.onclick=()=>{try{localStorage.setItem(sourceKey,driveUrl().href);say('Drive source saved locally.');}catch(e){say(e.message);}};
-openDrive.onclick=()=>{try{window.open(driveUrl().href,'_blank','noopener,noreferrer');}catch(e){say(e.message);}};
-$('importFile').closest('label').before(source,saveSource,openDrive);
-const stampKey='labs.reimbursement.sourceStamp';
-let lastSource='Manual';
-function showSource(){syncStatus.textContent=lastSource;syncStatus.title=lastSource;}
-function setSource(date,refresh){
- lastSource=date?(refresh?'Synced':'Imported')+' · '+date.toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'}):refresh?'Refreshed':'Manual';
- showSource();
- try{
-  if(state)localStorage.setItem(stampKey,JSON.stringify({id:state.dataset_id,label:lastSource}));
-  else localStorage.removeItem(stampKey);
- }catch{/* The timestamp is optional when storage is full. */}
-}
-try{
- const saved=JSON.parse(localStorage.getItem(stampKey));
- if(state&&saved?.id===state.dataset_id&&typeof saved.label==='string')lastSource=saved.label;
-}catch{/* A missing timestamp must not block local work. */}
-showSource();
-refreshDrive.onclick=()=>{
- if(!source.value.trim()){$('workspaceDialog').showModal();source.focus();return;}
- refreshDrive.disabled=true;syncStatus.textContent='Refreshing…';
- enqueue(async()=>{try{
- const u=driveUrl();localStorage.setItem(sourceKey,u.href);
- const id=u.pathname.split('/')[3];
- const response=await fetch('https://drive.google.com/uc?export=download&id='+encodeURIComponent(id),{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
- if(!response.ok)throw Error('Drive HTTP '+response.status);
- const file=await response.blob();if(file.size>MAX_BYTES)throw Error('Manifest exceeds 1 MB');
- await importFile(file,true);
- }catch(e){
-  syncStatus.textContent='⚠ Sync failed';syncStatus.title=lastSource+' · Use Workspace to import JSON.';
-  say('Refresh failed. Use Open Drive and Import JSON. Existing data retained.');
-  if(!$('workspaceDialog').open)$('workspaceDialog').showModal();
+
+const sync=connectWorkspace({
+ snapshot:()=>({state,raw,blocked,review:pending||$('bookingDialog').open}),
+ enqueue,
+ replace:async data=>{
+  await commit(()=>data,false,{notify:false});
+  undo=null;hideFeedback();await refreshView();
  }
- finally{refreshDrive.disabled=false;}});
-};
+});
