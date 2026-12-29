@@ -77,45 +77,11 @@ function updateOptions(){
  const events=Array.from(new Set((state?.records||[]).map(r=>r.event+' · '+r.location))).sort();
  $('eventFilter').replaceChildren(...[['','All events'],...events.map(x=>[x,x])].map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));$('eventFilter').value=filters.event;
 }
-
-function renderReceipts(){
- const panel=$('receiptPane'), groups=new Map();
- for(const base of state.records){const r=effectiveRecord(base),key=r.event+' · '+r.location;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);}
- panel.replaceChildren();
- for(const [key,records] of groups){
-  const group=el('details','surface receipt-group'), heading=el('summary','',key+' · '+records.filter(r=>effectiveStatus(r)==='available').length+'/'+records.filter(r=>effectiveStatus(r)!=='not_applicable').length);
-  group.open=receiptExpanded.has(key);group.ontoggle=()=>{if(group.open)receiptExpanded.add(key);else receiptExpanded.delete(key);};group.append(heading);
-  const seen=new Set();
-  for(const r of records){
-   const refs=r.references||[];
-   if(!refs.length){group.append(el('p','muted',(r.merchant||r.category)+' · '+documentLabel(effectiveStatus(r))));continue;}
-   refs.forEach((ref,i)=>{
-    let u;try{u=new URL(ref);}catch{return;}if(u.origin!=='https://drive.google.com')return;
-    const match=u.pathname.match(/^\\/file\\/d\\/([A-Za-z0-9_-]+)\\/view\\/?$/);if(!match||seen.has(match[1]))return;seen.add(match[1]);
-    const row=el('div','receipt-row'),label=el('div','receipt-label'),open=el('a','','Open'),download=el('a','','Download');
-    label.append(el('strong','',r.merchant||r.category),el('small','muted',r.category+' · '+(refs.length>1?'Document '+(i+1)+' of '+refs.length:'Document')));
-    open.href=u.href;download.href='https://drive.google.com/uc?export=download&id='+encodeURIComponent(match[1]);
-    for(const link of [open,download]){link.target='_blank';link.rel='noopener noreferrer';}
-    row.append(label,open,download);group.append(row);
-   });
-  }
-  const folder=el('input'),save=el('button','','Save folder'),openFolder=el('a','','Open trip folder'),folderKey='labs.reimbursement.folder.'+key;
-  folder.type='url';folder.placeholder='Google Drive trip folder link';folder.setAttribute('aria-label','Trip folder link');folder.value=localStorage.getItem(folderKey)||'';
-  function validFolder(){try{const u=new URL(folder.value);return u.origin==='https://drive.google.com'&&/^\\/drive\\/folders\\/[A-Za-z0-9_-]+\\/?$/.test(u.pathname)?u.href:null;}catch{return null;}}
-  function showFolder(){const url=validFolder();openFolder.hidden=!url;if(url)openFolder.href=url;}
-  openFolder.target='_blank';openFolder.rel='noopener noreferrer';save.onclick=()=>{const url=validFolder();if(!url){say('Enter a valid Google Drive folder link.');return;}localStorage.setItem(folderKey,url);showFolder();say('Trip folder saved locally.');};showFolder();
-  const controls=el('div','receipt-folder');controls.append(openFolder,folder,save);group.append(controls);panel.append(group);
- }
-}
-const receiptExpanded=new Set();
-
 function render({focus=false}={}){
  $('empty').hidden=!!state;$('dashboard').hidden=!state;$('export').disabled=!state;$('clear').disabled=!state&&raw===null;$('draftExport').hidden=!draft;
  if(!state)return;
  $('summary').replaceChildren(...summary(state.records,mode));
- for(const [id,m] of [['outstanding','collect'],['all','all'],['claims','claims'],['receipts','receipts']])$(id).setAttribute('aria-pressed',String(mode===m));
- $('receiptPane').hidden=mode!=='receipts';$('layout').hidden=mode==='receipts';
- if(mode==='receipts'){renderReceipts();return;}
+ for(const [id,m] of [['outstanding','collect'],['all','all'],['claims','claims']])$(id).setAttribute('aria-pressed',String(mode===m));
  updateOptions();
  const rows=activeRows();if(!rows.some(r=>r.id===selected)){selected=rows[0]?.id||null;detailOpen=false;}
  $('count').textContent=rows.length+' of '+state.records.length+' expenses';
@@ -240,7 +206,7 @@ $('importFile').addEventListener('change',e=>{const f=e.target.files[0];e.target
 $('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;if(p.syncStamp)showSynced(new Date(p.syncStamp));});};
 $('cancelMerge').onclick=()=>{pending=null;$('review').close();say('Import cancelled; existing records unchanged.');};
 $('review').addEventListener('cancel',()=>{pending=null;say('Import cancelled; existing records unchanged.');});
-$('outstanding').onclick=()=>nav('collect');$('all').onclick=()=>nav('all');$('claims').onclick=()=>nav('claims');$('receipts').onclick=()=>nav('receipts');
+$('outstanding').onclick=()=>nav('collect');$('all').onclick=()=>nav('all');$('claims').onclick=()=>nav('claims');
 $('back').onclick=()=>enqueue(()=>leaveDetail({restore:true,focus:true}));
 $('search').addEventListener('input',e=>{const v=e.target.value;enqueue(async()=>{filters.query=v;await leaveDetail({scroll:false});});});
 $('sort').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.sort=v;await refreshView();});};
