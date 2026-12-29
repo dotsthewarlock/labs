@@ -1,5 +1,5 @@
-import {retrieval,providerFor,typedIdentifiers} from '../merchants.js?v=20261228-r230';
-import {validate,parse,merge,visible,counts,money,MAX_BYTES,resolveBooking,effectiveRecord,outstandingValues,reconcileIdentifiers} from '../model.js?v=20261228-r230';
+import {retrieval,providerFor,typedIdentifiers} from '../merchants.js?v=20261228-r240';
+import {validate,parse,merge,visible,counts,money,MAX_BYTES,resolveBooking,effectiveRecord,outstandingValues,reconcileIdentifiers} from '../model.js?v=20261228-r240';
 const row=(id='TEST-A',date='2025-01-02')=>({id,confirmation:'TEST123',merchant:'Example Airline',event:'Example Event',location:'Example City',category:'airfare',route:'AAA-BBB',purchase_date:'2025-01-01',travel_start:date,travel_end:date,date_precision:'confirmed',amount:100,currency:'USD',amount_basis:'documented',document_status:'available',claim_status:'unverified',references:['example.pdf'],identifiers:['Example ticket'],details:'Synthetic only',notes:''});
 const ws=(...records)=>({schema_version:1,dataset_id:'synthetic-test',records});
 const result=document.getElementById('result');
@@ -51,3 +51,20 @@ test('R21 corrected source type replaces untouched legacy copy',()=>{const old=v
 test('R21 provider and agency choose different identifiers',()=>{const r=validate(ws({...row(),merchant:'Delta',booking_agency:'Amex Travel',booking_identifiers:[{kind:'confirmation',value:'SYNTH-A'},{kind:'agency_reference',value:'SYNTH-B'},{kind:'online_booking',value:'0001'}]})).records[0];const x=retrieval(r);return x.primary.identifier.value==='SYNTH-A'&&x.alternate.identifier.value==='SYNTH-B';});
 test('R21 no historical ticket or room as fallback',()=>{const r=validate(ws({...row(),merchant:'American Airlines',booking_identifiers:[{kind:'historical_ticket',value:'0001234567890'},{kind:'room',value:'123'}]})).records[0];return retrieval(r).primary.identifier===null;});
 test('R21 conflicting local type is retained',()=>{const old=validate(ws({...row(),booking_identifiers:[{kind:'booking_reference',value:'SYNTH'}]})).records[0];const edited=resolveBooking(old,{booking_identifiers:[{kind:'agency_reference',value:'SYNTH'}]});const fresh={...old,booking_identifiers:[{kind:'confirmation',value:'SYNTH'}]};const m=merge(ws(edited),ws(fresh));return m.conflicts.some(x=>x.preserveLocal)&&effectiveRecord(m.state.records[0]).booking_identifiers[0].kind==='agency_reference';});
+
+import {trips,total,cents,dollars} from '../trips.js?v=20261228-r240';
+import {resolveRates} from '../fx.js?v=20261228-r240';
+test('same location recurring event separated',()=>trips([row(),row('NEXT','2026-01-02')]).length===2);
+test('different destinations separated',()=>trips([row(),{...row('B'),location:'Elsewhere'}]).length===2);
+test('ambiguous search window cannot merge recurring events',()=>trips([row(),row('B','2026-01-02'),{...row('C'),travel_end:'2026-01-02',date_precision:'search_window'}]).length===3);
+test('flight legs and bounded lodging window form one trip without a lodging charge',()=>{
+ const a=row(),b=row('B','2025-01-06');
+ const c={...row('C'),date_precision:'search_window',travel_end:b.travel_end,amount:null,merchant:null,currency:null,category:'hotel',document_status:'missing'};
+ const g=trips([a,b,c]);return g.length===1&&dollars(g[0].rows)==='$200.00';
+});
+test('supporting files never multiply a charge',()=>total([{...row(),files:[{},{}]}]).sum===10000n);
+test('unknown and estimated values distinguished',()=>dollars([{...row(),amount_basis:'estimated'},{...row('B'),amount:null}])==='$100.00 est. partial');
+test('no date means no conversion',()=>dollars([{...row(),currency:'CAD',purchase_date:null}])==='Pending');
+test('round converted cents per receipt',()=>cents(0.01,'2.0000')===1n&&cents(135.44,'1.3544')===10000n);
+test('no prior or current unpublished rate cached',()=>resolveRates(['2025-01-01','2025-01-03'],[{d:'2025-01-02',FXUSDCAD:{v:'1.35'}}],'2025-01-03').length===0);
+test('invalid rate cannot be cached',()=>resolveRates(['2025-01-02'],[{d:'2025-01-02',FXUSDCAD:{v:'0'}}],'2025-01-03').length===0);
