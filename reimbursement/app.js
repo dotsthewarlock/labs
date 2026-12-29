@@ -219,6 +219,12 @@ $('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? 
 // owned list entry instead of accumulating duplicate history entries.
 if(route()==='detail'){render();history.back();}
 else{history.replaceState({[NAV_KEY]:'list'},'');history.scrollRestoration='manual';render();}
+// One-time Seattle duplicate cleanup; retain edited records for manual review.
+if(state&&!blocked&&state.dataset_id==='2026-reimbursement'){
+ const confirmed=state.records.find(r=>r.id==='2026-SEA-F01'&&r.merchant==='Delta'&&r.amount===736.8&&r.document_status==='available');
+ const obsolete=r=>r.id!=='2026-SEA-F01'&&r.event==='AcademyHealth'&&r.location==='Seattle, WA'&&r.category==='airfare'&&!r.merchant&&r.amount===null&&r.document_status==='missing'&&r.travel_start==='2026-06-01'&&r.travel_end==='2026-06-03'&&!r.notes&&r.claim_status==='unverified'&&r.status_origin!=='user'&&!Object.keys(r.booking_overrides||{}).length&&!(r.references||[]).length&&!(r.booking_identifiers||[]).length;
+ if(confirmed&&state.records.some(obsolete))enqueue(()=>commit(s=>({...s,records:s.records.filter(r=>!obsolete(r))})));
+}
 if(state&&!blocked&&state.records.some(needsLegacyReview)){const proposed=merge(null,state);showReview(proposed,state,true);}
 
 const sourceKey='labs.reimbursement.driveSource';
