@@ -1,6 +1,7 @@
-import {rateFor} from './fx.js?v=20261228-r240';
-import {effectiveStatus} from './model.js?v=20261228-r240';
+import {rateFor,cents} from './fx.js?v=20261228-r241';
+import {effectiveStatus} from './model.js?v=20261228-r241';
 
+export {cents};
 export const eventName=r=>r.event+' · '+r.location;
 export const nonExpense=r=>r.amount===null&&effectiveStatus(r)==='not_applicable';
 export const tentative=r=>r.amount===null&&!r.merchant&&r.date_precision==='search_window'&&effectiveStatus(r)==='missing';
@@ -30,13 +31,6 @@ export function trips(records){
   }else if(matches.length===1)matches[0].rows.push(...g.rows.splice(0));
  }
  return groups.filter(g=>g.rows.length);
-}
-export function cents(amount,rate='1'){
- // Convert decimal cents with integer division, rounding once per receipt.
- const digits=rate.split('.')[1]?.length||0;
- const divisor=BigInt(rate.replace('.',''));
- const n=BigInt(amount.toFixed(2).replace('.',''))*10n**BigInt(digits);
- return (n+divisor/2n)/divisor;
 }
 export function total(records,lookup=rateFor){
  let sum=0n,converted=false,estimated=false,missing=0,known=0;

@@ -1,9 +1,9 @@
-import {eventName,dollars,nonExpense,tentative} from './trips.js?v=20261228-r240';
-import {rateFor} from './fx.js?v=20261228-r240';
-import {attachments,folderLink} from './files.js?v=20261228-r240';
-import {el,button,link,field,copy} from '../shared/ui.js?v=20261228-r240';
-import {DOC,CLAIM,money,travel,purchase,counts,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261228-r240';
-import {retrieval,ID_LABELS} from './merchants.js?v=20261228-r240';
+import {total,eventName,dollars,nonExpense,tentative} from './trips.js?v=20261228-r241';
+import {rateFor,assessmentDate} from './fx.js?v=20261228-r241';
+import {attachments,folderLink,packageType} from './files.js?v=20261228-r241';
+import {el,button,link,field,copy} from '../shared/ui.js?v=20261228-r241';
+import {DOC,CLAIM,money,travel,purchase,counts,effectiveStatus,isOutstanding,needsLegacyReview} from './model.js?v=20261228-r241';
+import {retrieval,ID_LABELS} from './merchants.js?v=20261228-r241';
 const docLabels={missing:'Locate booking',placeholder:'Receipt needed',available:'Acquired',not_applicable:'Not applicable'};
 const claimLabels={unverified:'Unverified',not_submitted:'Not submitted',submitted:'Submitted',reimbursed:'Reimbursed',not_applicable:'Not applicable'};
 export const documentLabel=s=>docLabels[s]||s;
@@ -11,52 +11,16 @@ const opts=(values,labels)=>values.map(v=>[v,labels[v]]);
 const merchant=r=>r.merchant||(r.category==='hotel'?'Unknown hotel':'Unknown airline');
 const item=r=>r.category==='hotel'?'Hotel folio':r.route||'Airfare';
 function status(r,claim=false){const s=claim?r.claim_status:effectiveStatus(r);return el('span','status '+s,claim?claimLabels[s]:docLabels[s]+(needsLegacyReview(r)?' · review':''));}
-export const needsClaim=r=>['unverified','not_submitted'].includes(r.claim_status);
+export const needsClaim=r=>!nonExpense(r)&&['unverified','not_submitted'].includes(r.claim_status);
 export {eventName};
-export function fileList(records,all=false){
- const files=attachments(records);
- const folders=new Map();
- for(const r of records){
-  const url=folderLink(r.event_folder_url);
-  if(url)folders.set(url,eventName(r));
- }
- if(!files.length&&!folders.size)return null;
- const box=el(all?'div':'details','files');
- if(!all)box.append(el('summary','',files.length?'Files ('+files.length+')':'Event folder'));
- for(const [url,name] of folders)box.append(link(all?name+' · Open folder':'Open event folder',url));
- for(const f of files){
-  const row=el('div','file-row'),name=el('span','',f.name);
-  if(all)name.append(el('small','',merchant(f.record)+' · '+eventName(f.record)));
-  row.append(name);
-  for(const [label,url] of [['Open',f.open],['Download',f.download]]){
-   const a=link(label,url);a.setAttribute('aria-label',label+' '+f.name);row.append(a);
-  }
-  box.append(row);
- }
- return box;
-}
-export function summary(records,mode,groups){
- const c=counts(records),primary=el('div','summary-primary'),second=el('div','summary-secondary'),values=el('div','summary-values');
- if(mode==='all'){
-  const amount=el('strong','','USD ');amount.append(usd(records));
-  primary.append(amount,el('small','',records.filter(r=>r.amount_basis==='estimated').length+' estimated · '+records.filter(tentative).length+' unconfirmed'));
-  second.append(el('strong','',groups.length+' trips · '+records.filter(needsClaim).length+' to review'),el('small','','Totals reflect recorded expenses, independent of claim status.'));
-  values.append(el('small','','Receipt collection'),el('strong','',c.outstanding+' to collect'));
- }else if(mode==='claims'){
-  const submitted=records.filter(r=>r.claim_status==='submitted').length;
-  primary.append(el('small','','Claims'),el('strong','',c.reimbursed+' reimbursed'),el('small','',submitted+' submitted'));
-  second.append(el('strong','',records.filter(needsClaim).length+' require review'),el('small','','Receipt status is independent of claim status.'));
-  values.append(el('small','','All trips · USD'),usd(records));
- }else{
-  primary.append(el('small','','Receipt collection'),el('strong','',c.outstanding+' to collect'),el('small','',groups.length+' trips · '+records.length+' expenses'));
-  const total=c.available+c.outstanding,p=el('progress');p.max=total||1;p.value=c.available;p.setAttribute('aria-label','Authoritative receipt acquisition progress');
-  second.append(el('strong','',c.available+' of '+total+' acquired · '+(total?Math.round(c.available/total*100):100)+'%'),p,el('small','',c.placeholder+' receipts needed · '+c.missing+' to locate'));
-  values.append(el('small','','Outstanding · USD'),usd(records.filter(isOutstanding)));
- }
- if(records.some(r=>r.currency==='CAD'))values.append(el('small','','* Bank of Canada conversion. Pending rates excluded.'));
- const headline=el('span','headline');
- headline.append(primary.querySelector('strong'),second.querySelector('strong'));
- return {headline,metrics:[primary,second,values]};
+export function summary(records,groups){
+ const c=counts(records),headline=el('span','headline'),overview=el('span');
+ overview.textContent=groups.length+' trips · '+records.filter(r=>!nonExpense(r)&&!tentative(r)).length+' expenses · '+attachments(records).length+' documents';
+ headline.append(overview,usd(records));
+ const metrics=[el('small','',c.available+' of '+(c.available+c.outstanding)+' acquired · '+c.outstanding+' to collect'),
+  el('small','',c.placeholder+' receipts needed · '+c.missing+' to locate'),
+  el('small','',records.filter(needsClaim).length+' need review · '+c.reimbursed+' reimbursed')];
+ return {headline,metrics};
 }
 const dateFmt=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 export const spanDates=g=>dateFmt.formatRange(new Date(g.start),new Date(g.end));
@@ -77,25 +41,62 @@ function receiptValue(r){
  if(r.currency==='CAD'&&!rateFor(r))return 'C$'+r.amount.toFixed(2)+' pending';
  return dollars([r]);
 }
-function expense(r,selected,onSelect,mode){
- const b=button('',()=>onSelect(r.id),'expense',selected);
- b.dataset.recordId=r.id;
- const category=r.category==='hotel'?'Hotel':'Flight';
- const title=category+' · '+merchant(r);
- b.title=title+' · '+travel(r);
- if(r.confirmation)b.title+=' · '+r.confirmation;
- b.append(el('span','kind',category),el('strong','merchant',merchant(r)));
- const count=attachments([r]).length;
- if(count){
-  const chip=el('span','attachment',count);
-  chip.setAttribute('aria-label',count+' files');
-  b.append(chip);
- }
- if(mode!=='all')b.append(status(r,mode==='claims'));
- b.append(dynamic(()=>receiptValue(r),'usd'));
- return b;
+const shortDate=new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",timeZone:"UTC"});
+function labelFor(r,f){
+ if(!f)return [merchant(r),nonExpense(r)?'No expense':'Missing document'];
+ const parts=f.name.replace(/\.[^.]+$/,'').split('_');
+ const date=/^\d{4}-\d\d-\d\d$/.test(parts[0])?parts[0]:assessmentDate(r);
+ const route=parts.find(v=>/^[A-Z]{3}(-[A-Z]{3})+$/.test(v))||r.route;
+ const flights=parts.filter(x=>/^(DL|AC|AA|WN)\d{1,4}$/.test(x));
+ const role=f.type?.replaceAll('_',' ')||(!f.name?'Document':parts.find(x=>/folio|reissue|receipt|itinerary|cancel/i.test(x))||'Document');
+ const name=r.merchant||(['Hotel','Flight'].includes(parts[2])&&parts[3])||merchant(r);
+ return [[name,route].filter(Boolean).join(' · '),[r.category==='hotel'?'Hotel':'Flight',role,date&&shortDate.format(new Date(date)),flights.join('/')].filter(Boolean).join(' · ')];
 }
-export function tripView(g,visibleIds,selected,mode,actions){
+function iconLink(label,url,path){
+ const a=link('',url,'doc-link');
+ a.setAttribute('aria-label',label);a.title=label;
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),p=document.createElementNS(ns,'path');
+ svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+ p.setAttribute('d',path);svg.append(p);a.append(svg);return a;
+}
+function documentRow(r,f,primary,selected,onSelect){
+ const row=el('div','doc-row'),[title,sub]=labelFor(r,f);
+ const b=button('',()=>onSelect(r.id),primary?'expense':'support',selected&&primary);
+ if(primary)b.dataset.recordId=r.id;
+ b.title=f?.name||title;
+ const info=el('span','doc-info');
+ info.append(el('strong','',title),el('small','',sub));
+ b.append(info,primary&&!nonExpense(r)?dynamic(()=>receiptValue(r),'usd'):el('span','usd','—'));
+ row.append(b);
+ if(f){
+  const name=f.name||title+' '+sub;
+  row.append(iconLink('Open '+name,f.open,'M14 4h6v6M20 4L10 14M10 5H4v15h15v-6'),
+   iconLink('Download '+name,f.download,'M12 3v12M6 9l6 6 6-6M4 16v4h16v-4'));
+ }
+ return row;
+}
+function renderDocs(body,r,seen,selected,onSelect){
+ const docs=attachments([r]).filter(f=>!seen.has(f.id));
+ const rank=f=>/^(receipt|original_receipt|folio|folio_[ab]|final_folio)$/i.test(f.type)?0:/itinerary|reissue|cancel|history|support|confirmation|transcript/i.test(f.type+' '+f.name)?2:1;
+ docs.sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+ // A URL alone does not identify which of multiple attachments proves a charge.
+ const primary=docs.filter(f=>rank(f)===0);
+ const main=primary.length===1?primary[0]:docs.length===1&&rank(docs[0])<2?docs[0]:null;
+ if(!main&&docs.length&&!nonExpense(r)){
+  const group=el('div','scope',merchant(r)+' · Expense total ');
+  group.append(usd([r]));body.append(group);
+ }
+ if(!docs.length)body.append(documentRow(r,null,true,selected,onSelect));
+ for(const f of docs){
+  seen.add(f.id);
+  const row=documentRow(r,f,f===main,selected,onSelect);
+  if(!main&&f===docs[0]){
+   const b=row.querySelector('button');b.dataset.recordId=r.id;b.className='expense';
+  }
+  body.append(row);
+ }
+}
+export function tripView(g,visibleIds,selected,actions){
  const box=el('details','trip'),head=el('summary','trip-head');
  box.dataset.trip=g.key;
  box.open=actions.open.has(g.key);
@@ -108,34 +109,36 @@ export function tripView(g,visibleIds,selected,mode,actions){
  const submitted=eligible.filter(r=>['submitted','reimbursed'].includes(r.claim_status)).length;
  const matched=g.rows.filter(r=>visibleIds.has(r.id));
  const info=el('span','trip-info');
- const progress=eligible.length?' · '+submitted+'/'+eligible.length+' submitted':'';
- const infoText=items.length?items.length+(items.length===1?' receipt':' receipts'):'No priced receipts';
- info.append(el('strong','',g.name),el('small','',spanDates(g)+' · '+infoText+progress));
+ const progress=submitted?' · '+submitted+'/'+eligible.length+' submitted':'';
+ info.append(el('strong','',g.name),el('small','',spanDates(g)+progress));
  head.title=g.name;
  head.append(info,usd(items));
  box.append(head);
  const body=el('div','trip-body');
  if(matched.length!==g.rows.length)body.append(el('small','scope',matched.length+' of '+g.rows.length+' shown · totals cover the full trip'));
- const totals=el('div','category-totals');
+ const totals=el('div','category-totals'),seen=new Set();
  for(const [category,title] of [['airfare','Flights'],['hotel','Hotels']]){
-  const rows=matched.filter(r=>r.category===category).sort((a,b)=>(a.purchase_date||a.travel_start).localeCompare(b.purchase_date||b.travel_start));
-  for(const r of rows)body.append(expense(r,r.id===selected,actions.select,mode));
+  const rows=matched.filter(r=>r.category===category).sort((a,b)=>(assessmentDate(a)||a.travel_start).localeCompare(assessmentDate(b)||b.travel_start));
+  for(const r of rows)renderDocs(body,r,seen,r.id===selected,actions.select);
   const all=items.filter(r=>r.category===category);
   if(all.length){
    const part=el('span','',title+' ');part.append(usd(all));totals.append(part);
   }
  }
- if(items.length){
-  const line=el('strong','trip-total','Trip total');line.append(usd(items));
-  body.append(totals,line);
- }
+ if(items.length)body.append(totals);
+ if(items.some(r=>r.currency==='CAD'))body.append(el('small','fx-note','* Bank of Canada conversion to USD. Pending amounts excluded.'));
  const links=el('div','trip-links');
  const folders=new Set(g.rows.map(r=>folderLink(r.event_folder_url)).filter(Boolean));
- if(folders.size===1)links.append(link('Open folder',[...folders][0]));
- const n=attachments(g.rows).length;
- if(n||folders.size>1)links.append(button(n?'Files ('+n+')':'Folders',()=>actions.files(g.key)));
- if(mode!=='claims'&&eligible.length)links.append(button('Review claims',()=>actions.review(g.key)));
- if(links.childElementCount)body.append(links);
+ for(const url of folders)links.append(link('Open folder',url));
+ body.append(links);
+ const packages=attachments(g.rows,true);
+ if(packages.length===1&&items.length&&items.every(r=>r.amount_basis==='documented'&&effectiveStatus(r)==='available'&&(r.currency!=='CAD'||r.fx))){
+  const zip=packages[0];
+  packageType(g.rows).then(type=>{
+   if(zip.type===type&&zip.name.endsWith('_USD'+(Number(total(items).sum)/100).toFixed(2)+'.zip'))
+    links.append(link('Download ZIP',zip.download,'zip'));
+  }).catch(()=>{});
+ }
  box.append(body);
  return box;
 }
@@ -150,14 +153,18 @@ function actionLink(entry,say,primary=false){
 export function detail(r,handlers,mode){
  const {edit,acquire,resolve,say}=handlers;const root=el('div','detail-content');
  const header=el('div','detail-head'),identity=el('div');identity.append(el('h2','',merchant(r)),el('p','detail-meta',r.event+' · '+r.location+' · '+item(r)));header.append(identity,status(r));root.append(header);
- const files=fileList([r]);
- if(files)root.append(files);
+ const docs=attachments([r]);
+ if(docs.length){
+  const names=el('details','files');names.append(el('summary','','Document names'));
+  for(const f of docs)names.append(link(f.name||labelFor(r,f).join(' · '),f.open));
+  root.append(names);
+ }
  const anchor=document.createComment('Claim controls');
  if(r.confirmation)root.append(el('p','detail-confirmation',r.confirmation));
  root.append(el('p','detail-meta',travel(r)),el('p','detail-meta','Purchase: '+purchase(r)),dynamic(()=>receiptValue(r),'detail-amount'));
  if(r.currency==='CAD')root.append(dynamic(()=>{
   const fx=rateFor(r);
-  const note=fx?'Bank of Canada · '+fx.effective+' · 1 USD = '+fx.rate+' CAD':r.purchase_date?'Rate unavailable':'Purchase date needed';
+  const note=fx?'Bank of Canada · '+fx.effective+' · 1 USD = '+fx.rate+' CAD':assessmentDate(r)?'Rate unavailable':r.category==='hotel'?'Checkout date needed':'Purchase date needed';
   return money(r)+' · '+note;
  },'detail-meta'));
  if(mode==='claims')root.append(anchor);

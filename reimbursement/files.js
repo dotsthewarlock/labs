@@ -34,21 +34,33 @@ export function fileFields(record){
  });
  return out;
 }
-export function attachments(records){
+export function attachments(records,packages=false){
  const seen=new Map();
- function add(id,name,key,record){
+ function add(id,name,key,record,type=''){
   const existing=seen.get(id);
-  if(!existing)seen.set(id,{id,name,key,record});
+  if(!existing)seen.set(id,{id,name,key,record,type});
   else if(!existing.key&&key)existing.key=key;
  }
- for(const r of records)for(const f of r.files||[])add(f.drive_file_id,f.name,f.resourcekey,r);
+ for(const r of records)for(const f of r.files||[])add(f.drive_file_id,f.name,f.resourcekey,r,f.type);
  for(const r of records)for(const ref of r.references){
   const f=drive(ref);
-  if(f)add(f.id,'Drive file',f.key,r);
+  if(f)add(f.id,'',f.key,r);
  }
- return Array.from(seen.values(),({id,name,key,record},i)=>({
-  name:name==='Drive file'?name+' '+(i+1):name,record,
+ return [...seen.values()].filter(f=>/\.zip$/i.test(f.name)===packages).map(({id,name,key,record,type})=>({
+  name,record,type,id,
   open:'https://drive.google.com/file/d/'+id+'/view'+(key?'?resourcekey='+key:''),
   download:'https://drive.google.com/uc?export=download&id='+id+(key?'&resourcekey='+key:'')
  }));
+}
+
+// The staging tool signs off a specific set of sources using a content digest.
+// A changed amount, source link, file label or assessment date hides the ZIP.
+export async function packageType(rows){
+ const fields=rows.map(r=>[r.id,r.event,r.location,r.category,r.travel_start,r.travel_end,r.purchase_date,
+  r.amount,r.currency,r.amount_basis,r.fx?.rate_date,r.fx?.rate,r.fx?.usd_amount,r.confirmation,
+  r.booking_identifiers.map(x=>[x.kind,x.value]),r.references,
+  attachments([r]).map(f=>[f.id,f.name,f.type])]).sort((a,b)=>a[0].localeCompare(b[0]));
+ const bytes=new TextEncoder().encode(JSON.stringify(fields));
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+ return 'submission_zip:'+Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('');
 }

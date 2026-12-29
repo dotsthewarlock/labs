@@ -3,6 +3,25 @@ const key='labs.reimbursement.fx.v1',series='FXUSDCAD',day=86400000;
 const iso=d=>typeof d==='string'&&/^\d{4}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d;
 const positive=v=>typeof v==='string'&&/^\d{1,3}(\.\d{1,8})?$/.test(v)&&Number(v)>0;
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Toronto'}).format(new Date());
+export function cents(amount,rate='1'){
+ // Convert decimal cents with integer division, rounding once per receipt.
+ const digits=rate.split('.')[1]?.length||0;
+ const divisor=BigInt(rate.replace('.',''));
+ const n=BigInt(amount.toFixed(2).replace('.',''))*10n**BigInt(digits);
+ return (n+divisor/2n)/divisor;
+}
+export const assessmentDate=r=>r.category==='hotel'?(r.date_precision==='confirmed'?r.travel_end:null):r.purchase_date;
+export function validFX(r){
+ const f=r.fx,d=assessmentDate(r);
+ return r.currency==='CAD'&&iso(d)&&f?.source==='BOC'&&iso(f.rate_date)&&f.rate_date<=d&&
+  Date.parse(d)-Date.parse(f.rate_date)<=7*day&&typeof f.rate==='number'&&positive(String(f.rate))&&
+  Number(cents(r.amount,String(f.rate)))/100===f.usd_amount;
+}
+export function evidence(r,quote){
+ const fx={source:'BOC',rate_date:quote.effective,rate:Number(quote.rate),usd_amount:Number(cents(r.amount,quote.rate))/100};
+ if(!validFX({...r,fx}))throw Error('Inconsistent exchange rate');
+ return fx;
+}
 const rates=new Map(),pending=new Set(),failed=new Set();
 function read(){
  try{
@@ -21,7 +40,12 @@ function load(){
  }
 }
 load();
-export const rateFor=r=>r.currency==='CAD'?rates.get(r.purchase_date):undefined;
+export function rateFor(r){
+ if(r.currency!=='CAD')return;
+ const cached=rates.get(assessmentDate(r));
+ if(!validFX(r))return cached;
+ return {effective:r.fx.rate_date,rate:String(r.fx.rate)};
+}
 export function resolveRates(dates,observations,now){
  const rows=observations.filter(x=>iso(x?.d)&&x.d<=now).sort((a,b)=>b.d.localeCompare(a.d));
  const found=[];
@@ -56,7 +80,7 @@ async function request(dates){
 export function ensureRates(records,update,retry=false){
  if(retry)failed.clear();
  const now=today();
- const dates=[...new Set(records.filter(r=>r.currency==='CAD').map(r=>r.purchase_date))]
+ const dates=[...new Set(records.filter(r=>r.currency==='CAD'&&!validFX(r)).map(assessmentDate))]
   .filter(d=>iso(d)&&d<=now&&!rates.has(d)&&!pending.has(d)&&!failed.has(d)).sort();
  if(!dates.length)return;
  const batches=[];

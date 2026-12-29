@@ -1,5 +1,6 @@
-import {fileFields} from './files.js?v=20261228-r240';
-import {PROVIDERS,ID_KINDS,providerFor,normalizeProvider,typedIdentifiers,identifierKey,primaryConfirmation} from './merchants.js?v=20261228-r240';
+import {validFX,assessmentDate} from './fx.js?v=20261228-r241';
+import {fileFields} from './files.js?v=20261228-r241';
+import {PROVIDERS,ID_KINDS,providerFor,normalizeProvider,typedIdentifiers,identifierKey,primaryConfirmation} from './merchants.js?v=20261228-r241';
 export const KEY='labs.reimbursement.v1';
 export const MAX_BYTES=1024*1024;
 export const DOC=['missing','placeholder','available','not_applicable'];
@@ -8,7 +9,7 @@ export const needsLegacyReview=r=>r.status_origin==='legacy'&&r.document_status!
 export function effectiveStatus(r){return needsLegacyReview(r)?r.evidence_status:r.document_status;}
 export const isOutstanding=r=>['missing','placeholder'].includes(effectiveStatus(r));
 export const CLAIM=['unverified','not_submitted','submitted','reimbursed','not_applicable'];
-const fields=['files','event_folder_url','id','confirmation','merchant','event','location','category','route','purchase_date','travel_start','travel_end','date_precision','amount','currency','amount_basis','document_status','claim_status','references','identifiers','details','notes','evidence_status','status_origin','provider_id','booking_agency','booking_identifiers','booking_overrides','identifier_removals'];
+const fields=['fx','files','event_folder_url','id','confirmation','merchant','event','location','category','route','purchase_date','travel_start','travel_end','date_precision','amount','currency','amount_basis','document_status','claim_status','references','identifiers','details','notes','evidence_status','status_origin','provider_id','booking_agency','booking_identifiers','booking_overrides','identifier_removals'];
 const sourceFields=fields.filter(k=>!['id','document_status','claim_status','notes','status_origin','booking_overrides','identifier_removals'].includes(k));
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const fail=m=>{throw new Error(m)};
@@ -38,7 +39,7 @@ function overrides(base,x){
  const checked=validate({schema_version:1,dataset_id:'validation',records:[merged]}).records[0];
  return Object.fromEntries(Object.keys(x).map(k=>[k,checked[k]]));
 }
-export function effectiveRecord(r){const e={...r,...(r.booking_overrides||{})};if(Object.hasOwn(r.booking_overrides||{},'booking_identifiers'))e.confirmation=primaryConfirmation(e.booking_identifiers);return e;}
+export function effectiveRecord(r){const e={...r,...(r.booking_overrides||{})};if(Object.hasOwn(r.booking_overrides||{},'booking_identifiers'))e.confirmation=primaryConfirmation(e.booking_identifiers);if(e.fx&&(assessmentDate(e)!==assessmentDate(r)||!validFX(e)))delete e.fx;return e;}
 export function validate(input){
  allowed(input,['schema_version','dataset_id','records'],'workspace');
  if(input.schema_version!==1)fail('Unsupported schema version');
@@ -66,6 +67,11 @@ export function validate(input){
   const evidence_status=x.evidence_status===undefined?inferred:member(x.evidence_status,DOC,'evidence status');
   if(status_origin==='source'&&document_status!==evidence_status)fail('Source status must match evidence');
   const base={...fileFields(x),id,confirmation:str(x.confirmation,'confirmation',120,true),merchant:str(x.merchant,'merchant',240,true),event:str(x.event,'event'),location:str(x.location,'location'),category:member(x.category,['airfare','hotel'],'category'),route:optional(x.route,'route',240),purchase_date:date(x.purchase_date,'purchase date'),travel_start:start,travel_end:end,date_precision:member(x.date_precision,['confirmed','search_window'],'date precision'),amount,currency,amount_basis:basis,document_status,evidence_status,status_origin,claim_status:member(x.claim_status,CLAIM,'claim status'),references,identifiers:strings(x.identifiers,'identifiers'),details:optional(x.details,'details'),notes:optional(x.notes,'notes',4000)};
+  if(x.fx!==undefined){
+   allowed(x.fx,['source','rate','rate_date','usd_amount'],'FX');
+   if(!validFX({...base,fx:x.fx}))fail('Check purchase or checkout date, rate and USD amount');
+   base.fx={...x.fx};
+  }
   const normalized=booking(base,x);return {...normalized,booking_overrides:overrides(normalized,x.booking_overrides),identifier_removals:strings(x.identifier_removals,'identifier removals',240)};
  });
  return {schema_version:1,dataset_id,records};
@@ -89,6 +95,7 @@ export function merge(current,incoming,{keepLegacyIds=[]}={}){
   const n=byId.get(r.id);if(!n)return add(r);byId.delete(r.id);
   // Older imports cannot describe attachments. Omission is not deletion.
   for(const key of ['files','event_folder_url'])if(n[key]===undefined&&r[key]!==undefined)n[key]=r[key];
+  if(!n.fx&&r.fx&&assessmentDate(n)===assessmentDate(r)&&validFX({...n,fx:r.fx}))n.fx=r.fx;
   for(const key of sourceFields)if(JSON.stringify(r[key])!==JSON.stringify(n[key]))conflicts.push({id:r.id,key,before:r[key],after:n[key]});
   const oldOverrides=r.booking_overrides||{},newOverrides=n.booking_overrides||{};
   for(const key of Object.keys(newOverrides))if(Object.hasOwn(oldOverrides,key)&&JSON.stringify(oldOverrides[key])!==JSON.stringify(newOverrides[key]))conflicts.push({id:r.id,key:'local '+key,before:oldOverrides[key],after:newOverrides[key],preserveLocal:true});
@@ -101,7 +108,7 @@ export function merge(current,incoming,{keepLegacyIds=[]}={}){
 }
 export function visible(records,{outstanding=true,query='',sort='asc'}={}){
  const q=query.trim().toLowerCase();
- return records.map(effectiveRecord).filter(r=>(!outstanding||isOutstanding(r))&&(!q||[r.id,r.confirmation,r.merchant,r.booking_agency,...(r.booking_identifiers||[]).map(x=>x.value),r.event,r.location,r.category,r.route,r.travel_start,r.travel_end,r.purchase_date,r.amount,r.currency,...r.identifiers,...r.references,r.details,r.notes].join(' ').toLowerCase().includes(q))).sort((a,b)=>(sort==='desc'?-1:1)*(a.travel_start.localeCompare(b.travel_start)||a.id.localeCompare(b.id)));
+ return records.map(effectiveRecord).filter(r=>(!outstanding||isOutstanding(r))&&(!q||[r.id,r.confirmation,r.merchant,r.booking_agency,...(r.booking_identifiers||[]).map(x=>x.value),r.event,r.location,r.category,r.route,r.travel_start,r.travel_end,r.purchase_date,r.amount,r.currency,...(r.files||[]).map(f=>f.name),...r.identifiers,...r.references,r.details,r.notes].join(' ').toLowerCase().includes(q))).sort((a,b)=>(sort==='desc'?-1:1)*(a.travel_start.localeCompare(b.travel_start)||a.id.localeCompare(b.id)));
 }
 export function counts(records){return {events:new Set(records.map(r=>r.event+'|'+r.location)).size,missing:records.filter(r=>effectiveStatus(r)==='missing').length,placeholder:records.filter(r=>effectiveStatus(r)==='placeholder').length,available:records.filter(r=>effectiveStatus(r)==='available').length,outstanding:records.filter(isOutstanding).length,reimbursed:records.filter(r=>r.claim_status==='reimbursed').length};}
 export const money=r=>r.amount===null?'TBD':r.currency+' '+r.amount.toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2})+(r.amount_basis==='estimated'?' (est.)':'');

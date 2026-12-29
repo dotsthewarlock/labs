@@ -1,10 +1,10 @@
-import {trips} from './trips.js?v=20261228-r240';
-import {ensureRates} from './fx.js?v=20261228-r240';
-import {$,el,wireDialogs} from '../shared/ui.js?v=20261228-r240';
-import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261228-r240';
-import {retainPrivate,KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261228-r240';
-import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261228-r240';
-import {fileList,spanDates,tripView,updateAmounts,needsClaim,detail,summary,documentLabel} from './views.js?v=20261228-r240';
+import {trips} from './trips.js?v=20261228-r241';
+import {ensureRates} from './fx.js?v=20261228-r241';
+import {$,el,wireDialogs} from '../shared/ui.js?v=20261228-r241';
+import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261228-r241';
+import {retainPrivate,KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261228-r241';
+import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261228-r241';
+import {spanDates,tripView,updateAmounts,needsClaim,detail,summary,documentLabel} from './views.js?v=20261228-r241';
 const openTrips=new Set();
 let groups=[];
 let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null,selected=null,detailOpen=false,mode='all',undo=null,draft=null,bookingId=null;
@@ -14,7 +14,7 @@ let feedbackTimer=null;
 function hideFeedback({restore=false}={}){
  const inside=$('feedback').contains(document.activeElement);
  $('feedback').hidden=true;
- if(restore||inside){if(state){if(mobile()&&detailOpen)$('back').focus();else {rowFocus();if(document.activeElement===document.body)$($('complete').hidden?'search':'reviewClaims').focus();}}else $('workspace').focus();}
+ if(restore||inside){if(state){if(mobile()&&detailOpen)$('back').focus();else {rowFocus();if(document.activeElement===document.body)$('search').focus();}}else $('workspace').focus();}
 }
 function say(m){clearTimeout(feedbackTimer);$('notice').textContent=m;$('feedback').hidden=false;$('undo').hidden=!undo;if(!undo)feedbackTimer=setTimeout(()=>{hideFeedback();},4500);}
 function error(m){$('error').textContent=m;$('error').hidden=false;}
@@ -36,7 +36,7 @@ function restoreList(snapshot){
 function showList({restore=false,focus=false,scroll=false}={}){
  if(restore)restoreList(listRoute);
  detailOpen=false;render();
- if(focus){if(state){if(!rowFocus(true))$($('complete').hidden?'search':'reviewClaims').focus({preventScroll:true});}else $('workspace').focus({preventScroll:true});}
+ if(focus){if(state){if(!rowFocus(true))$('search').focus({preventScroll:true});}else $('workspace').focus({preventScroll:true});}
  if(scroll&&listRoute)window.scrollTo(0,listRoute.scrollY);
 }
 async function leaveDetail({restore=false,focus=false,scroll=true}={}){
@@ -75,46 +75,43 @@ window.addEventListener('popstate',event=>{
 function activeRows(){
  if(!state)return [];
  const scope=groups.find(g=>g.key===filters.event);
- return visible(scope?scope.rows:state.records,{outstanding:mode==='collect',query:filters.query,sort:filters.sort}).filter(r=>(filters.status==='all'||(mode==='claims'&&filters.status==='review'?needsClaim(r):(mode==='claims'?r.claim_status:effectiveStatus(r))===filters.status)));
+ const status=filters.status;
+ return visible(scope?scope.rows:state.records,{outstanding:status==='collect',query:filters.query,sort:filters.sort}).filter(r=>{
+  if(status==='all'||status==='collect')return true;
+  if(status==='review')return needsClaim(r);
+  return status.startsWith('claim:')?r.claim_status===status.slice(6):effectiveStatus(r)===status;
+ });
 }
 function updateOptions(){
- const opts=mode==='claims'?[['all','All claims'],['review','Needs review'],['unverified','Unverified'],['not_submitted','Not submitted'],['submitted','Submitted'],['reimbursed','Reimbursed'],['not_applicable','Not applicable']]:mode==='collect'?[['all','All tasks'],['placeholder','Need receipt'],['missing','Locate']]:[['all','All statuses'],...DOC.map(x=>[x,documentLabel(x)])];
+ const opts=[['all','All records'],['collect','Missing receipts'],['review','Needs review'],['claim:unverified','Unverified'],['claim:not_submitted','Not submitted'],['claim:submitted','Submitted'],['claim:reimbursed','Reimbursed'],['claim:not_applicable','Claim not applicable'],...DOC.map(v=>[v,documentLabel(v)])];
  $('filter').replaceChildren(...opts.map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));$('filter').value=filters.status;
  const events=groups.map(g=>[g.key,g.name+' · '+spanDates(g)]).sort((a,b)=>a[1].localeCompare(b[1]));
  $('eventFilter').replaceChildren(...[['','All trips'],...events].map(([v,t])=>new Option(t,v)));
  $('eventFilter').value=filters.event;
 }
 function render({focus=false}={}){
- $('allFiles').hidden=!state;
+
  $('empty').hidden=!!state;$('dashboard').hidden=!state;$('export').disabled=!state;$('clear').disabled=!state&&raw===null;$('draftExport').hidden=!draft;
  if(!state)return;
  const records=state.records.map(effectiveRecord);
  groups=trips(records);
  if(!groups.some(g=>g.key===filters.event))filters.event='';
  ensureRates(records,updateAmounts);
- const {headline,metrics}=summary(records,mode,groups);
+ const {headline,metrics}=summary(records,groups);
  $('headline').replaceChildren(headline);
  $('metrics').replaceChildren(...metrics);
- const complete=mode==='collect'&&!state.records.some(isOutstanding);
- $('layout').hidden=complete;$('complete').hidden=!complete;
- if(complete){
-  const n=state.records.filter(needsClaim).length;
-  $('completionText').textContent=n+' of '+state.records.length+' expenses need claim review.';
-  $('reviewClaims').textContent=n?'Review claims ('+n+')':'View claims';
- }
+ mode=filters.status==='review'||filters.status.startsWith('claim:')?'claims':'all';
  const active=Number(!!filters.event)+Number(filters.status!=='all')+Number(filters.sort!=='asc');
  $('toggleFilters').textContent=active?'Filters ('+active+')':'Filters';
- for(const [id,m] of [['outstanding','collect'],['all','all'],['claims','claims']])$(id).setAttribute('aria-pressed',String(mode===m));
  updateOptions();
  const rows=activeRows();if(!rows.some(r=>r.id===selected)){selected=rows[0]?.id||null;detailOpen=false;}
  $('count').textContent=rows.length+' of '+state.records.length+' expenses';
  const ids=new Set(rows.map(r=>r.id));
  const shown=groups.filter(g=>g.rows.some(r=>ids.has(r.id)));
  if(filters.sort==='desc')shown.reverse();
- const actions={select,open:openTrips,files:openFiles,review:reviewTrip};
- $('records').replaceChildren(...shown.map(g=>tripView(g,ids,selected,mode,actions)));
- if(records.some(r=>r.currency==='CAD'))$('records').append(el('small','fx-note','* Converted to USD · Bank of Canada. Pending amounts excluded.'));
- if(!rows.length)$('records').append(el('p','muted empty-list',mode==='collect'?'No matching outstanding receipts.':'No matching expenses.'));
+ const actions={select,open:openTrips};
+ $('records').replaceChildren(...shown.map(g=>tripView(g,ids,selected,actions)));
+ if(!rows.length)$('records').append(el('p','muted empty-list',filters.status==='collect'?'No matching outstanding receipts.':'No matching expenses.'));
  const r=rows.find(x=>x.id===selected);$('detail').replaceChildren(r?detail(r,{edit,acquire,resolve:openBooking,say},mode):el('p','muted','Select an expense to see its details.'));
  $('layout').dataset.detail=String(detailOpen&&!!r);$('dashboard').dataset.detail=String(detailOpen&&!!r);
  if(focus){if(mobile()&&detailOpen)$('back').focus();else rowFocus();}
@@ -156,7 +153,6 @@ function select(id){
  }
  enqueue(async()=>{if(epoch!==selectionEpoch)return;if(!undo)$('feedback').hidden=true;await showRecord(id);});
 }
-function nav(next){enqueue(async()=>{mode=next;filters.status='all';selected=null;await leaveDetail({scroll:false});});}
 function acquire(id){enqueue(async()=>{
  const r=state.records.find(x=>x.id===id);if(!r||!isOutstanding(r))return;
  const previous={document_status:r.document_status,status_origin:r.status_origin};
@@ -167,7 +163,7 @@ $('undo').onclick=()=>enqueue(async()=>{
  if(!undo)return;const u=undo,r=state?.records.find(x=>x.id===u.id);
  if(!r||r.document_status!=='available'||r.status_origin!=='user'){undo=null;say('Receipt status changed; undo no longer applies.');return;}
  await commit(s=>change(s,u.id,u.previous),false,{notify:false});
- undo=null;mode='collect';filters.status='all';filters.event='';filters.query='';$('search').value='';selected=u.id;await leaveDetail({focus:true});say('Receipt acquisition undone.');
+ undo=null;filters.status='collect';filters.event='';filters.query='';$('search').value='';selected=u.id;await leaveDetail({focus:true});say('Receipt acquisition undone.');
 });
 $('dismissFeedback').onclick=()=>{clearTimeout(feedbackTimer);undo=null;hideFeedback({restore:true});};
 function displayChange(value){
@@ -234,43 +230,13 @@ $('toggleFilters').onclick=()=>{
  $('filters').hidden=!$('filters').hidden;
  $('toggleFilters').setAttribute('aria-expanded',String(!$('filters').hidden));
 };
-$('reviewClaims').onclick=()=>enqueue(async()=>{
- mode='claims';selected=null;filters.status=state.records.some(needsClaim)?'review':'all';
- filters.event='';filters.query='';$('search').value='';
- await leaveDetail({scroll:false});
- $('claims').focus();
-});
-function reviewTrip(key){
- enqueue(async()=>{
-  mode='claims';selected=null;filters.status='all';filters.event=key;
-  filters.query='';$('search').value='';openTrips.add(key);
-  await leaveDetail({scroll:false});$('claims').focus();
- });
-}
 window.addEventListener('online',()=>{if(state)ensureRates(state.records.map(effectiveRecord),updateAmounts,true);});
-function showFiles(){
- const event=$('filesEvent').value;
- const rows=event?(groups.find(g=>g.key===event)?.rows||[]):state.records.map(effectiveRecord);
- $('resetFiles').hidden=!event;
- $('fileList').replaceChildren(fileList(rows,true)||el('p','muted','No linked files for this selection.'));
-}
-$('allFiles').onclick=()=>openFiles(filters.event);
-function openFiles(key){
- $('workspaceDialog').close();
- $('filesEvent').replaceChildren(...Array.from($('eventFilter').options,o=>o.cloneNode(true)));
- $('filesEvent').value=key;
- showFiles();$('filesDialog').showModal();
-};
-$('filesEvent').onchange=showFiles;
-$('resetFiles').onclick=()=>{$('filesEvent').value='';showFiles();$('filesEvent').focus();};
-$('filesDialog').onclose=()=>{$('fileList').replaceChildren();$('workspace').focus();};
 $('workspace').onclick=()=>$('workspaceDialog').showModal();
 $('firstImport').onclick=()=>$('workspaceDialog').showModal();
 $('importFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';$('workspaceDialog').close();enqueue(()=>importFile(f));});
 $('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{showSource();if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;if(!p.migrate)setSource(p.stamp,p.refresh);});};
 $('cancelMerge').onclick=()=>{pending=null;showSource();$('review').close();say('Import cancelled; existing records unchanged.');};
 $('review').addEventListener('cancel',()=>{pending=null;showSource();say('Import cancelled; existing records unchanged.');});
-$('outstanding').onclick=()=>nav('collect');$('all').onclick=()=>nav('all');$('claims').onclick=()=>nav('claims');
 $('back').onclick=()=>enqueue(()=>leaveDetail({restore:true,focus:true}));
 $('search').addEventListener('input',e=>{const v=e.target.value;enqueue(async()=>{filters.query=v;await leaveDetail({scroll:false});});});
 $('sort').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.sort=v;await refreshView();});};
@@ -302,7 +268,7 @@ openDrive.onclick=()=>{try{window.open(driveUrl().href,'_blank','noopener,norefe
 $('importFile').closest('label').before(source,saveSource,openDrive);
 const stampKey='labs.reimbursement.sourceStamp';
 let lastSource='Manual';
-function showSource(){syncStatus.textContent=lastSource;}
+function showSource(){syncStatus.textContent=lastSource;syncStatus.title=lastSource;}
 function setSource(date,refresh){
  lastSource=date?(refresh?'Synced':'Imported')+' · '+date.toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'}):refresh?'Refreshed':'Manual';
  showSource();
@@ -327,7 +293,7 @@ refreshDrive.onclick=()=>{
  const file=await response.blob();if(file.size>MAX_BYTES)throw Error('Manifest exceeds 1 MB');
  await importFile(file,true);
  }catch(e){
-  syncStatus.textContent='Sync failed · '+lastSource;
+  syncStatus.textContent='⚠ Sync failed';syncStatus.title=lastSource+' · Use Workspace to import JSON.';
   say('Refresh failed. Use Open Drive and Import JSON. Existing data retained.');
   if(!$('workspaceDialog').open)$('workspaceDialog').showModal();
  }

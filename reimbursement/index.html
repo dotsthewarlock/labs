@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://www.bankofcanada.ca https://drive.google.com https://drive.usercontent.google.com https://*.googleusercontent.com; base-uri 'none'; object-src 'none'; form-action 'none'">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261228-r240"><link rel="stylesheet" href="./styles.css?v=20261228-r240">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261228-r241"><link rel="stylesheet" href="./styles.css?v=20261228-r241">
 <title>Reimbursement | Labs</title>
 </head>
 <body><main>
@@ -17,8 +17,6 @@
 <section id="empty" class="empty surface"><h2>Start your workspace</h2><p>Import a private reimbursement JSON file or a backup. Records and working notes stay in this browser.</p><button id="firstImport" class="primary" type="button">Import JSON</button></section>
 <section id="dashboard" hidden aria-label="Reimbursement dashboard">
 <details id="summary" class="summary-panel"><summary id="headline"></summary><div id="metrics"></div></details>
-<nav class="nav" aria-label="Workspace views"><button id="all" type="button" aria-pressed="true">Trips</button><button id="outstanding" type="button" aria-pressed="false">Collect</button><button id="claims" type="button" aria-pressed="false">Claims</button></nav>
-<section id="complete" class="surface" hidden><h2>Receipt collection complete</h2><p id="completionText"></p><button class="primary" id="reviewClaims" type="button">Review claims</button></section>
 <div id="layout"  class="workspace-layout" data-detail="false">
 <section id="listPane" class="list-pane" aria-label="Expense list">
 <div class="list-toolbar"><label class="field search"><span class="sr-only">Search records</span><input id="search" type="search" placeholder="Search trips or receipts"></label><button id="toggleFilters" aria-expanded="false" aria-controls="filters" type="button">Filters</button></div>
@@ -29,12 +27,7 @@
 <section id="detailPane" class="detail-pane" aria-label="Expense detail"><button id="back" type="button" class="back">‹ Back to list</button><div id="detail"></div></section>
 </div></section>
 <div id="feedback" class="feedback" hidden><p id="notice" role="status" aria-live="polite"></p><button id="undo" type="button" hidden>Undo</button><button id="dismissFeedback" type="button" aria-label="Dismiss notification">×</button></div>
-<dialog id="workspaceDialog"><div class="dialog-heading"><h2>Workspace · R2.4.0</h2><button data-close type="button" aria-label="Close workspace">×</button></div><button type="button" id="allFiles" hidden>All files</button><label class="file primary import-label">Import JSON<input id="importFile" type="file" accept=".json,application/json" aria-label="Import private JSON"></label><button id="export" type="button" disabled>Export backup</button><p class="muted">Data stays in this browser. Browser storage is not encrypted or isolated from other Labs apps. Export a backup before changing browsers or clearing data.</p><button id="draftExport" type="button" hidden>Export unsaved draft</button><button id="clear" type="button" disabled>Clear local data</button></dialog>
-<dialog id="filesDialog" aria-labelledby="filesTitle">
-<div class="dialog-heading"><h2 id="filesTitle">All files</h2><button type="button" data-close aria-label="Close files">×</button></div>
-<label class="field">Trip<select id="filesEvent"></select></label>
-<button type="button" id="resetFiles">Show all trips</button>
-<div id="fileList"></div></dialog>
+<dialog id="workspaceDialog"><div class="dialog-heading"><h2>Workspace · R2.4.1</h2><a href="../">Labs</a><button data-close type="button" aria-label="Close workspace">×</button></div><label class="file primary import-label">Import JSON<input id="importFile" type="file" accept=".json,application/json" aria-label="Import private JSON"></label><button id="export" type="button" disabled>Export backup</button><p class="muted">Data stays in this browser. Browser storage is not encrypted or isolated from other Labs apps. Export a backup before changing browsers or clearing data.</p><button id="draftExport" type="button" hidden>Export unsaved draft</button><button id="clear" type="button" disabled>Clear local data</button></dialog>
 <dialog id="review"><h2>Review incoming changes</h2><p class="muted">Source evidence updates; existing notes, claim status, explicit receipt decisions and local booking overrides are retained. Check ambiguous legacy statuses you deliberately want to keep.</p><div id="legacyChoices"></div><pre id="changes"></pre><div class="row"><button id="cancelMerge" type="button">Cancel</button><button id="applyMerge" class="primary" type="button">Apply reviewed changes</button></div></dialog>
 <dialog id="bookingDialog"><div class="dialog-heading"><h2>Resolve booking</h2><button data-close type="button" aria-label="Close booking editor">×</button></div><p class="muted">Add details from your own records. This does not mark a receipt acquired.</p><form id="bookingForm"><div class="booking-fields">
 <label class="field"><span>Merchant / property</span><input id="editMerchant" maxlength="240"></label>
@@ -48,5 +41,4 @@
 <label class="field"><span>Currency</span><select id="editCurrency"><option value="USD">USD</option><option value="CAD">CAD</option></select></label>
 <label class="field"><span>Amount basis</span><select id="editBasis"><option value="estimated">Estimated</option><option value="documented">Documented</option></select></label>
 </div><label class="check"><input id="editLocated" type="checkbox"> Booking located; official receipt still needed</label><p id="bookingError" role="alert" hidden></p><button class="primary" type="submit">Save booking details</button></form></dialog>
-<footer><a href="../">Labs</a> · Purchase values are not reimbursement entitlements. Confirm employer eligibility separately.</footer>
-</main><script type="module" src="./app.js?v=20261228-r240"></script></body></html>
+</main><script type="module" src="./app.js?v=20261228-r241"></script></body></html>

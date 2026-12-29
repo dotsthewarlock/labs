@@ -1,9 +1,19 @@
-# Reimbursement R2.4.0 — Receipt Acquisition Workspace
+# Reimbursement R2.4.1 — Trip workspace
 
 Static, browser-local Labs app. No runtime dependencies, analytics, receipt uploads, account automation or private data in GitHub. Import private JSON locally; export workspace backups regularly. Archive PDFs are not stored here. Shared-origin localStorage is not encrypted or isolated.
 
 ## Workflow
-Trips is the default. In Collect, placeholders need an official receipt, missing records need booking discovery. Select a row for merchant-specific receipt/history links, typed identifiers and Copy & Open (clipboard only; no private URL parameters). Some agency-issued tickets require agency receipts. Mark Receipt acquired only when authoritative evidence exists; Undo restores the previous status during the current session. Trips and Claims are separate views. Resolve booking stores local overrides, not changes to source evidence. Workspace contains import/export/clear; malformed, oversized and conflicting imports do not replace existing data without review.
+Use filters for collection and claims. Collection placeholders need an official receipt, missing records need booking discovery. Select a row for merchant-specific receipt/history links, typed identifiers and Copy & Open (clipboard only; no private URL parameters). Some agency-issued tickets require agency receipts. Mark Receipt acquired only when authoritative evidence exists; Undo restores the previous status during the current session. Resolve booking stores local overrides, not changes to source evidence. Workspace contains import/export/clear; malformed, oversized and conflicting imports do not replace existing data without review.
+
+## R2.4.1
+
+Each document has inline Open and Download actions. The primary document carries the expense once. Use the full invoice amount. Private filenames may include verified confirmation and ticket numbers. Keep them outside the public repository.
+
+Optional CAD fx evidence stores source BOC, rate_date, rate and usd_amount. Flight purchase and confirmed hotel checkout dates determine the quote. Evidence takes precedence over cached observations. USD records omit fx.
+
+Attach a prepared private archive once through files with a Drive ID, a name ending in _USD<total>.zip and type from packageType(tripRecords). Rebuild after source changes. The metadata digest cannot detect replacement of bytes under an unchanged Drive ID. Verify file hashes during preparation. Drive may require sign-in or confirmation.
+
+Export a private R2.4.0 backup before upgrading. To roll back, export newer edits separately, restore R2.4.0 code and import the verified prior backup into a clean workspace. Earlier versions may reject fx or display ZIPs as receipts.
 
 ## Data and compatibility
 Schema version 1, stable dataset ID and record IDs. R1 evidence_status, status_origin, document_status, claim_status, notes and references remain. R2 adds provider_id, booking_agency, booking_identifiers (kind/value pairs) and booking_overrides. Source values and local overrides remain distinct. Imports of v01/v02 normalize merchant and typed identifiers, preserve explicit statuses, notes and local overrides, and review conflicts. Unknown values remain unknown. The original R1 localStorage key is retained; old R1 code cannot read new R2 fields after an R2 save. Export a pre-upgrade backup if rollback to R1 is needed; code rollback alone does not reverse local schema evolution. R2 backups retain local edits and can be reimported in R2.
@@ -11,7 +21,7 @@ Schema version 1, stable dataset ID and record IDs. R1 evidence_status, status_o
 Web Locks and a raw-byte comparison protect against stale writes. Storage failures preserve an exportable draft when a valid proposed state exists. No cross-device sync; close stale tabs before editing. On failure use Workspace > Export unsaved draft; do not clear until a backup has been checked.
 
 ## Verification
-Run `python tools/toolkit.py check reimbursement --root .` and `python reimbursement/tests/smoke.py` with maintained development dependencies. The existing Labs CI runs synthetic checks only. Review actual Chromium screenshots before promotion. Release asset revision 20261228-r240. Merchant URLs are public fixed destinations verified against official help; authenticated receipt retrieval is manual.
+Run `python tools/toolkit.py check reimbursement --root .` and `python reimbursement/tests/smoke.py` with maintained development dependencies. The existing Labs CI runs synthetic checks only. Review actual Chromium screenshots before promotion. Release asset revision 20261228-r241. Merchant URLs are public fixed destinations verified against official help; authenticated receipt retrieval is manual.
 
 ## R2.1 identifiers
 Additional types: historical_ticket, folio_window, room, suite, floor, online_booking. Typed values remain strings. The editor supports multiple entries; source and effective values are reconciled, with durable identifier_removals preserving explicit deletions. Export R2.1 backups before rollback; R2 cannot read extended types. Copy & Open never uses room or historical ticket as a generic fallback.
