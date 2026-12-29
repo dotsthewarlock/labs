@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://drive.google.com https://drive.usercontent.google.com https://*.googleusercontent.com; base-uri 'none'; object-src 'none'; form-action 'none'">
-<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r22"><link rel="stylesheet" href="./styles.css?v=20261228-receipts">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="../shared/m3.css?v=20261203-reimbursement-r22"><link rel="stylesheet" href="./styles.css?v=20261203-reimbursement-r22">
 <title>Reimbursement | Labs</title>
 </head>
 <body><main>
@@ -13,7 +13,7 @@
 <section id="empty" class="empty surface"><h2>Start your workspace</h2><p>Import a private reimbursement JSON file or a backup. Records and working notes stay in this browser.</p><button id="firstImport" class="primary" type="button">Import JSON</button></section>
 <section id="dashboard" hidden aria-label="Reimbursement dashboard">
 <div id="summary" class="summary-panel"></div>
-<nav class="nav" aria-label="Workspace views"><button id="outstanding" type="button" aria-pressed="true">Collect</button><button id="all" type="button" aria-pressed="false">All expenses</button><button id="claims" type="button" aria-pressed="false">Claims</button><button id="receipts" type="button" aria-pressed="false">Receipts</button></nav><section id="receiptPane" hidden aria-label="Trip receipts"></section>
+<nav class="nav" aria-label="Workspace views"><button id="outstanding" type="button" aria-pressed="true">Collect</button><button id="all" type="button" aria-pressed="false">All expenses</button><button id="claims" type="button" aria-pressed="false">Claims</button></nav>
 <div id="layout" class="workspace-layout" data-detail="false">
 <section id="listPane" class="list-pane" aria-label="Expense list">
 <div class="list-toolbar"><label class="field search"><span class="sr-only">Search records</span><input id="search" type="search" placeholder="Search expenses"></label><label class="field sort"><span class="sr-only">Sort records</span><select id="sort"><option value="asc">Oldest</option><option value="desc">Newest</option></select></label></div>
@@ -38,4 +38,4 @@
 <label class="field"><span>Amount basis</span><select id="editBasis"><option value="estimated">Estimated</option><option value="documented">Documented</option></select></label>
 </div><label class="check"><input id="editLocated" type="checkbox"> Booking located; official receipt still needed</label><p id="bookingError" role="alert" hidden></p><button class="primary" type="submit">Save booking details</button></form></dialog>
 <footer>Purchase values are not reimbursement entitlements. Confirm employer eligibility separately.</footer>
-</main><script type="module" src="./app.js?v=20261228-receipts"></script></body></html>
+</main><script type="module" src="./app.js?v=20261228-seattle"></script></body></html>
