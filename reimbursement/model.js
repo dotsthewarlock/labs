@@ -1,4 +1,5 @@
-import {PROVIDERS,ID_KINDS,providerFor,normalizeProvider,typedIdentifiers,identifierKey,primaryConfirmation} from './merchants.js?v=20261203-reimbursement-r22';
+import {fileFields} from './files.js?v=20261228-r230';
+import {PROVIDERS,ID_KINDS,providerFor,normalizeProvider,typedIdentifiers,identifierKey,primaryConfirmation} from './merchants.js?v=20261228-r230';
 export const KEY='labs.reimbursement.v1';
 export const MAX_BYTES=1024*1024;
 export const DOC=['missing','placeholder','available','not_applicable'];
@@ -7,7 +8,7 @@ export const needsLegacyReview=r=>r.status_origin==='legacy'&&r.document_status!
 export function effectiveStatus(r){return needsLegacyReview(r)?r.evidence_status:r.document_status;}
 export const isOutstanding=r=>['missing','placeholder'].includes(effectiveStatus(r));
 export const CLAIM=['unverified','not_submitted','submitted','reimbursed','not_applicable'];
-const fields=['id','confirmation','merchant','event','location','category','route','purchase_date','travel_start','travel_end','date_precision','amount','currency','amount_basis','document_status','claim_status','references','identifiers','details','notes','evidence_status','status_origin','provider_id','booking_agency','booking_identifiers','booking_overrides','identifier_removals'];
+const fields=['files','event_folder_url','id','confirmation','merchant','event','location','category','route','purchase_date','travel_start','travel_end','date_precision','amount','currency','amount_basis','document_status','claim_status','references','identifiers','details','notes','evidence_status','status_origin','provider_id','booking_agency','booking_identifiers','booking_overrides','identifier_removals'];
 const sourceFields=fields.filter(k=>!['id','document_status','claim_status','notes','status_origin','booking_overrides','identifier_removals'].includes(k));
 const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
 const fail=m=>{throw new Error(m)};
@@ -64,7 +65,7 @@ export function validate(input){
   const inferred=document_status==='available'&&references.length&&references.every(r=>/Email(?:Receipt|Record)/i.test(r))?'placeholder':document_status;
   const evidence_status=x.evidence_status===undefined?inferred:member(x.evidence_status,DOC,'evidence status');
   if(status_origin==='source'&&document_status!==evidence_status)fail('Source status must match evidence');
-  const base={id,confirmation:str(x.confirmation,'confirmation',120,true),merchant:str(x.merchant,'merchant',240,true),event:str(x.event,'event'),location:str(x.location,'location'),category:member(x.category,['airfare','hotel'],'category'),route:optional(x.route,'route',240),purchase_date:date(x.purchase_date,'purchase date'),travel_start:start,travel_end:end,date_precision:member(x.date_precision,['confirmed','search_window'],'date precision'),amount,currency,amount_basis:basis,document_status,evidence_status,status_origin,claim_status:member(x.claim_status,CLAIM,'claim status'),references,identifiers:strings(x.identifiers,'identifiers'),details:optional(x.details,'details'),notes:optional(x.notes,'notes',4000)};
+  const base={...fileFields(x),id,confirmation:str(x.confirmation,'confirmation',120,true),merchant:str(x.merchant,'merchant',240,true),event:str(x.event,'event'),location:str(x.location,'location'),category:member(x.category,['airfare','hotel'],'category'),route:optional(x.route,'route',240),purchase_date:date(x.purchase_date,'purchase date'),travel_start:start,travel_end:end,date_precision:member(x.date_precision,['confirmed','search_window'],'date precision'),amount,currency,amount_basis:basis,document_status,evidence_status,status_origin,claim_status:member(x.claim_status,CLAIM,'claim status'),references,identifiers:strings(x.identifiers,'identifiers'),details:optional(x.details,'details'),notes:optional(x.notes,'notes',4000)};
   const normalized=booking(base,x);return {...normalized,booking_overrides:overrides(normalized,x.booking_overrides),identifier_removals:strings(x.identifier_removals,'identifier removals',240)};
  });
  return {schema_version:1,dataset_id,records};
@@ -86,6 +87,8 @@ export function merge(current,incoming,{keepLegacyIds=[]}={}){
  const byId=new Map(next.records.map(r=>[r.id,r]));
  const records=old.records.map(r=>{
   const n=byId.get(r.id);if(!n)return add(r);byId.delete(r.id);
+  // Older imports cannot describe attachments. Omission is not deletion.
+  for(const key of ['files','event_folder_url'])if(n[key]===undefined&&r[key]!==undefined)n[key]=r[key];
   for(const key of sourceFields)if(JSON.stringify(r[key])!==JSON.stringify(n[key]))conflicts.push({id:r.id,key,before:r[key],after:n[key]});
   const oldOverrides=r.booking_overrides||{},newOverrides=n.booking_overrides||{};
   for(const key of Object.keys(newOverrides))if(Object.hasOwn(oldOverrides,key)&&JSON.stringify(oldOverrides[key])!==JSON.stringify(newOverrides[key]))conflicts.push({id:r.id,key:'local '+key,before:oldOverrides[key],after:newOverrides[key],preserveLocal:true});
@@ -144,4 +147,28 @@ export function reconcileIdentifiers(old,incoming,conflicts=[]){
   if(!prior||prior.kind!==x.kind||prior.value!==x.value)add(x);
  }
  return {identifiers:out,removals:[...removals]};
+}
+
+// Missing private metadata in a dashboard snapshot is not a deletion.
+// Only fill absent values. Let validation reject malformed fields.
+export function retainPrivate(workspace,current,publicSnapshot=false){
+ if(!current||workspace.dataset_id!==current.dataset_id||!Array.isArray(workspace.records))return workspace;
+ const local=new Map(current.records.map(r=>[r.id,r]));
+ const empty=v=>v===undefined||v===null||v===''||(Array.isArray(v)&&!v.length);
+ return {...workspace,records:workspace.records.map(r=>{
+  const old=local.get(r?.id);
+  if(!old)return r;
+  const next={...r};
+  const reduced=publicSnapshot||['confirmation','identifiers','booking_identifiers','references'].every(k=>empty(r[k]));
+  if(reduced){
+   for(const key of ['confirmation','booking_identifiers','identifiers','references','details','purchase_date','route','booking_agency','provider_id']){
+    if(empty(r[key])&&old[key]!==undefined)next[key]=old[key];
+   }
+  }
+  for(const key of ['files','references']){
+   if(old[key]?.length&&(r[key]===undefined||(Array.isArray(r[key])&&!r[key].length)))next[key]=old[key];
+  }
+  if(old.event_folder_url&&r.event_folder_url===undefined)next.event_folder_url=old.event_folder_url;
+  return next;
+ })};
 }

@@ -55,7 +55,7 @@ def run(browser,url):
         lines=page.locator('#result').inner_text().splitlines()
         check(len(lines)==45 and all(x.startswith('PASS ') for x in lines),str(lines))
         check(not errors,str(errors));print('PASS 45 browser model tests',flush=True)
-    for width,height in [(320,740),(390,844),(768,900),(1024,900),(1440,900)]:
+    for width,height in [(320,740),(360,800),(390,844),(768,900),(1024,900),(1244,800),(1440,900)]:
       for theme in ['light','dark']:
         with context(browser,url,width,height,theme) as c:
             page=c.new_page();errors=[];record(page,errors,url);page.goto(url+'reimbursement/')
@@ -81,7 +81,7 @@ def run(browser,url):
             page.get_by_role('button',name='Resolve / edit booking').click()
             shot(page,SHOTS,f'r21-editor-{width}-{theme}')
             page.get_by_role('button',name='Close booking editor').click()
-            back(page);page.locator('#sort').select_option('desc')
+            back(page);page.locator('#toggleFilters').click();page.locator('#sort').select_option('desc')
             expect(page.locator('.expense').first).to_have_attribute('data-record-id','SYNTH-07')
             page.locator('#filter').select_option('missing');expect(page.locator('.expense')).to_have_count(3)
             page.locator('#search').fill('Example Event 7');expect(page.locator('.expense')).to_have_count(1)
@@ -185,7 +185,7 @@ def run(browser,url):
         p.goto(url);p.get_by_role('link',name='Reimbursement Dashboard — open project').click()
         inject(p,visual_fixture());expect(p.locator('#dashboard')).to_be_visible()
         if p.locator('#feedback').is_visible():p.locator('#dismissFeedback').click()
-        p.locator('#all').click();p.locator('#sort').select_option('desc');p.locator('#search').fill('Example')
+        p.locator('#all').click();p.locator('#toggleFilters').click();p.locator('#sort').select_option('desc');p.locator('#search').fill('Example')
         expect(p.locator('.expense')).to_have_count(20)
         row=p.locator('[data-record-id="SYNTH-10"]');row.scroll_into_view_if_needed()
         y=p.evaluate('scrollY');n=p.evaluate('history.length');address=p.url
@@ -234,10 +234,109 @@ def run(browser,url):
     # Public source for offline exact-schema validation and screenshot inspection, not private records.
     SHOTS.mkdir(parents=True,exist_ok=True)
     for name in ['model.js','merchants.js']:shutil.copyfile(ROOT/'reimbursement'/name,SHOTS/name)
+def files_flow(browser,url):
+    data=visual_fixture()
+    drive='https://drive.google.com/'
+    folder=drive+'drive/folders/ExampleFolder?resourcekey=folder_key'
+    legacy=drive+'file/d/synthA/view?resourcekey=test_key'
+    base=data['records'][0]
+    base.update(files=[dict(name='Hotel receipt.pdf',drive_file_id='synthA',type='receipt'),
+                       dict(name='Invoice.pdf',url=drive+'file/d/synthB/view')],
+                event_folder_url=folder,references=[legacy,legacy,'https://example.org/invalid','example.pdf'],notes='Keep me')
+    data['records'][1]['references']=[drive+'file/d/synthC/view',legacy]
+    for width in [320,360,390,768,1244]:
+        with context(browser,url,width,844,'dark') as c:
+            p=c.new_page();p.set_default_timeout(3500);errors=[];record(p,errors,url)
+            p.goto(url+'reimbursement/');inject(p,data)
+            expect(p.locator('#dashboard')).to_be_visible()
+            p.locator('#dismissFeedback').click()
+            boxes=p.locator('.expense').evaluate_all('rows=>rows.map(r=>r.getBoundingClientRect().toJSON())')
+            full=sum(b['bottom']<=844 for b in boxes)
+            print('R23',width,'first',boxes[0]['top'],'height',boxes[0]['height'],'full rows',full,flush=True)
+            if width==390:check(boxes[0]['top']<=250 and 68<=boxes[0]['height']<=76 and full>=7,'Density')
+            expect(p.locator('.expense .attachment').first).to_have_text('2')
+            expect(p.locator('[data-record-id="SYNTH-02"] .attachment')).to_have_count(0)
+            shot(p,SHOTS,f'r23-list-{width}')
+            p.locator('#headline').press('Enter');expect(p.locator('#metrics')).to_be_visible()
+            p.keyboard.press('Space');expect(p.locator('#metrics')).to_be_hidden()
+            p.locator('#toggleFilters').press('Enter')
+            p.locator('#eventFilter').select_option(index=1)
+            expect(p.locator('#toggleFilters')).to_have_text('Filters (1)')
+            p.locator('#toggleFilters').click()
+            select(p,'SYNTH-00')
+            p.locator('#detail .files summary').press('Enter')
+            expect(p.locator('#detail .file-row')).to_have_count(2)
+            expect(p.get_by_role('link',name='Open Hotel receipt.pdf')).to_have_attribute('href',legacy)
+            expect(p.get_by_role('link',name='Download Hotel receipt.pdf')).to_have_attribute('href',drive+'uc?export=download&id=synthA&resourcekey=test_key')
+            expect(p.get_by_role('link',name='Open event folder')).to_have_attribute('href',folder)
+            check('https://' not in p.locator('#detail').inner_text(),'URL displayed')
+            verify_width(p);shot(p,SHOTS,f'r23-files-{width}')
+            workspace(p);p.locator('#allFiles').click()
+            expect(p.locator('#fileList .file-row')).to_have_count(2)
+            p.locator('#resetFiles').click()
+            expect(p.locator('#fileList .file-row')).to_have_count(3)
+            check(p.locator('#filesDialog').evaluate('e=>e.scrollWidth<=e.clientWidth'),'File dialog overflow')
+            shot(p,SHOTS,f'r23-library-{width}')
+            p.keyboard.press('Escape');expect(p.locator('#filesDialog')).to_be_hidden()
+            for target in ['#refresh','#workspace','#detail .files summary','#detail .files a']:
+                for box in p.locator(target).evaluate_all('xs=>xs.map(x=>x.getBoundingClientRect().toJSON())'):
+                    check(min(box['height'],box['width'])>=48,target+' undersized')
+            check(not errors,str(errors))
+    with context(browser,url,390,844,'dark') as c:
+        p=c.new_page();p.set_default_timeout(4000);errors=[];record(p,errors,url)
+        p.goto(url+'reimbursement/');inject(p,data);expect(p.locator('#dashboard')).to_be_visible()
+        original=stored(p)
+        for patch in [dict(files=[dict(name='Bad',url='https://drive.google.com.example.org/file/d/fake/view')]),
+                      dict(event_folder_url='javascript:alert(1)'),dict(files=[dict(name='Bad',drive_file_id='../x')])]:
+            bad=visual_fixture();bad['records'][0].update(patch)
+            inject(p,bad);expect(p.locator('#error')).to_be_visible()
+            check(stored(p)==original,'Malformed attachment changed data')
+        workspace(p)
+        with p.expect_download() as d:p.locator('#export').click()
+        saved_data=json.loads(pathlib.Path(d.value.path()).read_text())
+        check(saved_data==json.loads(original),'Backup lost files')
+        p.locator('input[type=url]').fill(drive+'file/d/ExampleSource/view')
+        p.get_by_role('button',name='Save Drive link').click();p.keyboard.press('Escape')
+        snap=visual_fixture();snap['updated_at']='2026-12-01T12:00:00Z'
+        for r in snap['records']:
+            r.update(confirmation=None,identifiers=[],references=[],details='',purchase_date=None,route='',notes='')
+        snap['records'][0]['amount']=456
+        def answer(route):
+            route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*'},json=snap)
+        p.route(drive+'**',answer)
+        p.locator('#refresh').click();expect(p.locator('#review')).to_be_visible()
+        p.locator('#cancelMerge').click();check(stored(p)==original,'Cancelled review changed data')
+        p.locator('#refresh').click();p.locator('#applyMerge').click()
+        expect(p.locator('#sync')).to_contain_text('Synced')
+        p.reload();expect(p.locator('#sync')).to_contain_text('Synced')
+        after=stored(p);first=json.loads(after)['records'][0]
+        for key in ['files','references','event_folder_url','notes','claim_status','document_status','booking_identifiers','confirmation']:
+            check(first[key]==saved_data['records'][0][key],'Lost '+key)
+        check(first['amount']==456,'Review not applied')
+        p.route(drive+'**',lambda route:route.abort())
+        p.locator('#refresh').click();expect(p.locator('#sync')).to_contain_text('Sync failed')
+        check(stored(p)==after,'Failed refresh changed data')
+        p.keyboard.press('Escape')
+        check(not errors,str(errors))
+    with context(browser,url,390,844,'dark') as c:
+        p=c.new_page();p.goto(url+'reimbursement/')
+        for r in saved_data['records']:r.update(document_status='available',evidence_status='available')
+        saved_data['records'][1]['claim_status']='submitted'
+        inject(p,saved_data);expect(p.locator('#complete')).to_be_visible()
+        p.locator('#reviewClaims').click();expect(p.locator('.expense')).to_have_count(19)
+        select(p,'SYNTH-00')
+        check(p.locator('#detail h3').first.inner_text()=='Claim review','Claim priority')
+        check(p.get_by_label('Claim status SYNTH-00').bounding_box()['y']<500,'Claim below fold')
+        expect(p.locator('#detail .file-row')).to_have_count(2)
+        shot(p,SHOTS,'r23-claims')
+        p.locator('#back').click();select(p,'SYNTH-02')
+        expect(p.locator('#detail .files')).to_have_count(0)
+    print('PASS R23 file actions, keyboard, event scope, deduplication, invalid links, backup, reduced refresh, completion and claims',flush=True)
+
 if __name__=='__main__':
     with serve(ROOT) as url,sync_playwright() as pw:
         options={'headless':True}
         if os.getenv('CHROMIUM_EXECUTABLE'):options['executable_path']=os.environ['CHROMIUM_EXECUTABLE']
         b=pw.chromium.launch(**options)
-        try:run(b,url)
+        try:run(b,url);files_flow(b,url)
         finally:b.close()

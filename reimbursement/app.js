@@ -1,8 +1,8 @@
-import {$,el,wireDialogs} from '../shared/ui.js?v=20261203-reimbursement-r22';
-import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261203-reimbursement-r22';
-import {KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261203-reimbursement-r22';
-import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261203-reimbursement-r22';
-import {listRow,detail,summary,documentLabel} from './views.js?v=20261203-reimbursement-r22';
+import {$,el,wireDialogs} from '../shared/ui.js?v=20261228-r230';
+import {readLocal,writeLocal,backup} from '../shared/storage.js?v=20261228-r230';
+import {retainPrivate,KEY,MAX_BYTES,validate,parse,merge,visible,needsLegacyReview,effectiveRecord,effectiveStatus,isOutstanding,resolveBooking,CLAIM,DOC} from './model.js?v=20261228-r230';
+import {providerFor,ID_KINDS,ID_LABELS,primaryConfirmation} from './merchants.js?v=20261228-r230';
+import {fileList,eventName,needsClaim,listRow,detail,summary,documentLabel} from './views.js?v=20261228-r230';
 let state=null,raw=null,blocked=false,queue=Promise.resolve(),pending=null,selected=null,detailOpen=false,mode='collect',undo=null,draft=null,bookingId=null;
 const filters={query:'',sort:'asc',event:'',status:'all'};
 const mobile=()=>matchMedia('(max-width:899px)').matches;
@@ -10,7 +10,7 @@ let feedbackTimer=null;
 function hideFeedback({restore=false}={}){
  const inside=$('feedback').contains(document.activeElement);
  $('feedback').hidden=true;
- if(restore||inside){if(state){if(mobile()&&detailOpen)$('back').focus();else {rowFocus();if(document.activeElement===document.body)$('search').focus();}}else $('workspace').focus();}
+ if(restore||inside){if(state){if(mobile()&&detailOpen)$('back').focus();else {rowFocus();if(document.activeElement===document.body)$($('complete').hidden?'search':'reviewClaims').focus();}}else $('workspace').focus();}
 }
 function say(m){clearTimeout(feedbackTimer);$('notice').textContent=m;$('feedback').hidden=false;$('undo').hidden=!undo;if(!undo)feedbackTimer=setTimeout(()=>{hideFeedback();},4500);}
 function error(m){$('error').textContent=m;$('error').hidden=false;}
@@ -31,7 +31,7 @@ function restoreList(snapshot){
 function showList({restore=false,focus=false,scroll=false}={}){
  if(restore)restoreList(listRoute);
  detailOpen=false;render();
- if(focus){if(state){if(!rowFocus(true))$('search').focus({preventScroll:true});}else $('workspace').focus({preventScroll:true});}
+ if(focus){if(state){if(!rowFocus(true))$($('complete').hidden?'search':'reviewClaims').focus({preventScroll:true});}else $('workspace').focus({preventScroll:true});}
  if(scroll&&listRoute)window.scrollTo(0,listRoute.scrollY);
 }
 async function leaveDetail({restore=false,focus=false,scroll=true}={}){
@@ -69,18 +69,30 @@ window.addEventListener('popstate',event=>{
 
 function activeRows(){
  if(!state)return [];
- return visible(state.records,{outstanding:mode==='collect',query:filters.query,sort:filters.sort}).filter(r=>(!filters.event||r.event+' · '+r.location===filters.event)&&(filters.status==='all'||(mode==='claims'?r.claim_status:effectiveStatus(r))===filters.status));
+ return visible(state.records,{outstanding:mode==='collect',query:filters.query,sort:filters.sort}).filter(r=>(!filters.event||r.event+' · '+r.location===filters.event)&&(filters.status==='all'||(mode==='claims'&&filters.status==='review'?needsClaim(r):(mode==='claims'?r.claim_status:effectiveStatus(r))===filters.status)));
 }
 function updateOptions(){
- const opts=mode==='claims'?[['all','All claims'],['unverified','Unverified'],['not_submitted','Not submitted'],['submitted','Submitted'],['reimbursed','Reimbursed'],['not_applicable','Not applicable']]:mode==='collect'?[['all','All tasks'],['placeholder','Need receipt'],['missing','Locate']]:[['all','All statuses'],...DOC.map(x=>[x,documentLabel(x)])];
+ const opts=mode==='claims'?[['all','All claims'],['review','Needs review'],['unverified','Unverified'],['not_submitted','Not submitted'],['submitted','Submitted'],['reimbursed','Reimbursed'],['not_applicable','Not applicable']]:mode==='collect'?[['all','All tasks'],['placeholder','Need receipt'],['missing','Locate']]:[['all','All statuses'],...DOC.map(x=>[x,documentLabel(x)])];
  $('filter').replaceChildren(...opts.map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));$('filter').value=filters.status;
  const events=Array.from(new Set((state?.records||[]).map(r=>r.event+' · '+r.location))).sort();
  $('eventFilter').replaceChildren(...[['','All events'],...events.map(x=>[x,x])].map(([v,t])=>{const o=el('option','',t);o.value=v;return o;}));$('eventFilter').value=filters.event;
 }
 function render({focus=false}={}){
+ $('allFiles').hidden=!state;
  $('empty').hidden=!!state;$('dashboard').hidden=!state;$('export').disabled=!state;$('clear').disabled=!state&&raw===null;$('draftExport').hidden=!draft;
  if(!state)return;
- $('summary').replaceChildren(...summary(state.records,mode));
+ const {headline,metrics}=summary(state.records,mode);
+ $('headline').replaceChildren(headline);
+ $('metrics').replaceChildren(...metrics);
+ const complete=mode==='collect'&&!state.records.some(isOutstanding);
+ $('layout').hidden=complete;$('complete').hidden=!complete;
+ if(complete){
+  const n=state.records.filter(needsClaim).length;
+  $('completionText').textContent=n+' of '+state.records.length+' expenses need claim review.';
+  $('reviewClaims').textContent=n?'Review claims ('+n+')':'View claims';
+ }
+ const active=Number(!!filters.event)+Number(filters.status!=='all')+Number(filters.sort!=='asc');
+ $('toggleFilters').textContent=active?'Filters ('+active+')':'Filters';
  for(const [id,m] of [['outstanding','collect'],['all','all'],['claims','claims']])$(id).setAttribute('aria-pressed',String(mode===m));
  updateOptions();
  const rows=activeRows();if(!rows.some(r=>r.id===selected)){selected=rows[0]?.id||null;detailOpen=false;}
@@ -140,7 +152,14 @@ $('undo').onclick=()=>enqueue(async()=>{
  undo=null;mode='collect';filters.status='all';filters.event='';filters.query='';$('search').value='';selected=u.id;await leaveDetail({focus:true});say('Receipt acquisition undone.');
 });
 $('dismissFeedback').onclick=()=>{clearTimeout(feedbackTimer);undo=null;hideFeedback({restore:true});};
-function diffText(conflicts){return conflicts.map(c=>c.id+' / '+c.key+'\n  Existing: '+JSON.stringify(c.before)+'\n  Incoming: '+JSON.stringify(c.after)+(c.preserveLocal?' (local value retained)':'')).join('\n\n');}
+function displayChange(value){
+ return JSON.stringify(value,(key,v)=>{
+  if(key==='drive_file_id'||key==='resourcekey')return undefined;
+  if(typeof v==='string'&&/^https?:/i.test(v))return 'Private link';
+  return v;
+ });
+}
+function diffText(conflicts){return conflicts.map(c=>c.id+' / '+c.key+'\n  Existing: '+displayChange(c.before)+'\n  Incoming: '+displayChange(c.after)+(c.preserveLocal?' (local value retained)':'')).join('\n\n');}
 function showReview(proposed,data,migrate=false){
  pending={data,raw,migrate};$('changes').textContent=diffText(proposed.conflicts);$('legacyChoices').replaceChildren();
  for(const c of proposed.conflicts.filter(x=>x.ambiguous)){
@@ -149,21 +168,14 @@ function showReview(proposed,data,migrate=false){
  }
  $('review').showModal();
 }
-async function importFile(file){
+async function importFile(file,refresh=false){
  if(!file)return;if(file.size>MAX_BYTES)throw new Error('File exceeds 1 MB limit');
  const {updated_at,...workspace}=JSON.parse(await file.text());
- if(file.publicSnapshot && state?.dataset_id===workspace.dataset_id){
-  const local=new Map(state.records.map(r=>[r.id,r]));
-  workspace.records=workspace.records.map(r=>{
-   const previous=local.get(r.id);
-   if(!previous)return r;
-   const {confirmation,booking_identifiers,identifiers,references,details,purchase_date,route,booking_agency,provider_id}=previous;
-   return {...r,confirmation,booking_identifiers,identifiers,references,details,purchase_date,route,booking_agency,provider_id};
-  });
- }
- const data=validate(workspace),proposed=merge(state,data);
- if(proposed.conflicts.length){showReview(proposed,data);if(file.publicSnapshot&&pending)pending.syncStamp=updated_at;return;}
- await commit(s=>merge(s,data).state,false,{notify:false});undo=null;await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');return true;
+ const stamp=typeof updated_at==='string'&&Number.isFinite(Date.parse(updated_at))?new Date(updated_at):null;
+ const incoming=retainPrivate(workspace,state,!!file.publicSnapshot);
+ const data=validate(incoming),proposed=merge(state,data);
+ if(proposed.conflicts.length){showReview(proposed,data);pending.stamp=stamp;pending.refresh=refresh;syncStatus.textContent='Review required';return;}
+ await commit(s=>merge(s,data).state,false,{notify:false});undo=null;setSource(stamp,refresh);await refreshView();say('Imported '+data.records.length+' expenses. Local work retained.');return true;
 }
 function kindOptions(select,kind){select.replaceChildren(...ID_KINDS.map(k=>{const o=el('option','',ID_LABELS[k]);o.value=k;return o;}));select.value=kind;}
 function identifierEditorRow(item){
@@ -200,12 +212,37 @@ try{raw=localStorage.getItem(KEY);state=raw===null?null:validate(readLocal(KEY))
 if(!navigator.locks)stop('Safe write coordination unavailable.');
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue!==raw)stop('Workspace changed in another tab.');});
 wireDialogs();
+$('toggleFilters').onclick=()=>{
+ $('filters').hidden=!$('filters').hidden;
+ $('toggleFilters').setAttribute('aria-expanded',String(!$('filters').hidden));
+};
+$('reviewClaims').onclick=()=>enqueue(async()=>{
+ mode='claims';selected=null;filters.status=state.records.some(needsClaim)?'review':'all';
+ filters.event='';filters.query='';$('search').value='';
+ await leaveDetail({scroll:false});
+ $('claims').focus();
+});
+function showFiles(){
+ const event=$('filesEvent').value;
+ const rows=state.records.filter(r=>!event||eventName(r)===event).map(effectiveRecord);
+ $('resetFiles').hidden=!event;
+ $('fileList').replaceChildren(fileList(rows,true)||el('p','muted','No linked files for this selection.'));
+}
+$('allFiles').onclick=()=>{
+ $('workspaceDialog').close();
+ $('filesEvent').replaceChildren(...Array.from($('eventFilter').options,o=>o.cloneNode(true)));
+ $('filesEvent').value=filters.event;
+ showFiles();$('filesDialog').showModal();
+};
+$('filesEvent').onchange=showFiles;
+$('resetFiles').onclick=()=>{$('filesEvent').value='';showFiles();$('filesEvent').focus();};
+$('filesDialog').onclose=()=>{$('fileList').replaceChildren();$('workspace').focus();};
 $('workspace').onclick=()=>$('workspaceDialog').showModal();
 $('firstImport').onclick=()=>$('workspaceDialog').showModal();
 $('importFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';$('workspaceDialog').close();enqueue(()=>importFile(f));});
-$('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;if(p.syncStamp)showSynced(new Date(p.syncStamp));});};
-$('cancelMerge').onclick=()=>{pending=null;$('review').close();say('Import cancelled; existing records unchanged.');};
-$('review').addEventListener('cancel',()=>{pending=null;say('Import cancelled; existing records unchanged.');});
+$('applyMerge').onclick=()=>{const p=pending,keepLegacyIds=Array.from($('legacyChoices').querySelectorAll('input:checked'),x=>x.value);pending=null;$('review').close();if(p)enqueue(async()=>{showSource();if(raw!==p.raw)throw new Error('Workspace changed since review; import again');await commit(s=>merge(p.migrate?null:s,p.data,{keepLegacyIds}).state);undo=null;if(!p.migrate)setSource(p.stamp,p.refresh);});};
+$('cancelMerge').onclick=()=>{pending=null;showSource();$('review').close();say('Import cancelled; existing records unchanged.');};
+$('review').addEventListener('cancel',()=>{pending=null;showSource();say('Import cancelled; existing records unchanged.');});
 $('outstanding').onclick=()=>nav('collect');$('all').onclick=()=>nav('all');$('claims').onclick=()=>nav('claims');
 $('back').onclick=()=>enqueue(()=>leaveDetail({restore:true,focus:true}));
 $('search').addEventListener('input',e=>{const v=e.target.value;enqueue(async()=>{filters.query=v;await leaveDetail({scroll:false});});});
@@ -214,7 +251,7 @@ $('filter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.status
 $('eventFilter').onchange=e=>{const v=e.target.value;enqueue(async()=>{filters.event=v;await leaveDetail({scroll:false});});};
 $('export').onclick=()=>enqueue(async()=>{if(state){const m=await backup('reimbursement-backup.json',state,true);say(m||'Export cancelled.');}});
 $('draftExport').onclick=()=>enqueue(async()=>{if(draft){const m=await backup('reimbursement-unsaved-draft.json',draft,true);say(m||'Export cancelled.');}});
-$('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? Export a backup first.'))enqueue(async()=>{await commit(()=>null,false,{notify:false});$('workspaceDialog').close();undo=null;selected=null;await leaveDetail({scroll:false});detailRoute=null;listRoute=null;say('Local workspace cleared.');});};
+$('clear').onclick=()=>{if(confirm('Clear reimbursement data from this browser? Export a backup first.'))enqueue(async()=>{await commit(()=>null,false,{notify:false});$('workspaceDialog').close();undo=null;selected=null;await leaveDetail({scroll:false});detailRoute=null;listRoute=null;setSource(null,false);say('Local workspace cleared.');});};
 // A full reload has no in-memory record context. Return to the preceding
 // owned list entry instead of accumulating duplicate history entries.
 if(route()==='detail'){render();history.back();}
@@ -222,13 +259,13 @@ else{history.replaceState({[NAV_KEY]:'list'},'');history.scrollRestoration='manu
 // One-time Seattle duplicate cleanup; retain edited records for manual review.
 if(state&&!blocked&&state.dataset_id==='2026-reimbursement'){
  const confirmed=state.records.find(r=>r.id==='2026-SEA-F01'&&r.merchant==='Delta'&&r.amount===736.8&&r.document_status==='available');
- const obsolete=r=>r.id!=='2026-SEA-F01'&&r.event==='AcademyHealth'&&r.location==='Seattle, WA'&&r.category==='airfare'&&!r.merchant&&r.amount===null&&r.document_status==='missing'&&r.travel_start==='2026-06-01'&&r.travel_end==='2026-06-03'&&!r.notes&&r.claim_status==='unverified'&&r.status_origin!=='user'&&!Object.keys(r.booking_overrides||{}).length&&!(r.references||[]).length&&!(r.booking_identifiers||[]).length;
+ const obsolete=r=>r.id!=='2026-SEA-F01'&&r.event==='AcademyHealth'&&r.location==='Seattle, WA'&&r.category==='airfare'&&!r.merchant&&r.amount===null&&r.document_status==='missing'&&r.travel_start==='2026-06-01'&&r.travel_end==='2026-06-03'&&!r.notes&&r.claim_status==='unverified'&&r.status_origin!=='user'&&!Object.keys(r.booking_overrides||{}).length&&!r.files?.length&&!r.event_folder_url&&!(r.references||[]).length&&!(r.booking_identifiers||[]).length;
  if(confirmed&&state.records.some(obsolete))enqueue(()=>commit(s=>({...s,records:s.records.filter(r=>!obsolete(r))})));
 }
 if(state&&!blocked&&state.records.some(needsLegacyReview)){const proposed=merge(null,state);showReview(proposed,state,true);}
 
 const sourceKey='labs.reimbursement.driveSource';
-const refreshDrive=el('button','','Refresh'),syncStatus=el('span','version','Manual');
+const refreshDrive=$('refresh'),syncStatus=$('sync');
 const source=el('input'),saveSource=el('button','','Save Drive link'),openDrive=el('button','','Open Drive');
 source.type='url';source.placeholder='Google Drive JSON link';source.setAttribute('aria-label','Google Drive JSON source');
 source.value=localStorage.getItem(sourceKey)||'';
@@ -236,9 +273,22 @@ function driveUrl(){const u=new URL(source.value.trim());if(u.origin!=='https://
 saveSource.onclick=()=>{try{localStorage.setItem(sourceKey,driveUrl().href);say('Drive source saved locally.');}catch(e){say(e.message);}};
 openDrive.onclick=()=>{try{window.open(driveUrl().href,'_blank','noopener,noreferrer');}catch(e){say(e.message);}};
 $('importFile').closest('label').before(source,saveSource,openDrive);
-$('workspace').before(refreshDrive,syncStatus);
-syncStatus.setAttribute('role','status');
-function showSynced(stamp){syncStatus.textContent='Synced · '+stamp.toLocaleString();syncStatus.title=stamp.toISOString();}
+const stampKey='labs.reimbursement.sourceStamp';
+let lastSource='Manual';
+function showSource(){syncStatus.textContent=lastSource;}
+function setSource(date,refresh){
+ lastSource=date?(refresh?'Synced':'Imported')+' · '+date.toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'}):refresh?'Refreshed':'Manual';
+ showSource();
+ try{
+  if(state)localStorage.setItem(stampKey,JSON.stringify({id:state.dataset_id,label:lastSource}));
+  else localStorage.removeItem(stampKey);
+ }catch{/* The timestamp is optional when storage is full. */}
+}
+try{
+ const saved=JSON.parse(localStorage.getItem(stampKey));
+ if(state&&saved?.id===state.dataset_id&&typeof saved.label==='string')lastSource=saved.label;
+}catch{/* A missing timestamp must not block local work. */}
+showSource();
 refreshDrive.onclick=()=>{
  if(!source.value.trim()){$('workspaceDialog').showModal();source.focus();return;}
  refreshDrive.disabled=true;syncStatus.textContent='Refreshing…';
@@ -248,10 +298,11 @@ refreshDrive.onclick=()=>{
  const response=await fetch('https://drive.google.com/uc?export=download&id='+encodeURIComponent(id),{credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
  if(!response.ok)throw Error('Drive HTTP '+response.status);
  const file=await response.blob();if(file.size>MAX_BYTES)throw Error('Manifest exceeds 1 MB');
- const manifest=JSON.parse(await file.text());
- const stamp=manifest.updated_at?new Date(manifest.updated_at):null;
- if(await importFile(file)){if(stamp&&Number.isFinite(stamp.getTime()))showSynced(stamp);else syncStatus.textContent='Imported';}
- else{if(pending&&stamp&&Number.isFinite(stamp.getTime()))pending.syncStamp=stamp.toISOString();syncStatus.textContent='Review required';}
- }catch(e){syncStatus.textContent='Sync failed';syncStatus.removeAttribute('title');say('Direct Drive retrieval failed. Open Drive, download JSON, then Import JSON. Existing data retained.');$('workspaceDialog').showModal();}
+ await importFile(file,true);
+ }catch(e){
+  syncStatus.textContent='Sync failed · '+lastSource;
+  say('Refresh failed. Use Open Drive and Import JSON. Existing data retained.');
+  if(!$('workspaceDialog').open)$('workspaceDialog').showModal();
+ }
  finally{refreshDrive.disabled=false;}});
 };
